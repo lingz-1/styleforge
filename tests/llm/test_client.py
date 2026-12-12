@@ -5,9 +5,11 @@ import pytest
 
 from styleforge.llm.client import (
     DeepSeekClient,
+    LlmInvalidJson,
     LlmUnavailable,
     ToolDefinition,
     ToolUseBlock,
+    llm_request_deadline,
 )
 from styleforge.llm.schema import CriticOutput, parse_llm_json
 
@@ -41,6 +43,7 @@ class _FakeResponse:
         self, content: str | None, tool_calls: list[_FakeToolCall] | None = None
     ) -> None:
         self.choices = [_FakeChoice(content, tool_calls)]
+        self.usage = SimpleNamespace(prompt_tokens=11, completion_tokens=7)
 
 
 class _FakeCompletions:
@@ -93,6 +96,53 @@ def test_chat_json_returns_parsed_payload() -> None:
     assert parsed == payload
     assert diagnostics.retries == 0
     assert diagnostics.latency_ms >= 0
+    assert diagnostics.prompt_tokens == 11
+    assert diagnostics.completion_tokens == 7
+
+
+def test_chat_json_applies_request_local_deadline() -> None:
+    completions = _FakeCompletions([json.dumps({"decision": "accept"})])
+    client = _make_client(completions)
+
+    with llm_request_deadline(2.5):
+        client.chat_json(system="JSON", user="hi", json_schema={})
+
+    assert 0 < completions.requests[0]["timeout"] <= 2.5
+
+
+def test_client_disables_nested_sdk_retries(monkeypatch) -> None:
+    import openai
+
+    captured = {}
+
+    def factory(**kwargs):
+        captured.update(kwargs)
+        return _FakeChat(_FakeCompletions(['{"ok": true}']))
+
+    monkeypatch.setattr(openai, "OpenAI", factory)
+    client = DeepSeekClient(api_key="test-key", max_retries=2)
+    client.chat_json(system="JSON", user="hi", json_schema={})
+    assert captured["max_retries"] == 0
+
+
+@pytest.mark.parametrize("method", ["chat_json", "chat_tools"])
+def test_parse_retry_does_not_send_after_deadline(monkeypatch, method) -> None:
+    clock = [0.0]
+    monkeypatch.setattr("styleforge.llm.client.time.perf_counter", lambda: clock[0])
+    completions = _FakeCompletions(["invalid JSON" if method == "chat_json" else ""])
+    original_create = completions.create
+
+    def create(**kwargs):
+        response = original_create(**kwargs)
+        clock[0] = 2.0
+        return response
+
+    monkeypatch.setattr(completions, "create", create)
+    client = _make_client(completions)
+    kwargs = {"json_schema": {}} if method == "chat_json" else {"tools": []}
+    with llm_request_deadline(1.0), pytest.raises(LlmUnavailable, match="deadline"):
+        getattr(client, method)(system="JSON", user="hi", **kwargs)
+    assert len(completions.requests) == 1
 
 
 def test_chat_json_retries_on_invalid_json_then_succeeds() -> None:
@@ -104,6 +154,8 @@ def test_chat_json_retries_on_invalid_json_then_succeeds() -> None:
     assert parsed == {"decision": "accept"}
     assert diagnostics.retries == 1
     assert diagnostics.provider_attempts == 2
+    assert diagnostics.prompt_tokens == 22
+    assert diagnostics.completion_tokens == 14
     assert len(completions.requests) == 2
 
 
@@ -111,9 +163,96 @@ def test_chat_json_raises_after_all_invalid_attempts() -> None:
     completions = _FakeCompletions(["nope", "still nope", "nope"])
     client = _make_client(completions, max_retries=2)
 
-    with pytest.raises(LlmUnavailable):
+    with pytest.raises(LlmInvalidJson) as raised:
         client.chat_json(system="JSON", user="hi", json_schema={})
     assert len(completions.requests) == 3
+    assert raised.value.diagnostics.provider_attempts == 3
+    assert raised.value.diagnostics.prompt_tokens == 33
+    assert raised.value.diagnostics.completion_tokens == 21
+    assert "JSON parsing failed" in str(raised.value)
+
+
+def test_chat_json_accepts_fenced_object_without_extra_provider_call():
+    completions = _FakeCompletions(['```json\n{"task_type":"outfit_modify"}\n```'])
+    parsed, diagnostics = _make_client(completions).chat_json(
+        system="JSON", user="hi", json_schema={},
+    )
+    assert parsed == {"task_type": "outfit_modify"}
+    assert diagnostics.provider_attempts == 1
+
+
+def test_chat_json_safely_repairs_unescaped_quotes_inside_string_value():
+    completions = _FakeCompletions([
+        '{"feedback":"建议突出"正式感"，但不要改变其他单品","approved":false}'
+    ])
+
+    parsed, diagnostics = _make_client(completions, max_retries=0).chat_json(
+        system="JSON", user="hi", json_schema={},
+    )
+
+    assert parsed == {
+        "feedback": '建议突出"正式感"，但不要改变其他单品',
+        "approved": False,
+    }
+    assert diagnostics.provider_attempts == 1
+    assert diagnostics.degraded_reason == "local_json_syntax_repair=2"
+
+
+def test_chat_json_safely_repairs_missing_comma_before_complete_object_key():
+    completions = _FakeCompletions([
+        '{"candidate_index":1,"approved":false "feedback":"正式度不足"}'
+    ])
+
+    parsed, diagnostics = _make_client(completions, max_retries=0).chat_json(
+        system="JSON", user="hi", json_schema={},
+    )
+
+    assert parsed == {
+        "candidate_index": 1,
+        "approved": False,
+        "feedback": "正式度不足",
+    }
+    assert diagnostics.provider_attempts == 1
+    assert diagnostics.degraded_reason == "local_json_syntax_repair=1"
+
+
+def test_chat_json_safely_repairs_missing_comma_between_complete_array_values():
+    completions = _FakeCompletions([
+        '{"evidence_refs":["衣橱事实:bottom" "用户要求:formal"]}'
+    ])
+
+    parsed, diagnostics = _make_client(completions, max_retries=0).chat_json(
+        system="JSON", user="hi", json_schema={},
+    )
+
+    assert parsed == {"evidence_refs": ["衣橱事实:bottom", "用户要求:formal"]}
+    assert diagnostics.provider_attempts == 1
+    assert diagnostics.degraded_reason == "local_json_syntax_repair=1"
+
+
+def test_chat_json_safely_removes_duplicate_closing_delimiter():
+    completions = _FakeCompletions([
+        '{"reviews":[{"intent_checks":[]}]],"preference_order":[1]}'
+    ])
+
+    parsed, diagnostics = _make_client(completions, max_retries=0).chat_json(
+        system="JSON", user="hi", json_schema={},
+    )
+
+    assert parsed == {
+        "reviews": [{"intent_checks": []}],
+        "preference_order": [1],
+    }
+    assert diagnostics.provider_attempts == 1
+    assert diagnostics.degraded_reason == "local_json_syntax_repair=1"
+
+
+@pytest.mark.parametrize("raw", ['[]', 'true', '"text"', '```json\nnot JSON\n```'])
+def test_chat_json_rejects_non_objects_and_does_not_repair_invalid_content(raw):
+    with pytest.raises(LlmInvalidJson):
+        _make_client(_FakeCompletions([raw]), max_retries=0).chat_json(
+            system="JSON", user="hi", json_schema={},
+        )
 
 
 def test_chat_json_falls_back_when_response_format_unsupported() -> None:
@@ -214,7 +353,7 @@ def test_chat_tools_allows_zero_tool_calls() -> None:
 
 def test_chat_tools_retries_when_decision_block_missing() -> None:
     # First turn: a tool call but no content (model omitted the decision block).
-    tool_call = _FakeToolCall("update_plan", json.dumps({"objective": "x"}))
+    tool_call = _FakeToolCall("search_web", json.dumps({"query": "x"}))
     decision = {"control": "CONTINUE"}
     completions = _FakeCompletions([(None, [tool_call]), json.dumps(decision)])
     client = _make_client(completions, max_retries=2)

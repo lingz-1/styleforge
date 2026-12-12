@@ -17,7 +17,7 @@ from styleforge.models.task_results import RESULT_MODELS
 from styleforge.orchestration.task_router import TaskType
 
 
-EXTENSION_PROMPT_VERSION = "extension-three-agent-v3.2"
+EXTENSION_PROMPT_VERSION = "extension-three-agent-v3.3"
 
 TASK_COMPLETION_RULES: dict[TaskType, str] = {
     TaskType.OUTFIT_MODIFY: (
@@ -32,10 +32,14 @@ TASK_COMPLETION_RULES: dict[TaskType, str] = {
     ),
     TaskType.STYLE_ADVICE: (
         "completed 时 principles 至少一条，并说明如何用 wardrobe_matches 落地；"
+        "facts.style_outfit_structurally_possible=true 时必须提供 1–3 套 sample_outfits，"
+        "每套包含真实穿衣核心和鞋履，引用候选 item_ids 并说明组合依据；不能只给单品清单。"
         "没有指定场合不属于阻塞信息，应给通用风格建议。"
     ),
     TaskType.ITEM_ADVICE: (
-        "只要 Agent 1 已解析 anchor_item，就不得因缺少场合、季节或偏好返回 needs_clarification。"
+        "通常只要 Agent 1 已解析 anchor_item，就不得因缺少场合、季节或偏好返回 needs_clarification；"
+        "但用户明确要求提高利用率、覆盖不同用途且没有给出任何用途时，必须服从 Agent 1 的"
+        "确定性 needs_clarification，只追问一次目标用途。用户补充后不得重复追问。"
         "completed 时必须原样保留 anchor_item，compatible_items_by_slot 至少一个分组非空，"
         "sample_outfits 至少一套；每套 item_ids 必须包含锚点和衣橱支撑单品，并提供 reasoning。"
         "只能引用 Agent 1 candidate_item_ids 中出现的单品 ID；"
@@ -43,14 +47,36 @@ TASK_COMPLETION_RULES: dict[TaskType, str] = {
         "候选支撑不足时宁可减少搭配套数或分组数量，也绝不引用范围外 ID。"
     ),
     TaskType.WARDROBE_COMPATIBILITY: (
-        "只要候选新品已解析，就不得因缺少场合返回 needs_clarification。"
-        "complete_outfit_count 大于零时必须给出 sample_outfits。"
+        "普通兼容性分析在候选新品已解析后不得仅因缺少场合返回 needs_clarification；"
+        "但用户要求判断是否值得购买、入手或加入衣橱时，使用场景属于购买结论的必要信息。"
+        "此时必须服从 Agent 1 的确定性 needs_clarification，只追问最常用和偶尔使用的场景一次；"
+        "用户补充场景后必须继续原购买评估，不得重复追问。"
+        "complete_outfit_count 大于零时必须给出 sample_outfits；每套先满足 "
+        "facts.core_support_slots 对应的完整核心结构，再尽量加入 facts.compatible_items_by_slot "
+        "中已有的外套、包袋或配饰，使方案可直接穿着。"
+        "用户点名多个场景时，sample_outfits 或 reasoning 必须逐一覆盖这些场景。"
+        "必须用 scenario_fit 判断候选单品对用户明确点名场景的适配程度，并在 "
+        "scenario_assessment 中直接说明哪些场景适合、哪些不适合或证据不足；"
+        "scenario_assessments 按用户明确场景逐项给 source_text（摘录原话）、fit、reasoning、"
+        "conditions、evidence_item_ids 和 alternative_item_ids；有条件适配必须给具体条件。"
+        "适配与是否值得重复购买是不同问题；同类数量不证明功能重复，不得自设行业或天气。"
+        "衣橱中能组成搭配不等于适合指定场景。"
+        "recommendation_text 必须同时说明互补搭配、与 existing_same_slot_items 的重复/替代关系，"
+        "以及仅凭文字元数据无法确定的配色、材质或正式度风险。"
     ),
     TaskType.WARDROBE_GAP: (
         "general 和 targeted 都是完整输入，不得仅因缺少场合返回 needs_clarification；"
         "covered_elements 可从 Agent 1 facts.covered_elements 中选取最相关的覆盖证据，但不得新增；"
         "gaps 必须逐项对应 Agent 1 facts.missing_elements；gap_count 必须等于 gaps 数量。"
-        "如果 missing_elements 为空，gap_count=0 是有效结论，summary 必须明确说明当前目标元素均已覆盖。"
+        "如果 missing_elements 为空，gap_count=0 只表示结构/元素计数没有缺口，不能推出场景与功能全部满足。"
+        "必须在 scenario_assessment 分析用户场景，在 unknown_requirements 列出不能从当前事实验证的要求，"
+        "在 actionable_suggestions 给出可执行的已有衣物组合、验证或补充方向；不要虚构物理缺品。"
+        "structural_status 必须与 facts.missing_elements 一致；为空时为 covered，summary 必须明确"
+        "当前没有已确认结构缺品，不能把有证据的品类说成缺少。场景不足或功能未知只放入场景分析与"
+        "unknown_requirements；已有覆盖的类别不重复携带补充优先级。不要自行假设地区、季节或预算。"
+        "如果 facts.scenario_gaps 非空，scenario_assessment 必须逐项说明其证据状态和优先级，"
+        "actionable_suggestions 必须逐项对应 scenario_gaps.action；禁止输出与这些缺口无关的"
+        "通用购物清单或固定件数胶囊衣橱模板。"
     ),
 }
 
@@ -80,12 +106,31 @@ def completion_rule_for(agent1_output: Agent1TaskOutput) -> str:
     base_rule = TASK_COMPLETION_RULES[agent1_output.task_type]
     if agent1_output.task_type is TaskType.ITEM_ADVICE:
         requested_slots = agent1_output.facts.get("requested_support_slots") or []
+        requested_scenarios = agent1_output.facts.get("requested_scenarios") or []
+        available = int(agent1_output.facts.get("available_distinct_outfit_count") or 0)
+        target = min(
+            int(agent1_output.facts.get("output_target_count") or 1),
+            available,
+        )
+        additions = []
         if requested_slots:
-            return (
-                f"{base_rule} 用户明确点名的支撑槽位为 {requested_slots}；"
-                "每套 sample_outfits 都必须从 facts.compatible_items_by_slot 对应分组中"
-                "各选择至少一件，不得省略或用其他槽位替代。"
+            additions.append(
+                f"用户明确点名的支撑槽位为 {requested_slots}；每套 sample_outfits 都必须从 "
+                "facts.compatible_items_by_slot 对应分组中各选择至少一件，不得省略或用其他槽位替代。"
             )
+        if target > 1:
+            additions.append(
+                f"当前事实最多支持至少 {target} 套不同单品组合，completed 时应返回 {target} 套互不重复的 sample_outfits。"
+            )
+        if requested_scenarios:
+            covered = requested_scenarios[:target] if target else []
+            additions.append(
+                f"用户点名场景为 {requested_scenarios}；按该顺序让每套方案明确对应一个场景，"
+                f"当前至少覆盖 {covered}，在 reasoning 中直接写出分配场景。"
+                "单套只需满足分配给它的场景，不能要求每一套同时满足全部场景。"
+            )
+        if additions:
+            return base_rule + " " + " ".join(additions)
     return base_rule
 
 
@@ -249,7 +294,7 @@ def build_extension_agent3_prompt(
         "不得以 Agent 1 没有直接回答用户为由拒绝 Agent 2。"
         "用户历史请求只可作为相关时的可选个性化信息；不得因为方案没有利用与当前请求无关的历史偏好而拒绝。"
         "对于衣橱缺口任务，facts.covered_elements 是现有覆盖证据，candidate_item_ids 引用这些现有单品是正确行为；"
-        "facts.missing_elements 才是缺口的唯一事实范围。missing_elements 为空时，零缺口是有效答案，"
+        "facts.missing_elements 才是结构缺口事实范围。missing_elements 为空时，零结构缺口是有效答案，"
         "不得仅因用户问了‘缺什么’就要求虚构缺口。"
         "发现实质问题时 approved=false；不得自行生成替代方案。只输出 JSON。"
     )

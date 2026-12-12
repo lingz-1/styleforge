@@ -37,6 +37,11 @@ class CatalogItem:
     embedding_status: EmbeddingStatus = EmbeddingStatus.PENDING
     raw_json_hash: str = ""
     dataset_item_id: str = ""
+    attributes: dict[str, Any] = field(default_factory=dict)
+    color_source: str = "catalog"
+    attribute_confidence: float = 0.0
+    feature_sources: dict[str, list[str]] = field(default_factory=dict)
+    visual_description: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)

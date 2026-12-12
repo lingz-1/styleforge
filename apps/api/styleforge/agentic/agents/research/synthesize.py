@@ -29,7 +29,8 @@ def make_evidence_synthesizer(runtime: AgentRuntime):
     """The Research subgraph's closing node over one AgentRuntime."""
 
     def synthesize_node(state: dict[str, Any]) -> dict[str, Any]:
-        bundle = runtime.assemble_bundle(AGENT_RESEARCH_SYNTHESIZER, dict(state), tools=[])
+        bundle = runtime.assemble_bundle(AGENT_RESEARCH_SYNTHESIZER, dict(state), tools=[],
+                                         output_schema=_SYNTH_SCHEMA)
         guard = runtime.guard.check(bundle)
         if guard.bundle is None:
             raise ContextLimitError(

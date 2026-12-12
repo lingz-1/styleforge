@@ -1,0 +1,64 @@
+{
+  "schema_version": "styleforge.benchmark-v1.natural-formal-audit.v3",
+  "case_count": 240,
+  "task_counts": {
+    "outfit_recommend": 60,
+    "outfit_modify": 50,
+    "style_advice": 35,
+    "item_advice": 35,
+    "wardrobe_compatibility": 30,
+    "wardrobe_gap": 30
+  },
+  "interaction_counts": {
+    "single_turn": 72,
+    "multi_turn": 96,
+    "business_resume": 48,
+    "edge_case": 24
+  },
+  "dialogue_mode_counts": {
+    "single_turn": 72,
+    "static_mid_session": 60,
+    "business_resume": 48,
+    "dynamic_continuous": 60
+  },
+  "interaction_mode_counts": {
+    "single_turn": {
+      "single_turn": 72
+    },
+    "multi_turn": {
+      "static_mid_session": 48,
+      "dynamic_continuous": 48
+    },
+    "business_resume": {
+      "business_resume": 48
+    },
+    "edge_case": {
+      "dynamic_continuous": 12,
+      "static_mid_session": 12
+    }
+  },
+  "unique_initial_messages": 209,
+  "max_identical_initial_reuse": 5,
+  "average_initial_message_length": 20.15,
+  "short_initial_messages_at_most_30_chars": 205,
+  "static_cases_with_history": 60,
+  "static_case_count": 60,
+  "dynamic_cases_with_transitions": 60,
+  "dynamic_case_count": 60,
+  "execution_state_count": 240,
+  "context_fixture_count": 60,
+  "cases_with_exact_future_datetime": 60,
+  "cases_with_specific_venue": 60,
+  "cases_with_visible_future_time": 40,
+  "weather_available_fixture_count": 15,
+  "weather_out_of_range_fixture_count": 45,
+  "event_no_result_fixture_count": 2,
+  "event_conflict_fixture_count": 1,
+  "event_not_required_fixture_count": 46,
+  "context_fixture_hash_errors": [],
+  "modify_states_with_adjustment_ledger": 50,
+  "banned_authoring_phrase_hits": {},
+  "program_errors": [],
+  "passed": true,
+  "sha256": "3a2cf5bc338c6ea639d349e51d577746f8b7625039ab7f4d849019100db2747d"
+}

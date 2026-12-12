@@ -1,13 +1,4 @@
-"""Frozen contracts for the Multi-Agent Harness (frozen architecture H1/H2).
-
-Distinct from ``models/agentic_contract.py`` (the Stage-2 three-way boundary):
-this module carries the *orchestration* contracts — what the agents hand back
-to the harness, how a subgraph reports to its parent, and how the Coordinator
-maintains the task state. The shared Harness Protocol stays small; business
-Decision schemas are deliberately per-Agent (frozen #7).
-
-These contracts are used directly by the current Harness request path.
-"""
+"""Contracts used by the current bounded multi-agent execution path."""
 
 from __future__ import annotations
 
@@ -59,35 +50,9 @@ class ClarificationRequest(BaseModel):
     reason: str | None = None
 
 
-# ── Per-Agent Decision contracts (frozen #7, #16, #14) ─────────────────────
+# ── Per-Agent Decision contracts ───────────────────────────────────────────
 # The model outputs a *text decision block* plus native tool calls; the
 # AgentRuntime validates the control/tool combination against these schemas.
-
-class CoordinatorDecision(BaseModel):
-    """Coordinator = manager-agent: handoff or plan update, never a tool storm.
-
-    State machine (three mutually-exclusive modes, frozen #16/#14):
-      need_user=True        → clarification required, next_agent=None, 0 tools
-      need_plan_update=True → next_agent=None, exactly one update_plan call,
-                              back to Coordinator, handoff on the NEXT turn
-      otherwise             → next_agent required, 0 tools, handoff
-    """
-
-    model_config = ConfigDict(
-        json_schema_extra={"required": ["decision_summary", "goal", "intent"]}
-    )
-
-    decision_summary: str  # observable summary; Trace records it, never hidden reasoning
-    goal: str
-    intent: UserIntent | None = None
-    next_agent: Literal["RESEARCH", "STYLIST", "EXTENSION"] | None = None
-    need_plan_update: bool = False
-    need_user: bool = False
-    clarification: ClarificationRequest | None = None
-    _empty_clarification = field_validator("clarification", mode="before")(
-        staticmethod(_clarification_before)
-    )
-
 
 class ResearchDecision(BaseModel):
     """Research decides when it has investigated enough (frozen #6/#18)."""
@@ -149,36 +114,12 @@ class ExtensionDecision(BaseModel):
 # decision and treats any violation as AGENT_PROTOCOL_ERROR.
 
 def check_decision_contract(decision: BaseModel) -> list[str]:
-    """Validate a decision against its Agent's frozen state machine.
+    """Validate a decision against its agent state machine.
 
     Returns the list of protocol violations (empty = legal). Rules:
-      Coordinator: three mutually-exclusive modes — need_user (clarification
-                   required, next_agent=None, 0 tools) / need_plan_update
-                   (next_agent=None, exactly one update_plan, handoff next
-                   turn) / otherwise next_agent required.
       Research/Stylist/Extension: NEED_USER requires clarification;
                    clarification is only meaningful with NEED_USER.
     """
-    if isinstance(decision, CoordinatorDecision):
-        violations: list[str] = []
-        if decision.need_user and decision.need_plan_update:
-            violations.append("need_user and need_plan_update are mutually exclusive")
-        if decision.need_user:
-            if decision.clarification is None or not decision.clarification.question.strip():
-                violations.append("need_user requires a clarification.question")
-            if decision.next_agent is not None:
-                violations.append("need_user must leave next_agent unset")
-        if decision.need_plan_update and decision.next_agent is not None:
-            violations.append("need_plan_update must leave next_agent unset")
-        if (
-            not decision.need_user
-            and not decision.need_plan_update
-            and decision.next_agent is None
-        ):
-            violations.append("a handoff turn requires next_agent")
-        if decision.clarification is not None and not decision.need_user:
-            violations.append("clarification is only meaningful with need_user")
-        return violations
     if isinstance(decision, (ResearchDecision, StylistDecision, ExtensionDecision)):
         if decision.control == "NEED_USER":
             if decision.clarification is None or not decision.clarification.question.strip():
@@ -269,16 +210,6 @@ class ToolObservation(BaseModel):
     observation: str | dict[str, Any] = ""
 
 
-# ── TaskState (Coordinator's long-lived working note, frozen #5) ────────────
-
-class TaskState(BaseModel):
-    goal: str = ""
-    plan: PlanState | None = None
-    completed: list[str] = Field(default_factory=list)
-    pending: list[str] = Field(default_factory=list)
-    next_agent: str | None = None
-
-
 # ── Subgraph-private / Main state shapes ────────────────────────────────────
 
 class ResearchState(TypedDict):
@@ -303,21 +234,32 @@ class StyleForgeState(TypedDict, total=False):
     thread_id: str
     request: str
     task_type: str  # authoritative route selected by MultiTaskWorkflow
+    task_spec: dict[str, Any]  # immutable router-owned snapshot, never agent-owned
     interaction: InteractionContext
 
     goal: str
     plan: PlanState | None
-    task_state: TaskState | None
     current_agent: str
     status: str
 
     environment_facts: Any  # EnvironmentFacts (runtime-shaped, kept for assembler)
-    user_intent: UserIntent | None  # Stylist-owned semantic interpretation
+    user_intent: UserIntent | None  # compatibility projection of TaskSpec
     require_user_intent: bool  # workflow requests require one non-empty LLM interpretation
+    semantic_required_slots: list[str]  # user-owned requirements from the semantic router
+    semantic_slot_choices: list[dict[str, Any]]
+    semantic_preserve_slots: list[str]
+    semantic_target_slots: list[str]
+    semantic_item_constraints: list[dict[str, Any]]
+    semantic_fit_goals: list[dict[str, Any]]
+    semantic_preflight_issues: list[str]
     preflight_infeasible_reason: str  # physical preflight, evaluated after LLM semantics
+    infeasible_reason: str  # preserve terminal insufficiency for output mapping
     auto_submit_after_modify: bool  # fast modify path: tool success enters the gates
+    route_needs_clarification: bool  # semantic router found a user-owned critical gap
+    route_clarification_question: str  # LLM-authored question for that gap
     thread_context: dict[str, Any] | None
     recalled_memories: list[Any]
+    task_preferences: list[Any]  # legacy role-neutral fallback; raw preferences are resolved per agent
     loaded_skills: list[str]
 
     # H3a grounding (Context → Search → Materiality → Ask). ``grounding_context``
@@ -343,19 +285,32 @@ class StyleForgeState(TypedDict, total=False):
     working_draft: Any  # current candidate in progress
 
     candidates: list[Any]  # StageCandidate entries (status=STAGED + run_id)
+    batch_candidates: list[Any]  # bounded full-fact slate for Batch Critic
+    batch_drafts: list[Any]  # independent drafts emitted by one batched tool turn
+    batch_candidate_mode: bool  # modify_outfit starts each call from base_draft
+    batch_recommendation: bool  # optimized multi-candidate path was used
+    batch_rounds: int  # Stylist/Environment/Critic rounds consumed
     pending_tool_calls: list[Any]
 
-    # Subgraph → Parent envelope + Main-Graph gate bookkeeping (H1b).
+    # Subgraph → parent envelope and bounded validation bookkeeping.
     run_id: str  # idempotency key for StageCandidate / PersistCandidates
     handoff_result: AgentHandoffResult | None  # frozen #20: subgraph product
     gate_feedback: str | None  # last Env/Critic feedback for the next candidate
     critic_result: Any  # ReviewResult from the Main-Graph Critic node
+    critic_assessment: dict[str, Any]
+    critic_diagnostics: list[dict[str, Any]]
+    critic_evidence_summary: str
+    reviewed_candidate: dict[str, Any] | None
+    revision_baseline: dict[str, Any] | None
+    revision_terminal: bool
+    revision_failure: str
+    candidate_revision: dict[str, Any]
+    revision_budget_exhausted: bool
     environment_valid: bool
     intent_constraint_failed: bool
     intent_constraint_issues: list[str]
     candidate_retries: int  # consecutive Critic rejections for the CURRENT candidate
-    # (a bounded replan budget: after MAX_CRITIC_RETRIES rejections the gate
-    #  accepts the physically-valid candidate instead of looping forever)
+    # One revision may replace the reviewed checkpoint only after comparison.
     degraded_accept: bool  # last Critic reject was force-accepted by the budget
     candidate_recovered: bool  # grounded fallback after an empty protocol failure
     candidate_recovery_attempted: bool

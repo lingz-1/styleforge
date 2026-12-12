@@ -25,7 +25,7 @@
         <section class="hero">
           <div>
             <p class="eyebrow">STYLEFORGE · WARDROBE STUDIO</p>
-            <h1>把需求交给三位造型 Agent</h1>
+            <h1>把需求交给造型 Agent 工作流</h1>
             <p class="lead">说出你想穿什么、想改哪里，或想了解衣橱还缺什么。同一会话内的追问会自动携带上文。</p>
           </div>
           <div class="user-box">
@@ -40,7 +40,7 @@
           <el-button type="primary" plain size="large" :loading="loading" @click="openPickItem">
             🧥 从衣柜选一件单品搭配
           </el-button>
-          <span class="anchor-hint">选择衣柜内任意单品，三位 Agent 会以它为锚点生成整套搭配</span>
+          <span class="anchor-hint">选择衣柜内任意单品，Agent 工作流会以它为锚点生成整套搭配</span>
         </section>
 
         <div v-if="activeOutfit || selectedItemId" class="grounding-bar">
@@ -90,7 +90,7 @@
           </div>
           <div v-if="loading" class="chat-turn assistant">
             <div class="chat-bubble assistant typing">
-              {{ progressStage || '三位 Agent 正在处理' }} · 已用时 {{ elapsedSeconds }} 秒
+              {{ progressStage || 'Agent 工作流正在处理' }} · 已用时 {{ elapsedSeconds }} 秒
             </div>
           </div>
         </section>
@@ -124,7 +124,7 @@
               </button>
             </div>
             <el-button type="primary" size="large" :loading="loading" @click="run">
-              让三位 Agent 处理
+              让 Agent 工作流处理
             </el-button>
           </div>
           <p class="shortcut">Ctrl / ⌘ + Enter 提交</p>

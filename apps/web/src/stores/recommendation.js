@@ -2,10 +2,11 @@
 // does not interrupt or discard an in-flight recommendation request.
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { executeTask, getChatSession } from '../services/api'
+import { executeTask, getChatSession, getTaskRequest } from '../services/api'
 import {
   isRequestTimeout,
   waitForPersistedAssistant,
+  waitForPersistedTask,
 } from '../services/recommendation-request'
 
 export const useRecommendationStore = defineStore('recommendation', () => {
@@ -57,6 +58,8 @@ export const useRecommendationStore = defineStore('recommendation', () => {
     requestKey = key
     const assistantCount = messages.value.filter((message) => message.role === 'assistant').length
     const startedAt = Date.now()
+    const idempotencyKey = opts.idempotencyKey
+      || (globalThis.crypto?.randomUUID?.() ?? `web-${startedAt}-${Math.random().toString(36).slice(2)}`)
     const elapsedTimer = setInterval(() => {
       if (requestKey === key) {
         elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000)
@@ -71,6 +74,7 @@ export const useRecommendationStore = defineStore('recommendation', () => {
         request,
         max_results: maxResults,
         session_id: sid,
+        idempotency_key: idempotencyKey,
         ...(locationContext ? { location_context: locationContext } : {}),
         // 衣柜点选单品直达：精确锁定锚点并显式路由到 item_advice
         ...(opts.itemId ? { item_id: opts.itemId } : {}),
@@ -94,17 +98,50 @@ export const useRecommendationStore = defineStore('recommendation', () => {
     } catch (e) {
       if (requestKey === key) {
         let recovered = null
-        if (sid && isRequestTimeout(e)) {
+        let recoveredTask = null
+        if (isRequestTimeout(e)) {
           progressStage.value = '连接已超时，但任务仍在后台执行，正在恢复结果'
-          recovered = await waitForPersistedAssistant({
-            getSession: getChatSession,
-            userId,
-            sessionId: sid,
-            previousAssistantCount: assistantCount,
-            isCurrent: () => requestKey === key,
-          })
+          let recoveryDone = false
+          const waits = [
+            waitForPersistedTask({
+              getTaskRequest,
+              userId,
+              idempotencyKey,
+              isCurrent: () => requestKey === key && !recoveryDone,
+            }).then((value) => ({ source: 'task', value })),
+          ]
+          if (sid) {
+            waits.push(waitForPersistedAssistant({
+              getSession: getChatSession,
+              userId,
+              sessionId: sid,
+              previousAssistantCount: assistantCount,
+              isCurrent: () => requestKey === key && !recoveryDone,
+            }).then((value) => ({ source: 'session', value })))
+          }
+          const first = await Promise.race(waits)
+          recoveryDone = true
+          if (first.source === 'task') recoveredTask = first.value
+          else recovered = first.value
         }
-        if (recovered && requestKey === key) {
+        if (recoveredTask?.status === 'completed' && requestKey === key) {
+          payload.value = recoveredTask.payload
+          messages.value.push({
+            role: 'assistant',
+            content: assistantSummary(recoveredTask.payload),
+            payload: recoveredTask.payload,
+            messageId: recoveredTask.payload.message_id || '',
+            durationMs: elapsedMsSince(startedAt),
+          })
+        } else if (recoveredTask?.status === 'failed' && requestKey === key) {
+          error.value = recoveredTask.error
+          messages.value.push({
+            role: 'assistant',
+            content: recoveredTask.error,
+            failed: true,
+            durationMs: elapsedMsSince(startedAt),
+          })
+        } else if (recovered && requestKey === key) {
           const result = recovered.result || {}
           const failed = result.status === 'failed'
           if (failed) error.value = result.error || recovered.content || '任务执行失败'

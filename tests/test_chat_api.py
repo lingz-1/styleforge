@@ -9,9 +9,10 @@ from fastapi.testclient import TestClient
 from styleforge.repositories.catalog_repository import upsert_items
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.repositories.wardrobe_repository import add_items
+from styleforge.orchestration.task_router import TaskType
 from styleforge.workflow.task_workflow import MultiTaskWorkflow
 
-from tests.helpers import make_item
+from tests.helpers import ExplicitSemanticRouter, make_item
 from tests.llm.fake_llm import FakeLlm
 
 
@@ -106,6 +107,7 @@ def test_execute_task_persists_user_and_assistant_messages(
         database_path=database_path,
         knowledge_root=Path("knowledge"),
         llm_client=llm,
+        semantic_router=ExplicitSemanticRouter(TaskType.STYLE_ADVICE),
     )
     monkeypatch.setattr(api, "get_multi_task_workflow", lambda: workflow)
 
@@ -189,6 +191,7 @@ def test_execute_task_persists_auto_memory(db_dsn: str, monkeypatch) -> None:
         database_path=database_path,
         knowledge_root=Path("knowledge"),
         llm_client=llm,
+        semantic_router=ExplicitSemanticRouter(TaskType.STYLE_ADVICE),
     )
     monkeypatch.setattr(api, "get_multi_task_workflow", lambda: workflow)
 
@@ -235,6 +238,7 @@ def test_execute_task_failure_still_records_failed_message(
         database_path=database_path,
         knowledge_root=Path("knowledge"),
         llm_client=FakeLlm([]),
+        semantic_router=ExplicitSemanticRouter(TaskType.STYLE_ADVICE),
     )
     monkeypatch.setattr(api, "get_multi_task_workflow", lambda: workflow)
 

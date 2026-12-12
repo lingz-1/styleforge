@@ -15,7 +15,7 @@
 
 ## P0：Multi-Agent Harness（H1+H2）+ H3a 上下文分层（✅ 2026-08-20 已完成）
 
-- **H1+H2（LangGraph 多 Agent 编排）**：核心链路切换为 `StyleForgeHarness`，Coordinator → Research Subgraph → Evidence Synthesizer → Stylist×3 → Environment Gate → Critic → StageCandidate → GoalGate → PersistCandidates；H1a→H2c 分阶段落地，真实 DeepSeek 验收产出 3 候选 + evidence + done，候选死锁用 bounded revision（Critic FAIL 后最多 3 步强制重提交 + DEGRADED_ACCEPTED）兜底。
+- **当前 LangGraph 有界编排**：`StyleForgeHarness` 按 Master 计划运行 Research、Stylist、Environment Gate、Critic、StageCandidate、GoalGate 和 PersistCandidates；真实 DeepSeek 验收可产出 3 候选、证据和完成状态，修订与模型调用均受预算限制。
 - **H3a（Grounding + Memory 分层 + WardrobeIndex）**：`GroundingContext`（search-before-ask 确定性判定 + SEARCH_FIRST 运行时校验 + ThreadGroundingView pending_field 跨轮确认）、`PreferenceRetriever`（短期/场景/长期/避免分层 Top-K）、`ThreadPreferenceView`（会话内偏好 + scope gate 拦截 turn 词）、`WardrobeIndexSummary`（衣橱 262KB 全量清单 → ~1KB 能力索引）。
 - **真实 DeepSeek 回归**：「下半年去piacon怎么穿搭」→ needs_clarification（不伪造事实）；「下半年去pia的演唱会怎么穿搭」→ 修复前 `infeasible / 0 候选` → 修复后 **completed / 2 候选 / 36 次调用**。四个调试根因见 [开发过程记录](DEVELOPMENT_LOG.md) 19.3。
 - 验证：全量回归 **825 passed**；详见 [项目状态](PROJECT_STATUS.md) 与 [开发过程记录](DEVELOPMENT_LOG.md) 第 18、19 节。
@@ -66,13 +66,7 @@ D:\anaconda\envs\style\python.exe -m ruff check apps\api\styleforge tests
 
 完成判据：六类代表性请求全部路由到对应子图；`/recommendations` 原回归保持通过；`POST /tasks/route` 只返回 `routed`。五类扩展业务现由独立的 `POST /tasks/execute` 执行。
 
-复现 P2.5 路由基线报告：
-
-```powershell
-D:\anaconda\envs\style\python.exe -m evals.runners.evaluate_task_routing
-```
-
-该报告只记录 Task Routing Accuracy。Wardrobe Fixtures 与五维固定穿搭 benchmark 后续已经落地；
+路由质量纳入当前 Benchmark v1 的语义路由和状态一致性评测，不再运行独立规则路由基线。
 当前缺口改为 [评估计划 v2](EVALUATION_PLAN_V2.md) 定义的官方 Compatibility/FITB、系统基线与消融。
 
 ## P0：Context Pack 与五类扩展业务（✅ 2026-08-09 已完成）

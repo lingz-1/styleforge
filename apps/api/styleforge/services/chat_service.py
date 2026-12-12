@@ -10,6 +10,7 @@ from styleforge.core.redis import (
 )
 from styleforge.orchestration.task_router import TaskType
 from styleforge.repositories.chat_repository import active_outfit_messages
+from styleforge.repositories.chat_repository import get_chat_session_context
 from styleforge.repositories.database import Connection
 
 
@@ -156,18 +157,27 @@ def get_session_outfit_context(
         cached = get_session_outfit_cache(redis, session_id)
         if cached is not None:
             return cached
+    durable = get_chat_session_context(connection, user_id, session_id)
+    if durable.get("current_item_ids"):
+        if redis is not None and redis_ttl > 0:
+            set_session_outfit_cache(redis, session_id, durable, redis_ttl)
+        return durable
     for message in active_outfit_messages(connection, user_id, session_id):
         result = message.get("result")
         if not isinstance(result, dict):
             continue
-        context = outfit_context_from_payload(result)
+        context = {**durable, **outfit_context_from_payload(result)}
         if context["current_item_ids"]:
             if redis is not None and redis_ttl > 0:
                 set_session_outfit_cache(redis, session_id, context, redis_ttl)
             return context
     # No outfit context: omit ``session_signals`` unless a turn carried some,
     # keeping the empty shape stable for callers that test it.
-    return {"current_outfit_id": "", "current_item_ids": []}
+    return {
+        "current_outfit_id": "",
+        "current_item_ids": [],
+        **durable,
+    }
 
 
 def cache_session_outfit(
@@ -181,6 +191,9 @@ def cache_session_outfit(
     Called right after the assistant message is persisted, so the next request
     in the same session hits Redis instead of rescanning the chat history.
     """
-    if redis is None or ttl <= 0 or not outfit_context.get("current_item_ids"):
+    if redis is None or ttl <= 0 or not (
+        outfit_context.get("current_item_ids")
+        or outfit_context.get("active_task_state")
+    ):
         return
     set_session_outfit_cache(redis, session_id, outfit_context, ttl)

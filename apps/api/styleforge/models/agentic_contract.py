@@ -64,7 +64,12 @@ class ItemSnapshot(BaseModel):
     name: str = ""
     item_type: str = ""
     color: str = ""
+    color_source: Literal["catalog", "visual_inference"] = "catalog"
+    color_confidence: float | None = None
+    description: str = ""
     features: list[str] = Field(default_factory=list)
+    feature_sources: dict[str, list[str]] = Field(default_factory=dict)
+    visual_description: str = ""
     structure: GarmentStructure | None = None  # forward ref; see §8 ontology
 
 
@@ -337,6 +342,20 @@ class ReviewDimensionScores(BaseModel):
     freshness: int = Field(ge=1, le=10)
 
 
+class RevisionDirective(BaseModel):
+    """Bounded slot-level repair instructions emitted by the Critic."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    preserve_slots: list[Literal[
+        "top", "bottom", "one_piece", "footwear", "outerwear", "bag", "accessory",
+    ]] = Field(default_factory=list, max_length=7)
+    replace_slots: list[Literal[
+        "top", "bottom", "one_piece", "footwear", "outerwear", "bag", "accessory",
+    ]] = Field(default_factory=list, max_length=3)
+    replacement_goals: list[str] = Field(default_factory=list, max_length=3)
+
+
 class ReviewResult(BaseModel):
     approved: bool
     issues: list[str] = Field(default_factory=list)
@@ -345,6 +364,9 @@ class ReviewResult(BaseModel):
     # Critic prompts always request it; callers use an explicit neutral fallback
     # when an older provider response omits the field.
     dimension_scores: ReviewDimensionScores | None = None
+    # Optional for stored v1 responses. Live batch review requires this field so
+    # a rejected candidate can be repaired without regenerating the full slate.
+    revision_directive: RevisionDirective | None = None
 
 
 # ── SaveOutfit command ─────────────────────────────────────────────

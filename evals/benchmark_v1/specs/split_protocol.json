@@ -1,0 +1,93 @@
+{
+  "schema_version": "styleforge.benchmark-v1.split-protocol.v1",
+  "splits": {
+    "development": {
+      "case_count": 48,
+      "role": "system_and_prompt_development",
+      "may_tune_system": true,
+      "may_tune_judge": true,
+      "formal_quality_evidence": false,
+      "task_counts": {
+        "outfit_recommend": 12,
+        "outfit_modify": 10,
+        "style_advice": 7,
+        "item_advice": 7,
+        "wardrobe_compatibility": 6,
+        "wardrobe_gap": 6
+      }
+    },
+    "calibration_selection": {
+      "case_count": 48,
+      "role": "judge_calibration_and_threshold_selection",
+      "may_tune_system": true,
+      "may_tune_judge": true,
+      "formal_quality_evidence": false,
+      "task_counts": {
+        "outfit_recommend": 12,
+        "outfit_modify": 10,
+        "style_advice": 7,
+        "item_advice": 7,
+        "wardrobe_compatibility": 6,
+        "wardrobe_gap": 6
+      }
+    },
+    "locked_test": {
+      "case_count": 144,
+      "role": "final_quality_conclusion_only",
+      "may_tune_system": false,
+      "may_tune_judge": false,
+      "formal_quality_evidence": true,
+      "task_counts": {
+        "outfit_recommend": 36,
+        "outfit_modify": 30,
+        "style_advice": 21,
+        "item_advice": 21,
+        "wardrobe_compatibility": 18,
+        "wardrobe_gap": 18
+      }
+    }
+  },
+  "scenario_family_isolation": {
+    "required": true,
+    "group_key": "scenario_family_id",
+    "paraphrases_must_share_split": true,
+    "contrast_pairs_must_share_split": true,
+    "locked_test_reuse_after_tuning": false
+  },
+  "judge_calibration": {
+    "development_cases": 18,
+    "calibration_selection_cases": 18,
+    "total_cases": 36,
+    "per_task_total": 6,
+    "per_task_per_source_split": 3,
+    "second_rater_overlap_cases": 18,
+    "second_rater_overlap_per_task": 3,
+    "optional_expansion": {
+      "trigger": "judge_agreement_or_error_threshold_not_met",
+      "additional_development_cases": 18,
+      "additional_calibration_selection_cases": 18,
+      "maximum_total_cases": 72
+    }
+  },
+  "locked_test_human_blind_review": {
+    "case_count": 36,
+    "per_task": 6,
+    "may_update_judge": false,
+    "may_update_system": false,
+    "reporting_only": true
+  },
+  "stability_subset": {
+    "source_split": "locked_test",
+    "case_count": 40,
+    "runs_per_case": 3,
+    "task_counts": {
+      "outfit_recommend": 10,
+      "outfit_modify": 8,
+      "style_advice": 6,
+      "item_advice": 6,
+      "wardrobe_compatibility": 5,
+      "wardrobe_gap": 5
+    }
+  },
+  "formal_conclusion_source": "locked_test"
+}

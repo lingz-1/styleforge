@@ -698,31 +698,6 @@ LLM 证据（`llm/memory_schema.py` / `memory_prompts.py` / `services/memory_ext
 
 ---
 
-## 18. Multi-Agent Harness（H1+H2）：StyleForgeHarness + LangGraph 多 Agent 编排（2026-08-19，已实现并真实模型验收）
-
-### 18.1 需求与背景
-
-按「架构编排.md」落地：**LangGraph 负责运行时编排；Agent 负责决策；Harness 负责工具、上下文、记忆、Skill、MCP、Hook、权限与生命周期**。原 `AgentLoop.run()` 单循环退休，降为 legacy adapter；入口改为 `task_workflow → StyleForgeHarness.invoke() → compiled StyleForgeGraph`。
-
-### 18.2 实现清单（H1a→H2c，每步测试可跑）
-
-- **H1a Harness Foundation（8 项）**：LLM `chat_tools`（`ToolUseBlock` + DeepSeek 原生 tools，`tool_choice` 恒 `auto`；`chat_json` 原样保留 9 个 legacy 调用点零改动）；`CapabilityRegistry`（`registered_for_agent` / `runtime_available` / `check_precondition` 三层分离）；`ToolRuntime`（schema 校验 → Hook → handler → normalize）；`HookManager`；`ContextVisibilityPolicy`（按 Agent 决定能看什么）；`ContextAssembler`（**每次 Model Call 前重跑**，BootstrapContext 只初始化基础事实）；`PromptAssembler`（产出 `PromptBundle`：stable_system / capability_context / runtime_context / user_message / tools / `prompt_profile_key`（人工版本号）/ `stable_prefix_fingerprint`（机器 sha256 判稳定前缀字节一致）/ context_stats，A→D 动态程度递增，**与 LLM 协议无关**——chat_tools 与 chat_json 共用同一 build）；`ContextGuard`（40K soft / 80K hard，OVER_BUDGET 只从动态 C 层回收 + 警告，绝不伪装完成）。
-- **H1b Stylist Subgraph + Main Graph 验证链**：`StylistDecision.control` 路由；CANDIDATE_READY → RETURN `AgentHandoffResult`（Subgraph 只产出，验证链在 Main Graph）；Main Graph `Environment Gate → Critic → StageCandidate → GoalGate`；`ResetCandidateDraft`（reset 到 base_draft，绝不 reset 到上一候选）；ClarificationNode 只由 Main Graph 持有。
-- **H2a Coordinator + handoff**：`CoordinatorDecision`（goal / next_agent / need_plan_update / need_user 三态互斥，`need_plan_update` → 恰好 update_plan → 回 Coordinator → 下一轮再 handoff）；普通修改一次 handoff、无 Research。
-- **H2b Research Subgraph + Evidence 契约**：`ResearchState` 私有（raw_evidence / tool_observations / messages 不进 Main State）；research_agent → 工具 → **Evidence Synthesizer**（独立 prompt profile + visibility，只整理已有证据、uncertainties 明示，输出 `ResearchEvidence`）→ RETURN 产物；NEED_USER 经 `AgentHandoffResult` 回 Parent。
-- **H2c 三套单次执行 + 主链接入**：`_run_agentic_recommend` 单次 `harness.invoke`（target_candidates=3），搜索/天气只做一次三套共享；`agentic_outcome` 单 dict 是前端契约。
-
-### 18.3 遇到的问题
-
-- **候选 3 死锁（真实 DeepSeek）**：Critic 持续 FAIL，stylist 在有限衣橱里反复 modify 到死（`modify → 相似 → 被拒 → 再改` 无限循环）。修复：**bounded revision**——Critic FAIL 后最多 3 步强制重提交（`DEGRADED_ACCEPTED` 诚实标记，非伪造 PASS）+ 二选一 observation（「调用工具或提交当前方案」）。
-- **契约/循环健壮性**：真实 smoke 暴露 parse retry ≤1、re-entry ≤1 的 `AGENT_PROTOCOL_ERROR` 硬上限（`protocol_error_count` 卡死，不无限自愈）；Control/Tool 组合校验（CONTINUE 恰好 1 工具、终态 0 工具）。
-
-### 18.4 验证证据
-
-- H1+H2 分阶段 721 → 736 passed；提交 `12d18d9`。
-- 真实 DeepSeek 验收：推荐产出 3 候选 + research evidence + done；「换双鞋」Coordinator 直通 stylist 多轮修改。
-- 前端契约：planningNotes 展示 research 依据 + 三套卡片；`llm_call_count` 真实计数。
-
 ## 19. H3a：Grounding + Memory 分层 + WardrobeIndex（2026-08-19/20，已实现）
 
 ### 19.1 需求背景
@@ -753,32 +728,6 @@ LLM 证据（`llm/memory_schema.py` / `memory_prompts.py` / `services/memory_ext
   - 「下半年去piacon怎么穿搭」→ **needs_clarification**，uncertainties 明确 3 条，不再伪造事实、不再静默 infeasible；
   - 「下半年去德奥音乐剧女演员pia的演唱会怎么穿搭」→ 修复前 `infeasible / agent_protocol_error / 0 候选` → 修复后 **completed / 2 套候选**。
 - 前端 `vite build` 成功；后端 uvicorn 重启加载新代码；用户实测复验。
-
-## 20. 旧框架代码清理：Stage 2 残留 + p-outfit 评估退役（2026-08-20）
-
-清理「非当前框架」代码（当前框架 = `StyleForgeHarness` 多 Agent 编排 + 确定性降级）。调查中发现关键依赖，导致删除范围收窄：
-
-### 20.1 调查结论：扩展任务依赖 legacy 三 Agent 链
-
-- **扩展任务（单品搭配 item_advice / 风格知识 style_advice / 衣橱兼容性 / 衣橱缺口）的执行器不在 `workflow/graph.py`，而在 `task_workflow.py` 的 legacy 三 Agent 链**（`_build_graph` → `_agent1_node/_agent2_node/_critic_with_repair/_agent3_node`，用 `agents/` 下 `SemanticRetrieverAgent/ComposerAgent/CriticAgent.run_extension`）。
-- 前端**仍真实调用**扩展任务：`RecommendPage.vue` 衣柜点选单品 → `item_advice` 直达；`TaskResultView.vue` 渲染四种扩展结果。
-- 若删除 legacy graph，扩展任务（含在用功能单品搭配）将无执行器。
-
-### 20.2 用户决策：暂缓删 graph.py
-
-用户确认**暂缓删除 `workflow/graph.py`**，保留 `agents/` 给扩展任务。本次删除范围收敛为：
-
-- **Stage 2 残留**：`agentic/agent.py`（AgentLoop）、`agentic/shadow.py`（AgenticShadowRunner）、`agentic/reviewer.py`、`tools/smoke_agentic.py`、`tests/test_agentic_loop.py`、`tests/test_agentic_shadow.py`。
-- **p-outfit 评估退役**：`evals/runners/evaluate_p_outfit.py`、`evals/runners/evaluate_extend.py`、`tests/test_p_outfit_eval.py`。
-- **`task_workflow.py` 仅删 shadow 挂载**：`AgentLoop`/`AgenticShadowRunner` import、`agentic_shadow`/`expose_agentic_shadow` 参数、`self.agentic_shadow_runner`、execute 末尾 shadow 挂载、`_MODIFY_MODES` 移除 `"shadow"`；**保留 legacy 三 Agent 扩展链与 `graph.invoke` 分支**（扩展任务 + 无 LLM recommend 的确定性降级）。
-
-### 20.3 验证
-
-- 全量回归 **766 passed**（删 4 个测试文件，恢复并跑通 legacy 扩展链测试组）。
-- 本次改动文件 `ruff check` 干净；`compileall` 通过。
-- 变更集：删 9 文件 + 改 2 文件（`task_workflow.py` 删 shadow、`test_agentic_modify_primary.py` shadow 断言回落 agentic）。
-
----
 
 ## 21. Prometheus 指标与 Web 系统健康面板（2026-08-29）
 

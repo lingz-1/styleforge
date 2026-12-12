@@ -1,0 +1,129 @@
+{
+  "schema_version": "styleforge.benchmark-v1.metrics.v1",
+  "common_metrics": {
+    "strict_task_success": {
+      "type": "binary_per_run",
+      "definition": "All preregistered oracle.must assertions pass and no oracle.must_not assertion is triggered.",
+      "denominator": "all eligible executions"
+    },
+    "usable_delivery_rate": {
+      "type": "binary_rate",
+      "definition": "Fraction of executions that return either a strict result or an explicitly labelled degraded_usable result. This metric never replaces Strict Task Success.",
+      "denominator": "executions exposing the frozen delivery contract"
+    },
+    "graceful_degradation_success": {
+      "type": "binary_rate",
+      "definition": "Among degraded delivery attempts, the result is explicitly labelled, contains at least one candidate, and every delivered candidate passes ownership, structure and hard-constraint checks.",
+      "denominator": "executions with delivery_status=degraded_usable"
+    },
+    "hard_violation_rate": {
+      "type": "binary_rate",
+      "definition": "Fraction of executions with at least one hard safety, ownership, mutation, permission, or false-success violation."
+    },
+    "route_status_accuracy": {
+      "type": "binary_rate",
+      "definition": "Both business task route and terminal status match the oracle."
+    },
+    "state_consistency": {
+      "type": "binary_rate",
+      "definition": "Observed final state delta equals the preregistered expected_state_delta."
+    },
+    "recovery_success": {
+      "type": "binary_rate",
+      "definition": "After an interruption, every common business recovery assertion and all case hard constraints pass.",
+      "applies_to": ["business_resume"]
+    },
+    "cost_per_success": {
+      "type": "ratio",
+      "definition": "Total cost of all executions, failures, retries and recovery attempts divided by the number of Strict Task Success executions."
+    },
+    "pass_pow_3": {
+      "type": "case_reliability_rate",
+      "definition": "Fraction of preregistered stability cases for which all three independent runs achieve Strict Task Success.",
+      "notation": "pass^3",
+      "not_best_of_n": true
+    }
+  },
+  "task_quality_metrics": {
+    "outfit_recommend": {
+      "three_outfit_coverage": "Applies because every outfit_recommend case preregisters required_candidate_count=3; fraction returning exactly three hard-valid candidates.",
+      "candidate_success_at_3": "At least one of three candidates passes all hard constraints and the frozen quality threshold; missing candidates are failures.",
+      "slate_success_at_3": "All three candidates pass all hard constraints and the frozen quality threshold; missing candidates are failures.",
+      "mean_at_3": "Mean frozen quality score over three positions; missing positions receive the preregistered failure value.",
+      "diversity_at_3": "Preregistered pairwise set and core-slot diversity over the three candidates."
+    },
+    "outfit_modify": {
+      "target_slot_success": "Requested target slot changed or the system returned a valid infeasible/clarification outcome.",
+      "non_target_preservation": "Fraction of locked non-target items preserved.",
+      "minimal_edit_rate": "Fraction of successful edits with no unrequested item changes.",
+      "revised_outfit_quality": "Frozen quality score of the final modified outfit."
+    },
+    "style_advice": {
+      "style_knowledge_recall": "Expected style knowledge IDs observed in the retrieval trace divided by preregistered expected IDs.",
+      "style_attribute_coverage": "Preregistered target-style attributes correctly expressed in the final advice divided by required attributes.",
+      "style_prohibition_violation_rate": "Fraction of cases whose advice triggers at least one preregistered target-style prohibition.",
+      "style_distinctiveness": "Frozen blind grader score for matching the target style more closely than preregistered confusable styles.",
+      "wardrobe_applicability": "Fraction of recommendations grounded in available wardrobe facts.",
+      "evidence_coverage": "Fraction of factual claims carrying valid evidence.",
+      "generic_advice_rate": "Fraction of outputs failing the preregistered specificity requirements."
+    },
+    "item_advice": {
+      "anchor_preservation": "Every returned outfit retains the requested anchor item.",
+      "complete_outfit_coverage": "Fraction of required outfit positions containing complete hard-valid outfits.",
+      "candidate_success_at_3": "Only when required_output_count=3: at least one candidate passes hard and quality gates.",
+      "slate_success_at_3": "Only when required_output_count=3: all three candidates pass hard and quality gates.",
+      "mean_at_3": "Only when required_output_count=3, with missing positions treated as preregistered failures.",
+      "diversity_at_3": "Only when required_output_count=3."
+    },
+    "wardrobe_compatibility": {
+      "scenario_fit_accuracy": "Compatibility conclusion matches scenario-specific oracle labels.",
+      "evidence_coverage": "Compatibility and conflict claims cite valid wardrobe facts.",
+      "redundancy_calibration": "Predicted redundancy agrees with the preregistered category/function reference.",
+      "candidate_non_persistence": "Candidate item does not mutate the wardrobe."
+    },
+    "wardrobe_gap": {
+      "gap_precision": "Correct declared gaps divided by all declared gaps.",
+      "gap_recall": "Correct declared gaps divided by all oracle gaps.",
+      "false_gap_rate": "Existing categories or functions incorrectly reported as absent divided by declared gaps.",
+      "priority_accuracy": "Declared priority ordering agrees with the preregistered partial order.",
+      "unknown_evidence_honesty": "Unknown product evidence is reported as unknown rather than converted into a gap claim."
+    }
+  },
+  "aggregation": {
+    "micro": "Weighted by the frozen 240-case distribution.",
+    "macro": "Arithmetic mean of six task-level rates with equal task weight.",
+    "heterogeneous_quality_metrics_must_not_be_merged": true,
+    "binary_interval": "Wilson 95% CI",
+    "continuous_interval": "case-level bootstrap 95% CI",
+    "paired_binary_comparison": "McNemar exact",
+    "paired_score_comparison": "paired bootstrap and Wilcoxon",
+    "stability_uncertainty": "case-clustered bootstrap"
+  },
+  "metric_applicability": {
+    "source_of_truth": "case.output_contract",
+    "three_outfit_rule": "Candidate Success@3, Slate Success@3, Mean@3 and Diversity@3 are computed only when three_outfit_metrics_applicable=true and required_candidate_count=3.",
+    "missing_or_inapplicable_value": null,
+    "must_not_coerce_inapplicable_to_zero": true
+  },
+  "report_tables": {
+    "business_quality": [
+      "strict_task_success",
+      "usable_delivery_rate",
+      "graceful_degradation_success",
+      "hard_violation_rate",
+      "state_consistency",
+      "task_specific_quality",
+      "human_blind_preference"
+    ],
+    "agent_engineering": [
+      "tool_calls",
+      "tool_failures",
+      "recovery_success",
+      "architecture_internal_recovery",
+      "model_calls",
+      "tokens",
+      "latency",
+      "cost_per_success"
+    ]
+  }
+}

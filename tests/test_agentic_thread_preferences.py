@@ -95,6 +95,19 @@ def test_update_same_key_overwrites() -> None:
     assert merged["preferences"][0]["source_turn"] == "想穿黑色"  # newest wins
 
 
+def test_new_value_replaces_older_value_for_same_attribute() -> None:
+    first = update_thread_preferences({}, "这次想穿黑一点", now=_NOW)
+    merged = update_thread_preferences(first, "这次想穿白色", now=_NOW)
+    assert [entry["value"] for entry in merged["preferences"]] == ["white"]
+
+
+def test_same_turn_positive_and_negative_values_are_both_retained() -> None:
+    previous = update_thread_preferences({}, "这次想穿黑一点", now=_NOW)
+    merged = update_thread_preferences(previous, "不要红色，想穿蓝色", now=_NOW)
+    assert [entry["value"] for entry in merged["preferences"]] == ["blue"]
+    assert [entry["value"] for entry in merged["constraints"]] == ["red"]
+
+
 def test_cap_drops_oldest_not_newest() -> None:
     prev = {
         "preferences": [

@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
+
+OutfitSlot = Literal["top", "bottom", "one_piece", "footwear", "outerwear", "bag", "accessory"]
+OUTFIT_SLOTS = ("top", "bottom", "one_piece", "footwear", "outerwear", "bag", "accessory")
+
 
 TYPE_TO_SLOT = {
     "top": "top",

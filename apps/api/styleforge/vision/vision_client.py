@@ -15,6 +15,8 @@ import base64
 import io
 import json
 import time
+from threading import Lock
+from urllib.parse import urlsplit
 from typing import Any, Protocol
 
 import httpx
@@ -31,7 +33,7 @@ class VisionInvalidJson(Exception):
     """Provider returned text that cannot be parsed as JSON."""
 
 
-def preprocess_image(image_bytes: bytes) -> str:
+def _preprocess_image(image_bytes: bytes, *, max_dimension: int) -> str:
     """Normalize an uploaded image to a JPEG base64 data URL for the vision API.
 
     Mirrors the reference ``_preprocess_image``: EXIF transpose, RGB, capped at
@@ -41,7 +43,7 @@ def preprocess_image(image_bytes: bytes) -> str:
         if img.mode != "RGB":
             img = img.convert("RGB")
         img = ImageOps.exif_transpose(img)
-        img.thumbnail((512, 512), Image.Resampling.LANCZOS)
+        img.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
         buffer = io.BytesIO()
         img.save(buffer, format="JPEG", quality=85)
         raw = buffer.getvalue()
@@ -49,10 +51,24 @@ def preprocess_image(image_bytes: bytes) -> str:
     return f"data:image/jpeg;base64,{encoded}"
 
 
+def preprocess_image(image_bytes: bytes) -> str:
+    """Normalize one catalog-recognition image to a compact data URL."""
+
+    return _preprocess_image(image_bytes, max_dimension=512)
+
+
 class VisionClient(Protocol):
     """The call surface the API and services depend on (fake-able in tests)."""
 
     def analyze_image(self, image_bytes: bytes, prompt: str) -> dict[str, Any]: ...
+
+    def analyze_images(
+        self,
+        images: list[tuple[str, bytes]],
+        prompt: str,
+        *,
+        user_text: str = "",
+    ) -> dict[str, Any]: ...
 
 
 class OpenAiVisionClient:
@@ -69,6 +85,8 @@ class OpenAiVisionClient:
         timeout: float = 120.0,
         max_retries: int = 2,
         max_tokens: int = 2048,
+        thinking_budget: int | None = 2048,
+        min_request_interval: float = 0.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
@@ -76,6 +94,21 @@ class OpenAiVisionClient:
         self.timeout = timeout
         self.max_retries = max_retries
         self.max_tokens = max_tokens
+        self.thinking_budget = thinking_budget
+        # Local model proxies must not be routed through OS/global HTTP proxies.
+        self.trust_env = urlsplit(self.base_url).hostname not in {"127.0.0.1", "localhost", "::1"}
+        self.min_request_interval = max(0.0, min_request_interval)
+        self._request_lock = Lock()
+        self._next_request_at = 0.0
+
+    def _pace_request(self) -> None:
+        if self.min_request_interval <= 0:
+            return
+        with self._request_lock:
+            delay = self._next_request_at - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            self._next_request_at = time.monotonic() + self.min_request_interval
 
     def analyze_image(self, image_bytes: bytes, prompt: str) -> dict[str, Any]:
         data_url = preprocess_image(image_bytes)
@@ -91,6 +124,44 @@ class OpenAiVisionClient:
                 ],
             },
         ]
+        return self._analyze_messages(messages)
+
+    def analyze_images(
+        self,
+        images: list[tuple[str, bytes]],
+        prompt: str,
+        *,
+        user_text: str = "",
+    ) -> dict[str, Any]:
+        """Analyze a bounded labeled image slate in one provider call."""
+
+        if not images:
+            raise ValueError("analyze_images requires at least one image")
+        content: list[dict[str, Any]] = []
+        if user_text.strip():
+            content.append({"type": "text", "text": user_text.strip()})
+        for label, image_bytes in images:
+            content.extend(
+                [
+                    {"type": "text", "text": str(label)[:120]},
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": _preprocess_image(
+                                image_bytes,
+                                max_dimension=1536,
+                            )
+                        },
+                    },
+                ]
+            )
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": content},
+        ]
+        return self._analyze_messages(messages)
+
+    def _analyze_messages(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
         request_body = {
             "model": self.model,
             "messages": messages,
@@ -98,18 +169,34 @@ class OpenAiVisionClient:
             "max_tokens": self.max_tokens,
             "temperature": 0.2,
         }
+        if self.thinking_budget is not None:
+            request_body["thinking_budget"] = max(0, int(self.thinking_budget))
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        raw = self._request_with_retry(request_body, headers)
-        text = self._extract_text(raw)
-        try:
-            return json.loads(self._extract_json_object(text))
-        except (json.JSONDecodeError, TypeError) as error:
-            raise VisionInvalidJson(
-                f"Vision model returned non-JSON output: {error}"
-            ) from error
+        for format_attempt in range(3):
+            raw = self._request_with_retry(request_body, headers)
+            text = self._extract_text(raw)
+            finish = raw.get("choices", [{}])[0].get("finish_reason")
+            # Gemini may spend part of the output budget on thinking. Never
+            # accept a truncated object, even if a partial prefix parses.
+            if finish == "length":
+                if format_attempt < 2:
+                    request_body["max_tokens"] *= 2
+                    continue
+                raise VisionInvalidJson("Vision output truncated after bounded token-budget retries")
+            try:
+                result = json.loads(self._extract_json_object(text))
+            except (json.JSONDecodeError, TypeError) as error:
+                raise VisionInvalidJson(f"Vision model returned non-JSON output: {error}") from error
+            if not isinstance(result, dict):
+                raise VisionInvalidJson("Vision model returned a non-object JSON value")
+            result["_request_provenance"] = {"max_tokens": request_body["max_tokens"],
+                                             "format_attempts": format_attempt + 1,
+                                             "finish_reason": finish, "usage": raw.get("usage", {})}
+            return result
+        raise VisionInvalidJson("Vision output did not complete")
 
     @staticmethod
     def _extract_json_object(text: str) -> str:
@@ -138,15 +225,21 @@ class OpenAiVisionClient:
         self, request_body: dict[str, Any], headers: dict[str, str]
     ) -> dict[str, Any]:
         last_error: Exception | None = None
+        last_provider_detail = ""
         for attempt in range(self.max_retries + 1):
+            rate_limited = False
             try:
+                self._pace_request()
                 response = httpx.post(
                     f"{self.base_url}/chat/completions",
                     headers=headers,
                     json=request_body,
                     timeout=self.timeout,
+                    trust_env=self.trust_env,
                 )
                 if response.status_code >= 500 or response.status_code == 429:
+                    last_provider_detail = response.text[:500]
+                    rate_limited = response.status_code == 429 or "RESOURCE_EXHAUSTED" in response.text
                     raise httpx.HTTPStatusError(
                         f"Vision provider returned {response.status_code}",
                         request=response.request,
@@ -167,10 +260,16 @@ class OpenAiVisionClient:
             except httpx.HTTPError as error:
                 last_error = error
             if attempt < self.max_retries:
-                time.sleep(min(2**attempt, 8))
+                delay = min(15 * 2**attempt, 30) if rate_limited else min(2**attempt, 8)
+                if rate_limited and self.min_request_interval > 0:
+                    with self._request_lock:
+                        self._next_request_at = max(self._next_request_at, time.monotonic() + delay)
+                else:
+                    time.sleep(delay)
         raise VisionUnavailable(
             f"Vision provider unavailable after {self.max_retries + 1} attempts: "
             f"{type(last_error).__name__}: {last_error}"
+            + (f"; provider_detail={last_provider_detail}" if last_provider_detail else "")
         ) from last_error
 
     @staticmethod
@@ -196,4 +295,6 @@ def vision_client_from_settings(settings: Settings) -> VisionClient | None:
         api_key=settings.vision_api_key,
         timeout=settings.vision_timeout,
         max_retries=settings.vision_max_retries,
+        max_tokens=settings.vision_max_tokens,
+        thinking_budget=settings.vision_thinking_budget,
     )

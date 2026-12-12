@@ -12,11 +12,14 @@ from styleforge.core.schemas import CatalogItem, EmbeddingStatus, ImageStatus
 from styleforge.repositories.catalog_repository import upsert_items
 from styleforge.repositories.database import Connection
 from styleforge.repositories.wardrobe_repository import add_items
+from evals.p_outfit_vision import catalog_attributes_from_cache_entry
+from evals.public_wardrobe import DEFAULT_PATH as PUBLIC_PATH, FIXTURE_NAME, load_public_manifest, validate_visual_coverage
 
 
 DEFAULT_FIXTURE_PATH = Path(__file__).with_name("fixtures") / "wardrobes.json"
 DEFAULT_P_OUTFIT_CASES_PATH = Path(__file__).with_name("cases") / "p_outfit.json"
 FIXTURE_NAMESPACE = uuid.UUID("27bf3ed4-fb21-5f0e-9324-15023de2f207")
+P_OUTFIT_ALL_FIXTURE_NAME = "p_outfit_all"
 
 _COLOR_WORDS = (
     "black",
@@ -143,6 +146,11 @@ def _load_p_outfit_items(
 
 
 def load_fixture(name: str, path: Path = DEFAULT_FIXTURE_PATH) -> WardrobeFixture:
+    if name == FIXTURE_NAME:
+        manifest = load_public_manifest()
+        items = tuple(_catalog_item(item) for item in manifest["items"])
+        return WardrobeFixture(name=name, user_id=manifest["user_id"], purpose=manifest["purpose"],
+                               items=items, item_keys=tuple(item["key"] for item in manifest["items"]))
     payload = json.loads(path.read_text(encoding="utf-8"))
     if payload.get("schema_version") != "styleforge.wardrobe-fixtures.v1":
         raise ValueError("Unsupported wardrobe fixture schema")
@@ -155,6 +163,18 @@ def load_fixture(name: str, path: Path = DEFAULT_FIXTURE_PATH) -> WardrobeFixtur
         by_key[key] = _catalog_item(raw)
     raw_p_outfit, p_outfit_keys_by_set = _load_p_outfit_items()
     by_key.update(raw_p_outfit)
+    if name == P_OUTFIT_ALL_FIXTURE_NAME:
+        item_keys = tuple(raw_p_outfit)
+        return WardrobeFixture(
+            name=name,
+            user_id="eval-p-outfit-all",
+            purpose=(
+                "Frozen union of every item in the 100-case P-Outfit benchmark; "
+                "used only for backward-compatible current-system evaluation."
+            ),
+            items=tuple(raw_p_outfit[key] for key in item_keys),
+            item_keys=item_keys,
+        )
     profile = (payload.get("profiles") or {}).get(name)
     if profile is None:
         available = ", ".join(sorted((payload.get("profiles") or {}).keys()))
@@ -185,7 +205,11 @@ def load_fixture(name: str, path: Path = DEFAULT_FIXTURE_PATH) -> WardrobeFixtur
 
 def list_fixture_names(path: Path = DEFAULT_FIXTURE_PATH) -> tuple[str, ...]:
     payload = json.loads(path.read_text(encoding="utf-8"))
-    return tuple(sorted((payload.get("profiles") or {}).keys()))
+    names = set((payload.get("profiles") or {}).keys())
+    names.add(P_OUTFIT_ALL_FIXTURE_NAME)
+    if PUBLIC_PATH.is_file():
+        names.add(FIXTURE_NAME)
+    return tuple(sorted(names))
 
 
 def seed_fixture(
@@ -194,8 +218,11 @@ def seed_fixture(
     path: Path = DEFAULT_FIXTURE_PATH,
     *,
     user_id: str | None = None,
+    visual_attributes: dict[str, dict[str, Any]] | None = None,
 ) -> WardrobeFixture:
     fixture = load_fixture(name, path)
+    if name == FIXTURE_NAME:
+        validate_visual_coverage(load_public_manifest(), visual_attributes or {})
     if user_id is not None:
         fixture = WardrobeFixture(
             name=fixture.name,
@@ -205,5 +232,19 @@ def seed_fixture(
             item_keys=fixture.item_keys,
         )
     upsert_items(connection, list(fixture.items), "wardrobe-fixtures-v1")
+    if visual_attributes:
+        rows = []
+        for item in fixture.items:
+            entry = visual_attributes.get(str(item.dataset_item_id))
+            if entry is None:
+                continue
+            attributes = catalog_attributes_from_cache_entry(entry)
+            if attributes:
+                rows.append((json.dumps(attributes, ensure_ascii=False), item.item_id))
+        if rows:
+            connection.executemany(
+                "UPDATE catalog_items SET attributes_json = %s WHERE item_id = %s",
+                rows,
+            )
     add_items(connection, fixture.user_id, fixture.item_ids)
     return fixture

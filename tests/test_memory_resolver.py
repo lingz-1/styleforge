@@ -111,6 +111,38 @@ def test_contextual_preference_ignored_when_no_match() -> None:
     assert pack["contextual_preferences"] == []
 
 
+def test_contextual_avoidance_is_ignored_when_scene_does_not_match() -> None:
+    prefs = [_pref(
+        scope={"type": "contextual", "occasions": ["约会"]},
+        polarity="negative",
+        value="运动鞋",
+    )]
+    pack = resolve(
+        prefs, request_signature={"practical_context": "通勤"}, agent_role=AGENT_RETRIEVER
+    )
+    assert pack["avoidances"] == []
+
+
+def test_contextual_avoidance_is_kept_when_scene_matches() -> None:
+    prefs = [_pref(
+        scope={"type": "contextual", "occasions": ["约会"]},
+        polarity="negative",
+        value="运动鞋",
+    )]
+    pack = resolve(
+        prefs, request_signature={"practical_context": "周末约会"}, agent_role=AGENT_RETRIEVER
+    )
+    assert [item["value"] for item in pack["avoidances"]] == ["运动鞋"]
+
+
+def test_untagged_contextual_preference_never_becomes_global() -> None:
+    prefs = [_pref(scope={"type": "contextual"}, value="礼服")]
+    pack = resolve(
+        prefs, request_signature={"practical_context": "正式晚宴"}, agent_role=AGENT_RETRIEVER
+    )
+    assert pack["contextual_preferences"] == []
+
+
 def test_expired_preference_is_filtered_out() -> None:
     prefs = [
         _pref(lifecycle="long_term", confidence=0.9, expires_at="2000-01-01T00:00:00+00:00")

@@ -1,25 +1,25 @@
-"""Deterministic Environment for the Agentic loop (Stage 2 minimal loop).
+"""Deterministic Environment for the bounded Agent workflow.
 
 The Environment supplies facts and executes tools; it never decides *what the
 user wants*. It owns:
-  - building ``EnvironmentFacts`` from a pre-legacy snapshot (the input state
-    is frozen before the legacy graph runs, so an A/B comparison is fair),
+  - building ``EnvironmentFacts`` from the immutable request snapshot,
   - the four loop tools (inspect / search / modify / check), where
     ``modify_outfit`` applies a plan to the Agent's *draft*, validates the
     complete resulting state physically, and only then updates the draft.
 
-The draft never touches real session state — the whole Stage 2 loop is shadow.
+The draft never touches real session state before the workflow commits a result.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 from time import perf_counter
 from typing import Any, Callable
 
+from styleforge.core.categories import OUTFIT_SLOTS, infer_slot
 from styleforge.models.agentic_contract import (
     CheckEnvironmentResult,
     EnvironmentFacts,
@@ -34,6 +34,8 @@ from styleforge.models.agentic_contract import (
     WebSearchResult,
 )
 from styleforge.agentic.context.wardrobe_index import build_wardrobe_index
+from styleforge.orchestration.semantic_constraints import item_satisfies_constraints
+from styleforge.services.item_evidence import feature_sources
 from styleforge.tools.weather.schemas import WeatherFacts
 from styleforge.integrations.mcp.telemetry import capture_mcp_traces
 from styleforge.models.context import ContextPack
@@ -43,6 +45,9 @@ from styleforge.services.wardrobe_retrieval import (
     balanced_keyword_candidate_ids,
     keyword_retrieve_wardrobe,
 )
+from styleforge.services.catalog_attributes import effective_catalog_facts
+from styleforge.services.requirement_evidence import select_product_evidence_candidates
+from styleforge.services.retrieval_planning import build_structured_retrieval_plan
 
 from styleforge.agentic.structure import (
     PlacedItem,
@@ -67,22 +72,53 @@ class Draft:
 
 
 def _item_snapshot_from_row(row: Any) -> ItemSnapshot:
+    explicit_features = tuple(json.loads(row["features_json"] or "[]"))
+    facts = effective_catalog_facts(
+        color=row["color"] or "",
+        features=explicit_features,
+        attributes_json=row.get("attributes_json", "{}"),
+    )
     return ItemSnapshot(
         item_id=row["item_id"],
         name=row["name"] or "",
         item_type=row["item_type"] or "",
-        color=row["color"] or "",
+        color=facts.color,
+        color_source=(
+            "visual_inference" if facts.color_source == "visual_inference" else "catalog"
+        ),
+        color_confidence=facts.confidence or None,
+        description=row["description"] or "",
+        features=list(facts.features),
+        feature_sources=facts.feature_sources,
+        visual_description=facts.visual_description,
         structure=structure_for(row["item_type"] or ""),
     )
 
 
-def _item_snapshot_from_catalog(item: Any) -> ItemSnapshot:
+def _item_snapshot_from_catalog(
+    item: Any,
+    *,
+    visual_color: Any | None = None,
+) -> ItemSnapshot:
     return ItemSnapshot(
         item_id=item.item_id,
         name=item.name or "",
         item_type=item.item_type or "",
-        color=item.color or "",
-        features=list(item.features or ()),
+        color=(visual_color.color if visual_color is not None else item.color) or "",
+        color_source=(
+            "visual_inference"
+            if visual_color is not None or item.color_source == "visual_inference"
+            else "catalog"
+        ),
+        color_confidence=(
+            visual_color.margin
+            if visual_color is not None
+            else (item.attribute_confidence or None)
+        ),
+        description=item.description or "",
+        features=list(item.features),
+        feature_sources=feature_sources(item),
+        visual_description=getattr(item, "visual_description", ""),
         structure=structure_for(item.item_type or ""),
     )
 
@@ -99,9 +135,9 @@ def _wardrobe_summary(items: list[Any], request: str = "") -> dict[str, Any]:
     """Compact wardrobe capability index (see ``wardrobe_index``).
 
     The old full item dump (~262 KB for 2080 items) blew ContextGuard's 40 K
-    budget and the Stylist got a truncated wardrobe. Concrete item ids are only
-    ever fetched through ``search_wardrobe``; the prompt carries a count-level
-    index instead.
+    budget and the Stylist got a truncated wardrobe. The prompt carries a
+    count-level index plus a bounded request-scoped candidate slate; further
+    concrete ids are fetched through ``search_wardrobe`` only when needed.
     """
     return build_wardrobe_index(items, request=request)
 
@@ -180,8 +216,7 @@ def build_facts(
 ) -> EnvironmentFacts:
     """Freeze the EnvironmentFacts the Agent may rely on.
 
-    ``context_pack`` must be the *pre-legacy* snapshot (built before the legacy
-    graph runs) so the shadow sees the same world the legacy saw.
+    ``context_pack`` is the immutable request snapshot shared by all agents.
     """
     interaction = InteractionContext(
         active_outfit_id=task_input.current_outfit_id or None,
@@ -190,19 +225,15 @@ def build_facts(
     active_outfit = resolve_active_outfit(connection, task_input, context_pack)
     selected_item = None
     if task_input.selected_item_id:
-        row = connection.execute(
-            "SELECT item_id, name, item_type, color FROM catalog_items WHERE item_id = %s",
-            (task_input.selected_item_id,),
-        ).fetchone()
-        if row is not None:
-            selected_item = _item_snapshot_from_row(row)
+        selected = _load_items(connection, [task_input.selected_item_id])
+        selected_item = selected[0] if selected else None
     weather = None
     memory_profile: dict[str, Any] = {}
     if context_pack is not None:
         weather = context_pack.environment_context.weather
         preferences = context_pack.user_context.preferences or {}
         raw_memory = preferences.get("memory_profile")
-        # The legacy context pack stores preference evidence as a *list* of
+        # ContextPack stores preference evidence as a *list* of
         # records (ContextPackBuilder -> list_preferences); EnvironmentFacts
         # expects a dict snapshot. Normalise at the program boundary so a real
         # user with memories does not trip the contract validation.
@@ -247,10 +278,11 @@ class Environment:
         self.weather_provider = weather_provider
         self.skills_root = skills_root
         self._wardrobe_by_id = {item.item_id: item for item in wardrobe_items}
+        self._visual_colors: dict[str, Any] = {}
         self.wardrobe_search_diagnostics: list[dict[str, Any]] = []
         self.mcp_call_traces: list[dict[str, Any]] = []
         self._weather_cache: dict[tuple[str, str], WeatherFacts] = {}
-        self._wardrobe_search_cache: dict[tuple[str, int], WardrobeSearchResult] = {}
+        self._wardrobe_search_cache: dict[tuple[Any, ...], WardrobeSearchResult] = {}
         # Last ``get_weather`` fact (if any) — surfaced in the recommend payload
         # so the frontend weather block can render what the Agent actually saw.
         self.last_weather_facts: WeatherFacts | None = None
@@ -261,14 +293,61 @@ class Environment:
         """Resolve a mutable candidate item strictly from this user's wardrobe."""
         item = self._wardrobe_by_id.get(item_id)
         if item is not None:
-            return _item_snapshot_from_catalog(item)
+            return _item_snapshot_from_catalog(
+                item,
+                visual_color=self._visual_colors.get(item_id),
+            )
         return None
 
     def wardrobe_items_for(self, item_ids: list[str]) -> list[Any]:
         """Return authoritative catalog records for selected wardrobe ids."""
-        return [
-            self._wardrobe_by_id[item_id] for item_id in item_ids if item_id in self._wardrobe_by_id
+        resolved: list[Any] = []
+        for item_id in item_ids:
+            item = self._wardrobe_by_id.get(item_id)
+            if item is None:
+                continue
+            visual_color = self._visual_colors.get(item_id)
+            resolved.append(
+                replace(item, color=visual_color.color)
+                if visual_color is not None
+                else item
+            )
+        return resolved
+
+    def _infer_visual_colors(self, item_ids: list[str]) -> None:
+        started_at = perf_counter()
+        infer = getattr(self.wardrobe_retriever, "infer_item_colors", None)
+        if infer is None:
+            return
+        items = [
+            self._wardrobe_by_id[item_id]
+            for item_id in item_ids
+            if item_id in self._wardrobe_by_id
         ]
+        try:
+            if self.connection_factory is not None:
+                with self.connection_factory() as connection:
+                    outcome = infer(items, connection=connection)
+            else:
+                outcome = infer(items, connection=self.connection)
+        except Exception as error:
+            diagnostics = {
+                "attempted": len(items),
+                "inferred": 0,
+                "errors": [type(error).__name__],
+                "duration_ms": round((perf_counter() - started_at) * 1000.0, 2),
+            }
+        else:
+            self._visual_colors.update(outcome.predictions)
+            diagnostics = {
+                "attempted": outcome.attempted,
+                "inferred": len(outcome.predictions),
+                "min_margin": outcome.min_margin,
+                "errors": list(outcome.errors),
+                "duration_ms": round((perf_counter() - started_at) * 1000.0, 2),
+            }
+        if self.wardrobe_search_diagnostics:
+            self.wardrobe_search_diagnostics[-1]["visual_color_inference"] = diagnostics
 
     def snapshot_outfit(
         self,
@@ -346,7 +425,15 @@ class Environment:
         )
         return candidates[0] if candidates else None
 
-    def search_wardrobe(self, query: str, limit: int | None = None) -> WardrobeSearchResult:
+    def search_wardrobe(
+        self,
+        query: str,
+        limit: int | None = None,
+        *,
+        slot: str = "",
+        anchor_item_ids: list[str] | None = None,
+        exclude_item_ids: list[str] | None = None,
+    ) -> WardrobeSearchResult:
         """Hybrid semantic/keyword search, always scoped and capped at top-K.
 
         An empty result is a fact — the Agent decides what it means. The user
@@ -357,7 +444,46 @@ class Environment:
         if limit is not None and limit > 0:
             cap = min(limit, cap)
         normalized_query = " ".join((query or "").strip().casefold().split())
-        cache_key = (normalized_query, cap)
+        explicit_slot = slot if slot in OUTFIT_SLOTS else ""
+        anchors = tuple(
+            dict.fromkeys(
+                str(item_id)
+                for item_id in (anchor_item_ids or [])
+                if str(item_id) in self._wardrobe_by_id
+            )
+        )
+        excluded = frozenset(str(item_id) for item_id in (exclude_item_ids or []))
+        scoped_items = [
+            item
+            for item in self.wardrobe_items
+            if str(item.item_id) not in excluded
+            and (not explicit_slot or infer_slot(str(item.item_type)) == explicit_slot)
+        ]
+        anchor_context = "; ".join(
+            " ".join(
+                str(value or "").strip()
+                for value in (item.item_type, item.color, item.name)
+                if str(value or "").strip()
+            )
+            for item_id in anchors
+            for item in (self._wardrobe_by_id[item_id],)
+        )
+        effective_query = " ".join(
+            part
+            for part in (
+                (query or "").strip(),
+                f"{explicit_slot} fashion item" if explicit_slot else "",
+                f"compatible with {anchor_context}" if anchor_context else "",
+            )
+            if part
+        )[:500]
+        cache_key = (
+            normalized_query,
+            cap,
+            explicit_slot,
+            anchors,
+            tuple(sorted(excluded)),
+        )
         cached = self._wardrobe_search_cache.get(cache_key)
         if cached is not None:
             result = cached.model_copy(deep=True)
@@ -365,25 +491,43 @@ class Environment:
             return self._record_wardrobe_search(result, started_at)
         if self.wardrobe_retriever is not None:
             try:
+                search_many = getattr(self.wardrobe_retriever, "search_many", None)
+                use_scoped_batch = bool(search_many and (explicit_slot or anchors or excluded))
                 if self.connection_factory is not None:
                     with self.connection_factory() as connection:
+                        if use_scoped_batch:
+                            outcome = search_many(
+                                [effective_query],
+                                [scoped_items],
+                                connection=connection,
+                                limit=cap,
+                            )[0]
+                        else:
+                            outcome = self.wardrobe_retriever.search(
+                                effective_query,
+                                scoped_items,
+                                connection=connection,
+                                limit=cap,
+                            )
+                else:
+                    if use_scoped_batch:
+                        outcome = search_many(
+                            [effective_query],
+                            [scoped_items],
+                            connection=self.connection,
+                            limit=cap,
+                        )[0]
+                    else:
                         outcome = self.wardrobe_retriever.search(
-                            query,
-                            self.wardrobe_items,
-                            connection=connection,
+                            effective_query,
+                            scoped_items,
+                            connection=self.connection,
                             limit=cap,
                         )
-                else:
-                    outcome = self.wardrobe_retriever.search(
-                        query,
-                        self.wardrobe_items,
-                        connection=self.connection,
-                        limit=cap,
-                    )
                 results = [
-                    _item_snapshot_from_catalog(self._wardrobe_by_id[item_id])
+                    snapshot
                     for item_id in outcome.item_ids
-                    if item_id in self._wardrobe_by_id
+                    if (snapshot := self._snapshot_for(item_id)) is not None
                 ]
                 result = WardrobeSearchResult(
                     results=results,
@@ -391,7 +535,14 @@ class Environment:
                     query=query,
                     retrieval_mode=outcome.mode,
                     semantic_available=outcome.semantic_available,
-                    diagnostics={**outcome.diagnostics, "cache_hit": False},
+                    diagnostics={
+                        **outcome.diagnostics,
+                        "cache_hit": False,
+                        "item_relevance_scores": dict(outcome.final_scores),
+                        "explicit_slot": explicit_slot,
+                        "anchor_item_ids": list(anchors),
+                        "excluded_count": len(excluded),
+                    },
                 )
                 self._wardrobe_search_cache[cache_key] = result.model_copy(deep=True)
                 return self._record_wardrobe_search(
@@ -402,11 +553,11 @@ class Environment:
                 fallback_error = type(error).__name__
         else:
             fallback_error = ""
-        fallback = keyword_retrieve_wardrobe(query, self.wardrobe_items, limit=cap)
+        fallback = keyword_retrieve_wardrobe(effective_query, scoped_items, limit=cap)
         results = [
-            _item_snapshot_from_catalog(self._wardrobe_by_id[item_id])
+            snapshot
             for item_id in fallback.item_ids
-            if item_id in self._wardrobe_by_id
+            if (snapshot := self._snapshot_for(item_id)) is not None
         ]
         result = WardrobeSearchResult(
             results=results,
@@ -416,6 +567,9 @@ class Environment:
                 **fallback.diagnostics,
                 **({"fallback_error": fallback_error} if fallback_error else {}),
                 "cache_hit": False,
+                "explicit_slot": explicit_slot,
+                "anchor_item_ids": list(anchors),
+                "excluded_count": len(excluded),
             },
         )
         self._wardrobe_search_cache[cache_key] = result.model_copy(deep=True)
@@ -424,28 +578,335 @@ class Environment:
             started_at,
         )
 
+    def search_wardrobe_many(
+        self,
+        queries: list[str],
+        wardrobe_groups: list[list[Any]],
+        *,
+        limit: int = 2,
+    ) -> list[WardrobeSearchResult]:
+        """Batch independent scoped searches through one embedding encode."""
+
+        if len(queries) != len(wardrobe_groups):
+            raise ValueError("queries and wardrobe_groups must have equal length")
+        if not queries:
+            return []
+        cap = max(1, min(int(limit), self.search_limit))
+        search_many = getattr(self.wardrobe_retriever, "search_many", None)
+        outcomes = None
+        fallback_error = ""
+        if search_many is not None:
+            try:
+                if self.connection_factory is not None:
+                    with self.connection_factory() as connection:
+                        outcomes = search_many(
+                            queries,
+                            wardrobe_groups,
+                            connection=connection,
+                            limit=cap,
+                        )
+                else:
+                    outcomes = search_many(
+                        queries,
+                        wardrobe_groups,
+                        connection=self.connection,
+                        limit=cap,
+                    )
+            except Exception as error:
+                fallback_error = type(error).__name__
+                outcomes = None
+
+        results: list[WardrobeSearchResult] = []
+        for index, (query, group) in enumerate(zip(queries, wardrobe_groups, strict=True)):
+            started_at = perf_counter()
+            if outcomes is not None:
+                outcome = outcomes[index]
+                result = WardrobeSearchResult(
+                    results=[
+                        snapshot
+                        for item_id in outcome.item_ids
+                        if (snapshot := self._snapshot_for(str(item_id))) is not None
+                    ],
+                    matched=outcome.matched,
+                    query=query,
+                    retrieval_mode=outcome.mode,
+                    semantic_available=outcome.semantic_available,
+                    diagnostics={
+                        **outcome.diagnostics,
+                        "item_relevance_scores": dict(outcome.final_scores),
+                    },
+                )
+            else:
+                fallback = keyword_retrieve_wardrobe(query, group, limit=cap)
+                result = WardrobeSearchResult(
+                    results=[
+                        snapshot
+                        for item_id in fallback.item_ids
+                        if (snapshot := self._snapshot_for(str(item_id))) is not None
+                    ],
+                    matched=fallback.matched,
+                    query=query,
+                    diagnostics={
+                        **fallback.diagnostics,
+                        **({"fallback_error": fallback_error} if fallback_error else {}),
+                    },
+                )
+            results.append(self._record_wardrobe_search(result, started_at))
+        return results
+
     def prefetch_request_candidates(
         self,
         query: str,
         *,
         exclude_ids: set[str] | None = None,
         limit: int = 16,
+        infer_visual_colors: bool = True,
+        semantic_query: str = "",
+        required_slots: list[str] | None = None,
+        slot_choices: list[Any] | None = None,
+        item_constraints: list[Any] | None = None,
+        look_briefs: list[Any] | None = None,
+        fit_goals: list[Any] | None = None,
+        anchor_item_ids: list[str] | None = None,
     ) -> list[ItemSnapshot]:
-        """Return one semantic top-k supplemented by a slot-balanced slate."""
+        """Return a bounded slate using router-owned structured semantics.
+
+        Legacy callers without structured fields retain the previous single
+        semantic search.  Production recommendation and modification paths use
+        batched per-slot searches so hard constraints and anchor context shape
+        the candidate pool before any Stylist call.
+        """
         excluded = exclude_ids or set()
-        semantic = self.search_wardrobe(query, limit=min(self.search_limit, 8))
+        structured = bool(
+            required_slots
+            or slot_choices
+            or item_constraints
+            or look_briefs
+            or fit_goals
+            or anchor_item_ids
+        )
+        if structured:
+            candidates = [
+                item
+                for item in self.wardrobe_items
+                if item.item_id not in excluded
+                and item_satisfies_constraints(item, item_constraints)
+            ]
+            by_slot: dict[str, list[Any]] = {}
+            for item in candidates:
+                slot = infer_slot(str(item.item_type))
+                if slot != "other":
+                    by_slot.setdefault(slot, []).append(item)
+            anchor_rows = [
+                self._wardrobe_by_id[item_id]
+                for item_id in anchor_item_ids or []
+                if item_id in self._wardrobe_by_id
+            ]
+            anchor_context = "; ".join(
+                " ".join(
+                    str(value or "").strip()
+                    for value in (item.item_type, item.color, item.name)
+                    if str(value or "").strip()
+                )
+                for item in anchor_rows[:6]
+            )
+            plan = build_structured_retrieval_plan(
+                base_query=semantic_query or query,
+                available_slots=by_slot,
+                required_slots=required_slots,
+                slot_choices=slot_choices,
+                look_briefs=look_briefs,
+                fit_goals=fit_goals,
+                anchor_context=anchor_context,
+                candidate_limit=limit,
+                per_search_limit=3,
+            )
+            searches = list(plan.searches)
+            # Preserve the proven global relevance ranking as the candidate
+            # spine. Slot searches supplement it with required coverage and
+            # controlled diversity instead of replacing it.
+            batch_results = self.search_wardrobe_many(
+                [semantic_query or query, *[search.query for search in searches]],
+                [candidates, *[by_slot.get(search.slot, []) for search in searches]],
+                limit=self.search_limit,
+            )
+            global_result = batch_results[0]
+            results = batch_results[1:]
+            self.request_relevance_scores = {}
+            evidence_relevance_scores: dict[str, float] = {}
+            rows_by_search: list[list[str]] = []
+            for result_index, result in enumerate(batch_results):
+                scores = result.diagnostics.get("item_relevance_scores") or {}
+                is_evidence_search = (
+                    result_index > 0
+                    and searches[result_index - 1].brief_id.startswith("evidence-")
+                )
+                target_scores = (
+                    evidence_relevance_scores
+                    if is_evidence_search
+                    else self.request_relevance_scores
+                )
+                for item_id, score in scores.items():
+                    target_scores[str(item_id)] = max(
+                        target_scores.get(str(item_id), 0.0),
+                        float(score),
+                    )
+            for result in results:
+                rows_by_search.append([item.item_id for item in result.results])
+
+            evidence_selection = select_product_evidence_candidates(
+                items=candidates,
+                fit_goals=fit_goals,
+                relevance_scores=self.request_relevance_scores,
+                per_goal_limit=2,
+                total_limit=min(8, plan.candidate_limit),
+            )
+
+            selected_ids: list[str] = []
+            seen: set[str] = set()
+
+            def take(item_id: str) -> None:
+                if item_id in seen or item_id in excluded or item_id not in self._wardrobe_by_id:
+                    return
+                seen.add(item_id)
+                selected_ids.append(item_id)
+
+            # Catalog-verified candidates get a small reserved lane before
+            # approximate similarity results consume the bounded slate.
+            for item_id in evidence_selection.item_ids:
+                take(item_id)
+            for item in global_result.results:
+                take(item.item_id)
+                if len(selected_ids) >= min(self.search_limit, plan.candidate_limit):
+                    break
+            # User-owned required slots receive guaranteed first-pass coverage.
+            for required_slot in plan.required_slots:
+                for search, item_ids in zip(searches, rows_by_search, strict=True):
+                    if search.slot == required_slot and item_ids:
+                        take(item_ids[0])
+                    if len(selected_ids) >= plan.candidate_limit:
+                        break
+            # Guarantee only the structural core. Optional bag/accessory slots
+            # enter through relevance or explicit requirements, not quotas.
+            for slot in ("top", "bottom", "one_piece", "footwear"):
+                for search, item_ids in zip(searches, rows_by_search, strict=True):
+                    if search.slot == slot and item_ids:
+                        take(item_ids[0])
+                        break
+            # Round-robin style directions prevents one look from consuming the slate.
+            for rank in range(3):
+                for item_ids in rows_by_search:
+                    if rank < len(item_ids):
+                        take(item_ids[rank])
+                    if len(selected_ids) >= plan.candidate_limit:
+                        break
+                if len(selected_ids) >= plan.candidate_limit:
+                    break
+            if len(selected_ids) < plan.candidate_limit:
+                balanced_ids = balanced_keyword_candidate_ids(
+                    query,
+                    candidates,
+                    per_slot=3,
+                    limit=plan.candidate_limit,
+                )
+                for item_id in balanced_ids:
+                    take(item_id)
+                    if len(selected_ids) >= plan.candidate_limit:
+                        break
+            selected_ids = selected_ids[: plan.candidate_limit]
+            if self.wardrobe_search_diagnostics:
+                self.wardrobe_search_diagnostics[-1]["structured_prefetch"] = {
+                    "search_count": len(searches),
+                    "global_candidate_count": len(global_result.results),
+                    "direction_count": len({
+                        search.brief_id for search in searches
+                        if not search.brief_id.startswith("evidence-")
+                    }),
+                    "evidence_search_count": sum(
+                        search.brief_id.startswith("evidence-") for search in searches
+                    ),
+                    "slots": list(dict.fromkeys(search.slot for search in searches)),
+                    "required_slots": list(plan.required_slots),
+                    "candidate_count": len(selected_ids),
+                    "anchor_count": len(anchor_rows),
+                    "constraint_filtered_count": len(self.wardrobe_items) - len(candidates),
+                    "product_evidence": {
+                        "pinned_item_ids": list(evidence_selection.item_ids),
+                        "qualified_count": len(evidence_selection.item_ids),
+                        "evidence_search_scored_count": len(evidence_relevance_scores),
+                        "unresolved_requirement_ids": list(
+                            evidence_selection.unresolved_requirement_ids
+                        ),
+                        "groups": [
+                            {
+                                "requirement_id": group.requirement_id,
+                                "source_text": group.source_text,
+                                "slot": group.slot,
+                                "status": group.status,
+                                "item_ids": list(group.item_ids),
+                            }
+                            for group in evidence_selection.groups
+                        ],
+                    },
+                }
+            if infer_visual_colors:
+                self._infer_visual_colors(selected_ids)
+            elif self.wardrobe_search_diagnostics:
+                self.wardrobe_search_diagnostics[-1]["visual_color_inference"] = {
+                    "attempted": 0,
+                    "inferred": 0,
+                    "errors": [],
+                    "skipped": True,
+                    "reason": "request_fast_path_uses_persisted_attributes",
+                    "duration_ms": 0.0,
+                }
+            return [
+                snapshot
+                for item_id in selected_ids
+                if (snapshot := self._snapshot_for(item_id)) is not None
+            ]
+
+        semantic = self.search_wardrobe(semantic_query or query, limit=self.search_limit)
+        self.request_relevance_scores = dict(semantic.diagnostics.get("item_relevance_scores") or {})
         balanced_ids = balanced_keyword_candidate_ids(
             query,
             self.wardrobe_items,
-            per_slot=2,
+            per_slot=3,
             limit=limit,
         )
-        ordered_ids = [item.item_id for item in semantic.results] + balanced_ids
-        return [
-            _item_snapshot_from_catalog(self._wardrobe_by_id[item_id])
+        # Preserve semantic neighbours first while reserving category coverage.
+        # Full local scores supply relevant alternatives beyond the top-K tool.
+        ranked_ids = sorted(self.request_relevance_scores,
+                            key=lambda uid: -self.request_relevance_scores[uid])
+        priority = list(dict.fromkeys([*[item.item_id for item in semantic.results],
+                                      *ranked_ids, *balanced_ids]))
+        groups: dict[str, list[str]] = {}
+        for uid in priority:
+            if uid in self._wardrobe_by_id and uid not in excluded:
+                groups.setdefault(infer_slot(self._wardrobe_by_id[uid].item_type), []).append(uid)
+        ordered_ids = [values[0] for values in groups.values()]
+        ordered_ids.extend(uid for uid in priority if uid not in ordered_ids)
+        selected_ids = [
+            item_id
             for item_id in dict.fromkeys(ordered_ids)
             if item_id in self._wardrobe_by_id and item_id not in excluded
         ][: max(1, limit)]
+        if infer_visual_colors:
+            self._infer_visual_colors(selected_ids)
+        elif self.wardrobe_search_diagnostics:
+            self.wardrobe_search_diagnostics[-1]["visual_color_inference"] = {
+                "attempted": 0,
+                "inferred": 0,
+                "errors": [],
+                "skipped": True,
+                "reason": "request_fast_path_uses_persisted_attributes",
+                "duration_ms": 0.0,
+            }
+        return [
+            snapshot
+            for item_id in selected_ids
+            if (snapshot := self._snapshot_for(item_id)) is not None
+        ]
 
     def search_web(self, query: str) -> WebSearchResult:
         """Web search for outfit / occasion / activity knowledge beyond the

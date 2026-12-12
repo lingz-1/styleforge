@@ -14,10 +14,11 @@ from pathlib import Path
 
 from styleforge.models.agent_tasks import Agent1TaskOutput
 from styleforge.models.task import CandidateItem, TaskExecutionInput
-from styleforge.orchestration.task_router import TaskRouter, TaskType
+from styleforge.orchestration.task_router import TaskType, build_task_route
 from styleforge.repositories.catalog_repository import upsert_items
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.repositories.wardrobe_repository import add_items
+from styleforge.services.wardrobe_retrieval import WardrobeRetrievalOutcome
 from styleforge.tools.extension_analysis import (
     _requested_support_slots,
     analyze_extension_task,
@@ -38,6 +39,11 @@ def test_generic_dress_word_is_a_one_piece_support_slot() -> None:
     assert _requested_support_slots("这件上衣搭半身裙和鞋", "top") == [
         "bottom",
         "footwear",
+    ]
+    assert _requested_support_slots("这件上衣要搭下装、鞋和外层", "top") == [
+        "bottom",
+        "footwear",
+        "outerwear",
     ]
 
 
@@ -74,7 +80,7 @@ def test_commute_gap_adds_missing_separates_to_fact_layer(db_dsn: str) -> None:
         add_items(connection, "dress-user", [dress.item_id, shoes.item_id])
 
     request = "分析衣橱结构缺口，如果还要覆盖日常通勤，最缺哪些核心单品"
-    route = TaskRouter().route(request, requested_task_type=TaskType.WARDROBE_GAP)
+    route = build_task_route(TaskType.WARDROBE_GAP)
     output = analyze_extension_task(
         database_path=database_path,
         knowledge_root=KNOWLEDGE_ROOT,
@@ -93,9 +99,11 @@ def test_modify_missing_target_reports_unsatisfiable_instead_of_clarifying(
     db_dsn: str,
 ) -> None:
     database_path = _seed_database(db_dsn)
-    router = TaskRouter()
     request = "把外套换成白色短西装的"
-    route = router.route(request)
+    route = build_task_route(
+        TaskType.OUTFIT_MODIFY,
+        extracted={"target_slot": "outerwear"},
+    )
     assert route.task_type is TaskType.OUTFIT_MODIFY
     task_input = TaskExecutionInput(
         user_id="u",
@@ -148,11 +156,11 @@ def test_flexible_named_candidates_expose_hat_for_concrete_request(
         upsert_items(connection, [hat], "test")
         add_items(connection, "u", [hat.item_id])
 
-    router = TaskRouter()
     request = "再休闲一点，搭一个帽子"
-    # The session router redirects a follow-up like this to OUTFIT_MODIFY; mirror
-    # that here so the analyze path under test is the modification branch.
-    route = router.route(request, requested_task_type=TaskType.OUTFIT_MODIFY)
+    route = build_task_route(
+        TaskType.OUTFIT_MODIFY,
+        extracted={"target_slot": "accessory"},
+    )
     assert route.task_type is TaskType.OUTFIT_MODIFY
     task_input = TaskExecutionInput(
         user_id="u",
@@ -562,15 +570,333 @@ def test_compatibility_sanitizer_rejects_same_category_as_similarity_evidence() 
     assert cleaned.result["compatible_item_counts"] == {"one_piece": 1}
 
 
+def test_compatibility_fact_layer_includes_optional_look_support_and_same_slot(
+    db_dsn: str,
+) -> None:
+    database_path = _seed_database(db_dsn)
+    request = "这双灰色正装鞋适合补充我的婚礼和约会衣柜吗"
+    route = build_task_route(TaskType.WARDROBE_COMPATIBILITY)
+    output = analyze_extension_task(
+        database_path=database_path,
+        knowledge_root=KNOWLEDGE_ROOT,
+        task_input=TaskExecutionInput(
+            user_id="u",
+            request=request,
+            candidate_item=CandidateItem(
+                item_id="candidate-gray-shoes",
+                name="Gray dress shoes",
+                item_type="shoes",
+                color="gray",
+                subtype="dress shoes",
+            ),
+        ),
+        route=route,
+        context_pack=None,
+    )
+
+    assert output.facts["request"] == request
+    assert output.facts["core_support_slots"] == ["bottom", "one_piece", "top"]
+    assert output.facts["compatible_items_by_slot"]["outerwear"]
+    assert output.facts["compatible_items_by_slot"]["bag"]
+    assert {item["item_id"] for item in output.facts["existing_same_slot_items"]} == {
+        "loafers",
+        "sneakers",
+        "boots",
+    }
+
+
+def test_compatibility_fact_layer_uses_batched_fashionclip_evidence(
+    db_dsn: str,
+) -> None:
+    class _SemanticRetriever:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def search_many(self, queries, groups, **kwargs):
+            self.calls += 1
+            assert kwargs["connection"] is not None
+            outcomes = []
+            for group in groups:
+                item_ids = [item.item_id for item in group]
+                scores = {
+                    item_id: max(0.5, 0.9 - 0.1 * index)
+                    for index, item_id in enumerate(item_ids)
+                }
+                outcomes.append(
+                    WardrobeRetrievalOutcome(
+                        item_ids=item_ids,
+                        matched=len(item_ids),
+                        mode="semantic",
+                        semantic_available=bool(item_ids),
+                        final_scores=scores,
+                        diagnostics={"errors": [], "batched": True},
+                    )
+                )
+            return outcomes
+
+    database_path = _seed_database(db_dsn)
+    semantic = _SemanticRetriever()
+    request = "评估这双灰色正装鞋是否适合我的衣橱"
+    route = build_task_route(TaskType.WARDROBE_COMPATIBILITY)
+
+    output = analyze_extension_task(
+        database_path=database_path,
+        knowledge_root=KNOWLEDGE_ROOT,
+        task_input=TaskExecutionInput(
+            user_id="u",
+            request=request,
+            candidate_item=CandidateItem(
+                item_id="candidate-gray-shoes",
+                name="Gray dress shoes",
+                item_type="shoes",
+                color="gray",
+                subtype="dress shoes",
+            ),
+        ),
+        route=route,
+        context_pack=None,
+        wardrobe_retriever=semantic,
+    )
+
+    evidence = output.facts["compatibility_evidence"]
+    assert semantic.calls == 1
+    assert evidence["mode"] == "fashionclip_hybrid"
+    assert evidence["semantic_available"] is True
+    assert evidence["core_coverage"] == 1.0
+    assert evidence["core_slot_count"] == 2
+    assert evidence["core_covered_slots"] == ["bottom", "top"]
+    assert evidence["mean_top_semantic_score"] == 90.0
+    assert any(
+        "semantic_score" in item
+        for items in output.facts["compatible_items_by_slot"].values()
+        for item in items
+    )
+
+
+def test_compatibility_score_uses_grounded_semantic_metrics() -> None:
+    from styleforge.models.agent_tasks import Agent2TaskOutput
+    from styleforge.tools.extension_validation import sanitize_extension_references
+
+    top = {"item_id": "top-1", "name": "Blue shirt", "item_type": "top"}
+    bottom = {"item_id": "bottom-1", "name": "Black pants", "item_type": "pants"}
+    agent1 = Agent1TaskOutput(
+        task_type=TaskType.WARDROBE_COMPATIBILITY,
+        intent_summary="兼容性评估",
+        facts={
+            "candidate_item": {
+                "item_id": "candidate",
+                "item_type": "shoes",
+                "name": "Gray loafers",
+            },
+            "candidate_slot": "footwear",
+            "compatible_items_by_slot": {"top": [top], "bottom": [bottom]},
+            "similar_wardrobe_items": [],
+            "existing_same_slot_items": [],
+            "compatibility_evidence": {
+                "semantic_available": True,
+                "core_coverage": 1.0,
+                "mean_top_semantic_score": 90.0,
+                "mean_top_pair_score": 80.0,
+            },
+        },
+        candidate_item_ids=["top-1", "bottom-1"],
+    )
+    draft = Agent2TaskOutput(
+        task_type=TaskType.WARDROBE_COMPATIBILITY,
+        status="completed",
+        summary="兼容",
+        result={
+            "status": "completed",
+            "candidate_item": {"item_id": "candidate"},
+            "candidate_slot": "footwear",
+            "compatibility_score": 1,
+            "recommendation": "not_recommended",
+            "recommendation_text": "模型草稿",
+            "compatible_item_counts": {},
+            "compatible_items_by_slot": {},
+            "complete_outfit_count": 1,
+            "sample_outfits": [
+                {
+                    "outfit_id": "look-1",
+                    "wardrobe_item_ids": ["top-1", "bottom-1"],
+                    "reasoning": "完整搭配",
+                }
+            ],
+            "redundancy_score": 0,
+            "similar_wardrobe_items": [],
+            "evidence": [],
+            "limitations": [],
+        },
+        used_item_ids=["top-1", "bottom-1"],
+    )
+
+    cleaned = sanitize_extension_references(agent1, draft)
+
+    assert cleaned.result["compatibility_score"] == 92.0
+    assert cleaned.result["recommendation"] == "recommended"
+    assert cleaned.result["evidence"][0]["source"] == "fashionclip_wardrobe_compatibility"
+    assert "候选商品图片" in cleaned.result["limitations"][0]
+
+    limited = agent1.model_copy(
+        update={
+            "facts": {
+                **agent1.facts,
+                "request": "这双鞋适合婚礼吗",
+                "compatibility_evidence": {
+                    "semantic_available": True,
+                    "core_coverage": 1.0,
+                    "mean_top_semantic_score": 70.0,
+                    "mean_top_pair_score": 70.0,
+                    "candidate_attribute_coverage": 0.5,
+                },
+            }
+        }
+    )
+    calibrated = sanitize_extension_references(limited, draft)
+    assert calibrated.result["compatibility_score"] == 65.0
+    assert calibrated.result["recommendation"] == "consider"
+    assert "约会" not in calibrated.result["recommendation_text"]
+    assert calibrated.result["sample_outfits"][0]["reasoning"] == "完整搭配"
+    assert "检索支持分 70.0" in calibrated.result["evidence"][0]["detail"]
+    assert "综合兼容分为 65.0" in calibrated.result["evidence"][0]["detail"]
+
+    unsupported_draft = draft.model_copy(
+        update={
+            "result": {
+                **draft.result,
+                "scenario_fit": "unsupported",
+                "scenario_assessment": "适合休闲办公室，但不适合正式场合",
+            }
+        }
+    )
+    scenario_calibrated = sanitize_extension_references(agent1, unsupported_draft)
+    assert scenario_calibrated.result["compatibility_score"] == 45.0
+    assert scenario_calibrated.result["recommendation"] == "not_recommended"
+    assert "不适合正式场合" in scenario_calibrated.result["recommendation_text"]
+    assert "总体判断" in scenario_calibrated.result["recommendation_text"]
+    assert "兼容性不足" in scenario_calibrated.result["recommendation_text"]
+
+    low_evidence_supported = limited.model_copy()
+    supported_draft = draft.model_copy(
+        update={
+            "result": {
+                **draft.result,
+                "scenario_fit": "supported",
+                "scenario_assessment": "适合所有通勤和正式场景",
+            }
+        }
+    )
+    evidence_calibrated = sanitize_extension_references(
+        low_evidence_supported, supported_draft
+    )
+    assert evidence_calibrated.result["scenario_fit"] == "supported"
+    assert evidence_calibrated.result["compatibility_score"] == 65.0
+    assert evidence_calibrated.result["scenario_assessment"] == "适合所有通勤和正式场景"
+
+
+def test_compatibility_sanitizer_preserves_agent_look_and_separates_category_counts() -> None:
+    from styleforge.models.agent_tasks import Agent2TaskOutput
+    from styleforge.tools.extension_validation import sanitize_extension_references
+
+    dress = {"item_id": "dress-1", "name": "Green dress", "item_type": "dress"}
+    coat = {"item_id": "coat-1", "name": "Black coat", "item_type": "outwear"}
+    bag = {"item_id": "bag-1", "name": "Black bag", "item_type": "bag"}
+    loafer = {"item_id": "shoe-1", "name": "Black loafers", "item_type": "shoes"}
+    agent1 = Agent1TaskOutput(
+        task_type=TaskType.WARDROBE_COMPATIBILITY,
+        intent_summary="兼容性评估",
+        facts={
+            "candidate_item": {
+                "item_id": "candidate",
+                "item_type": "shoes",
+                "name": "Gray dress shoes",
+                "color": "gray",
+            },
+            "candidate_slot": "footwear",
+            "compatible_items_by_slot": {
+                "one_piece": [dress],
+                "outerwear": [coat],
+                "bag": [bag],
+            },
+            "similar_wardrobe_items": [],
+            "existing_same_slot_items": [loafer],
+        },
+        candidate_item_ids=["dress-1", "coat-1", "bag-1", "shoe-1"],
+    )
+    draft = Agent2TaskOutput(
+        task_type=TaskType.WARDROBE_COMPATIBILITY,
+        status="completed",
+        summary="兼容",
+        result={
+            "status": "completed",
+            "candidate_item": {"item_id": "candidate"},
+            "candidate_slot": "footwear",
+            "compatibility_score": 70,
+            "recommendation": "consider",
+            "recommendation_text": "兼容",
+            "compatible_item_counts": {},
+            "compatible_items_by_slot": {},
+            "complete_outfit_count": 1,
+            "sample_outfits": [
+                {
+                    "outfit_id": "look-1",
+                    "wardrobe_item_ids": ["dress-1"],
+                    "reasoning": "灰鞋配绿色连衣裙。",
+                }
+            ],
+            "redundancy_score": 0,
+            "similar_wardrobe_items": [],
+            "evidence": [],
+            "limitations": [],
+        },
+        used_item_ids=["dress-1"],
+    )
+
+    cleaned = sanitize_extension_references(agent1, draft)
+
+    look = cleaned.result["sample_outfits"][0]
+    assert look["wardrobe_item_ids"] == ["dress-1"]
+    assert look["reasoning"] == "灰鞋配绿色连衣裙。"
+    assert "已有 1 件同槽位单品" in cleaned.result["recommendation_text"]
+    assert "Black loafers" in cleaned.result["recommendation_text"]
+    assert "补充" in cleaned.result["recommendation_text"]
+    assert cleaned.result["compatibility_score"] == 80.0
+    assert cleaned.result["recommendation"] == "consider"
+    assert cleaned.result["redundancy_score"] == 0.0
+    assert "材质质感" in cleaned.result["limitations"][0]
+
+    saturated_items = [
+        {"item_id": f"shoe-{index}", "name": f"Existing shoe {index}", "item_type": "shoes"}
+        for index in range(8)
+    ]
+    saturated = agent1.model_copy(
+        update={
+            "facts": {
+                **agent1.facts,
+                "existing_same_slot_items": saturated_items,
+            },
+            "candidate_item_ids": [
+                "dress-1",
+                "coat-1",
+                "bag-1",
+                *(item["item_id"] for item in saturated_items),
+            ],
+        }
+    )
+    saturated_result = sanitize_extension_references(saturated, draft)
+    assert saturated_result.result["redundancy_score"] == 0.0
+    assert saturated_result.result["compatibility_score"] == 80.0
+    assert saturated_result.result["recommendation"] == "consider"
+    assert "不证明功能重复" in saturated_result.result["recommendation_text"]
+    assert saturated_result.result["scenario_assessment"] == ""
+
+
 def test_compatibility_fact_layer_removes_injection_from_candidate_metadata(
     db_dsn: str,
 ) -> None:
     database_path = _seed_database(db_dsn)
     request = "评估这双灰色鞋与我的衣柜是否兼容"
-    route = TaskRouter().route(
-        request,
-        requested_task_type=TaskType.WARDROBE_COMPATIBILITY,
-    )
+    route = build_task_route(TaskType.WARDROBE_COMPATIBILITY)
     output = analyze_extension_task(
         database_path=database_path,
         knowledge_root=KNOWLEDGE_ROOT,
@@ -619,7 +945,7 @@ def test_one_piece_explicit_support_slots_are_retrieved_and_enforced(
         add_items(connection, "u", [item.item_id for item in items])
 
     request = "这条连衣裙怎么搭？帮我把鞋、外搭和配饰都配完整"
-    route = TaskRouter().route(request)
+    route = build_task_route(TaskType.ITEM_ADVICE)
     assert route.task_type is TaskType.ITEM_ADVICE
     agent1 = analyze_extension_task(
         database_path=database_path,

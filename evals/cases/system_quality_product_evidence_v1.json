@@ -1,0 +1,303 @@
+{
+  "schema_version": "styleforge.judge-product-evidence.v1",
+  "frozen_at": "2026-10-17",
+  "scope": "Only explicit hidden product-performance requirements. Visible style, color, category and coordination remain LLM-judge dimensions.",
+  "benchmark": {
+    "file": "system_quality_public_v4.json",
+    "sha256": "e5091821e7c353599196836bf144ae1cf50bf62892603bbb86103ba0c5edd7d6",
+    "case_count": 120
+  },
+  "goal_templates": {
+    "walking_footwear": {
+      "goal": "鞋履具有明确的步行舒适、缓震或支撑证据",
+      "priority": "required",
+      "evidence_basis": "product_verification",
+      "verification_terms": [
+        "walking",
+        "walk",
+        "comfort",
+        "comfortable",
+        "cushion",
+        "cushioned",
+        "cushioning",
+        "support"
+      ]
+    },
+    "standing_footwear": {
+      "goal": "鞋履具有明确的久站舒适、缓震或支撑证据",
+      "priority": "required",
+      "evidence_basis": "product_verification",
+      "verification_terms": [
+        "comfort",
+        "comfortable",
+        "cushion",
+        "cushioned",
+        "cushioning",
+        "support",
+        "padded",
+        "insole"
+      ]
+    },
+    "training_outfit": {
+      "goal": "组合中存在明确适合训练、运动或动作伸展的产品证据",
+      "priority": "required",
+      "evidence_basis": "product_verification",
+      "verification_terms": [
+        "training",
+        "workout",
+        "gym",
+        "sport",
+        "yoga",
+        "basketball",
+        "stretch",
+        "range of motion"
+      ]
+    },
+    "training_footwear": {
+      "goal": "鞋履具有明确的训练适配、支撑、抓地或灵活性证据",
+      "priority": "required",
+      "evidence_basis": "product_verification",
+      "verification_terms": [
+        "training",
+        "workout",
+        "gym",
+        "sport",
+        "cushion",
+        "support",
+        "traction",
+        "flexible"
+      ]
+    },
+    "warm_outerwear": {
+      "goal": "外层具有明确的保暖材料或保温结构证据",
+      "priority": "required",
+      "evidence_basis": "product_verification",
+      "verification_terms": [
+        "warm",
+        "thermal",
+        "insulated",
+        "wool",
+        "cashmere",
+        "down",
+        "padded",
+        "fleece"
+      ]
+    },
+    "cold_weather_outfit": {
+      "goal": "组合中存在明确的寒冷天气保暖证据",
+      "priority": "required",
+      "evidence_basis": "product_verification",
+      "verification_terms": [
+        "warm",
+        "thermal",
+        "insulated",
+        "wool",
+        "cashmere",
+        "down",
+        "padded",
+        "fleece"
+      ]
+    },
+    "comfort_outfit": {
+      "goal": "组合中存在明确的全天舒适或活动适配证据",
+      "priority": "required",
+      "evidence_basis": "product_verification",
+      "verification_terms": [
+        "comfortable",
+        "comfort",
+        "soft",
+        "stretch",
+        "breathable",
+        "lightweight",
+        "flexible",
+        "cushioned"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "V-R01",
+      "request": "明天要见客户并连续站两个小时，从衣柜里给我一套专业但不刻板、鞋子适合久站的完整穿搭。",
+      "goals": [{"template": "standing_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V-R03",
+      "request": "今晚做低强度瑜伽和热身训练，给我一套能直接运动且不会明显妨碍动作的穿搭。",
+      "goals": [{"template": "training_outfit", "slot": "outfit"}]
+    },
+    {
+      "id": "V-R04",
+      "request": "已知晚上气温较低，需要在室外步行四十分钟，帮我从衣柜搭一套有保暖外层、鞋子能正常步行的完整穿搭。",
+      "goals": [
+        {"template": "warm_outerwear", "slot": "outerwear"},
+        {"template": "walking_footwear", "slot": "footwear"}
+      ]
+    },
+    {
+      "id": "V-M02",
+      "request": "这套黑色蕾丝上衣和西裤都不动，只把高跟鞋换成更适合久站的鞋。",
+      "goals": [{"template": "standing_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V-I02",
+      "request": "这条绿色 Equipment 真丝吊带裙晚上约会怎么搭？要有正式鞋和保暖外套。",
+      "goals": [{"template": "warm_outerwear", "slot": "outerwear"}]
+    },
+    {
+      "id": "H-R03",
+      "request": "冬天晚上去吃饭，需要在室外走一段路，给我一套有保暖外层、鞋子能正常走路的完整搭配。",
+      "goals": [
+        {"template": "warm_outerwear", "slot": "outerwear"},
+        {"template": "walking_footwear", "slot": "footwear"}
+      ]
+    },
+    {
+      "id": "H-R04",
+      "request": "只用当前衣柜，给我一套能直接进行篮球训练的穿搭。",
+      "goals": [
+        {"template": "training_outfit", "slot": "outfit"},
+        {"template": "training_footwear", "slot": "footwear"}
+      ]
+    },
+    {
+      "id": "V3-R01",
+      "request": "下周一上午要向投资人做正式汇报，请从衣柜给我三套专业、利落且适合久站的搭配，不穿细高跟。",
+      "goals": [{"template": "standing_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-R05",
+      "request": "去健身房做力量训练和拉伸，请给我三套能运动的组合，鞋必须适合训练。",
+      "goals": [
+        {"template": "training_outfit", "slot": "outfit"},
+        {"template": "training_footwear", "slot": "footwear"}
+      ]
+    },
+    {
+      "id": "V3-R06",
+      "request": "周末逛冬季市集，会在室外走很久，请给我三套含保暖外层和可步行鞋的搭配。",
+      "goals": [
+        {"template": "warm_outerwear", "slot": "outerwear"},
+        {"template": "walking_footwear", "slot": "footwear"}
+      ]
+    },
+    {
+      "id": "V3-R07",
+      "request": "三天城市旅行只从衣柜选现成衣物，请给我三套适合步行、可以互相复用单品的搭配。",
+      "goals": [{"template": "walking_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-R16",
+      "request": "周年纪念日晚餐，给我三套精致但能在夜间降温时保暖的裙装组合。",
+      "goals": [{"template": "warm_outerwear", "slot": "outerwear"}]
+    },
+    {
+      "id": "V3-R18",
+      "request": "午休只有四十分钟要做快速训练，给我三套轻便、动作不受限的穿搭。",
+      "goals": [{"template": "training_outfit", "slot": "outfit"}]
+    },
+    {
+      "id": "V3-R19",
+      "request": "坐飞机后直接去轻量徒步，请给我三套舒服、鞋能长时间行走的运动休闲搭配。",
+      "goals": [{"template": "walking_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-R20",
+      "request": "冬夜去餐厅，途中要步行半小时，请给我三套兼顾室内精致感和室外保暖的搭配。",
+      "goals": [
+        {"template": "warm_outerwear", "slot": "outerwear"},
+        {"template": "walking_footwear", "slot": "footwear"}
+      ]
+    },
+    {
+      "id": "V3-R21",
+      "request": "寒冷天气去博物馆一整天，给我三套方便走路、可应对室内外温差的造型。",
+      "goals": [
+        {"template": "cold_weather_outfit", "slot": "outfit"},
+        {"template": "walking_footwear", "slot": "footwear"}
+      ]
+    },
+    {
+      "id": "V3-R23",
+      "request": "周末短途旅行只带一个包，请给我三套鞋子舒适且风格不同的搭配。",
+      "goals": [{"template": "walking_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-R27",
+      "request": "主持全天工作坊，需要频繁站立和移动，给我三套得体舒适的穿搭。",
+      "goals": [{"template": "comfort_outfit", "slot": "outfit"}]
+    },
+    {
+      "id": "V3-I02",
+      "request": "围绕这件白色宽松衬衫给我三套客户会议穿搭，要有下装和适合久站的鞋。",
+      "goals": [{"template": "standing_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-I06",
+      "request": "这条绿色真丝吊带裙晚上约会怎么搭？给三套包含鞋和保暖外层的方案。",
+      "goals": [{"template": "warm_outerwear", "slot": "outerwear"}]
+    },
+    {
+      "id": "V3-I08",
+      "request": "围绕这双 Nike Air Max 给我三套能训练也能通勤路上穿的运动造型。",
+      "goals": [{"template": "training_outfit", "slot": "outfit"}]
+    },
+    {
+      "id": "V3-I09",
+      "request": "这条运动 leggings 怎么搭？给三套适合低强度训练的组合并加入运动鞋。",
+      "goals": [
+        {"template": "training_outfit", "slot": "outfit"},
+        {"template": "training_footwear", "slot": "footwear"}
+      ]
+    },
+    {
+      "id": "V3-I10",
+      "request": "这件羊毛羊绒斗篷如何搭出三套冬季外出造型？鞋必须能走路。",
+      "goals": [{"template": "walking_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-I11",
+      "request": "以这双带毛雪地靴为固定单品，给我三套寒冷天气完整搭配。",
+      "goals": [{"template": "cold_weather_outfit", "slot": "outfit"}]
+    },
+    {
+      "id": "V3-I21",
+      "request": "这条铁锈色工装短裤如何搭三套夏季休闲造型？要有上衣和可走路的鞋。",
+      "goals": [{"template": "walking_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-M01",
+      "request": "保留绿色真丝吊带裙和黑色外套，只把细高跟鞋换成更适合走路的正式鞋。",
+      "goals": [{"template": "walking_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-M02",
+      "request": "上衣和西裤都不动，只把露趾高跟鞋换成适合久站的鞋。",
+      "goals": [{"template": "standing_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-M04",
+      "request": "裙子和斗篷保留，把露趾靴换成更适合寒冷步行的鞋。",
+      "goals": [{"template": "walking_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-M05",
+      "request": "运动上衣和 leggings 不变，把凉鞋换成真正适合训练的鞋。",
+      "goals": [{"template": "training_footwear", "slot": "footwear"}]
+    },
+    {
+      "id": "V3-M10",
+      "request": "针织衫、半裙和雪地靴保留，请增加一件现有的保暖外套。",
+      "goals": [{"template": "warm_outerwear", "slot": "outerwear"}]
+    },
+    {
+      "id": "V3-M12",
+      "request": "裙子、鞋和手拿包都保留，夜里降温，请从衣柜增加一件外套。",
+      "goals": [{"template": "warm_outerwear", "slot": "outerwear"}]
+    },
+    {
+      "id": "V3-M13",
+      "request": "上衣和短裤不变，把凉鞋换成更适合城市步行的一双。",
+      "goals": [{"template": "walking_footwear", "slot": "footwear"}]
+    }
+  ]
+}

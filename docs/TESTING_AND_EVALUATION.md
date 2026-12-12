@@ -105,25 +105,6 @@ D:\anaconda\envs\style\python.exe -m ruff check apps\api\styleforge tests evals
 - 子类解析中英文混合测试集。
 - LLM Agent 接入后的结构化输出有效率和降级率。
 
-## 6. v3.3 P2.5 任务路由基线（已验证）
-
-- 固定用例：`evals/cases/task_routing.json`，60 条，六类任务各 10 条。
-- runner：`D:\anaconda\envs\style\python.exe -m evals.runners.evaluate_task_routing`。
-- 输出：`artifacts/evaluation/task_routing_baseline.json`，包含准确率、逐类准确率、混淆矩阵和错误明细。
-- 结果（2026-08-12）：60/60 正确，总准确率 100%，六类逐类准确率均为 100%，失败样本 0。
-- 门禁：`tests/test_task_routing_eval.py` 锁定 60 例、每类 10 例与 100% 准确率；`tests/test_task_router.py` 29 条单测覆盖规则分支。
-- 边界：该评估只证明 Task Router 分类表现，不评价检索、搭配、五维分数或用户满意度。
-
-**2026-08-12 扩语料暴露并修复的路由盲区**（多样化输入驱动，非语料标注问题）：
-
-1. `换成` 未匹配：`把外套换成风衣` 原落 `outfit_recommend`。`_MODIFY_PATTERNS[0]` 的 `换(...)` 分支补入 `成|到|为`。
-2. `衬衫` 等上衣词不在 modify 槽位清单：`这件衬衫不好看` 原落 recommend。`_MODIFY_PATTERNS[1]` 补入 `衬衫|毛衣|卫衣|大衣|风衣|夹克|西装|牛仔裤`。
-3. `该补点什么` 的插入语 `点` 中断 `该补什么` 字面匹配：`帮我看看该补点什么颜色` 原落 recommend。`_GAP_PATTERNS[1]` 改为 `该补(?:点)?什么|应该补(?:点)?什么`。
-
-当前仅完成 P2.5 的路由切片；Wardrobe Fixtures 和五维固定穿搭 benchmark 仍在尚缺列表中。
-
-检索指标不能替代整体穿搭质量指标。作品集报告必须分开陈述。
-
 ## 7. 五类扩展业务验收
 
 核心测试文件：

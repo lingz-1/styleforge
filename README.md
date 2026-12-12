@@ -15,17 +15,16 @@ StyleForge 是一个个人衣柜多 Agent 穿搭系统，默认配置 DeepSeek �
 - FashionCLIP：为全部商品生成 512 维、L2 归一化的图片向量。
 - FAISS：`IndexFlatIP` 精确余弦检索，共 126,928 条。
 - 检索评估：图片同品类 Precision@10 为 92.72%，文本品类宏平均 Precision@10 为 95.5%。
-- LangGraph Multi-Agent Harness：Coordinator 按需调度 Research、Stylist 或 Extension，候选依次经过 Environment Gate、Critic、Goal Gate 和持久化。
+- LangGraph 有界多 Agent：Master 按权威任务类型编译计划，按需运行 Research、Stylist、Critic 或 Extension，并统一经过确定性门控和持久化。
 - FastAPI：推荐、目录搜索、衣柜增删、图片访问、健康检查和 Prometheus 指标端点。
 - 系统健康面板：Web `/health` 以 HTTP → 任务 → Agent → LLM → 工具 → PostgreSQL 链路展示调用、失败、重试、降级和耗时；`/api/metrics` 可由 Prometheus 抓取持久化。
 - Vue 3 Web：提供智能造型、多轮会话、衣柜管理、批量识别、订单导入、偏好记忆和系统健康页面。
 - 订单导入：Excel 脱敏预览、收货状态硬门槛、可选售后字段过滤、文件级幂等、人工确认和个人增量嵌入（回归与一次性数据库验收已通过，待真实提交）。
 - Mytheresa：62,457 件多受众商品、328,754 个图片引用全部存在，类别映射遗漏为 0；尚未导入主库。
-- 当前 Agentic Harness：六类任务统一经 LLM 语义路由和结构化契约进入 Coordinator、Research、Stylist、Critic 或 Extension 子图；工具调用受能力目录和 Agent 可见性控制，所有候选继续通过确定性衣柜边界及环境门控。旧版“三 Agent + 四决策”仅保留在历史评估记录中，不再是当前执行主链。
-- v3.3 六任务执行链（已实现并定向验证）：Task Router 在三个 Agent 之前将请求路由为穿搭推荐、局部修改、风格知识、单品知识、衣橱兼容性或衣橱缺口；`POST /tasks/execute` 执行对应子图，统一使用 Context Pack，并把结果、证据和轨迹持久化到 `task_runs`。Web 的“智能造型”和小程序的“造型”页已接入五类扩展业务；输入输出见[扩展任务业务与 API](docs/EXTENDED_TASKS.md)。
+- 当前执行链：生产 API 使用结构化 LLM 语义解析选择六类任务；校验失败时最多重新解析一次，仍失败则明确报错，不切换到其他路由器。之后由 Master 运行 Research、Stylist、Critic 或 Extension；工具调用受能力目录和 Agent 可见性控制，所有候选继续通过确定性衣柜边界及环境门控。
+- v3.3 六任务执行链（已实现并定向验证）：语义路由器在 Agent 子图之前将请求路由为穿搭推荐、局部修改、风格知识、单品知识、衣橱兼容性或衣橱缺口；`POST /tasks/execute` 执行对应子图，统一使用 Context Pack，并把结果、证据和轨迹持久化到 `task_runs`。输入输出见[扩展任务业务与 API](docs/EXTENDED_TASKS.md)。
 - MCP 双向集成：StyleForge 作为 Client 通过官方 Time/Fetch MCP 获取时区与 Open-Meteo 天气事实（严格 HTTPS 主机白名单，失败回退现有直连 Provider），同时作为 Server 在 `/mcp/` 暴露五个用户隔离工具、一个能力资源和一个穿搭规划 Prompt；调用会写入去敏任务诊断和健康面板。详见[MCP 集成](docs/MCP_INTEGRATION.md)。
 - P5 天气上下文：Agent 1 按请求决定是否需要天气，Context Router 通过 typed Weather Tool 获取事实，再把同一事实交给三个主 Agent；Weather Tool 不生成穿搭建议，Provider 主路径现为 Time/Fetch MCP。契约见[天气上下文工具](docs/WEATHER_CONTEXT.md)。
-- P2.5 路由评估切片（已验证）：`evals/cases/task_routing.json` 固化 60 条中英文用例，六类各 10 条；基线准确率 100%，六类逐类准确率均为 100%，失败样本 0。该指标只评价固定集任务路由，不代表穿搭质量。
 - 衣柜照片识别与批量导入：单图识别（`POST /items/analyze` 预填 + `/items/photo` 入库）和批量识别（`POST /items/batch-recognize`，后台 3 张并发、前端轮询进度/预计剩余、失败项可编辑入库或删除、处理完确认删除批次记录）。识别走已配置的多模态 API；输入原图、批次和逐图状态均持久化，API 重启会恢复未完成任务。可靠单品批量入库后统一生成个人 FashionCLIP 增量向量，识别失败与向量失败可分别重试，确定性单品 ID 保证恢复时不重复建衣物；衣柜页也能按 `pending/failed` 状态一键补齐当前用户的向量。详见[开发过程记录](docs/DEVELOPMENT_LOG.md)第 10、23、24 节。
 - 会话持久化多轮对话 + Context-Aware 自适应偏好记忆：`POST /tasks/execute` 带 `session_id` 落库消息并恢复上文，同一会话内连续追问（"换件外套""更正式一点"）自动携带当前搭配；记忆走完整闭环（行为事件 → 偏好证据 → 维度化偏好模型 → Memory Resolver → 按 Agent 权限差异化注入），行为来自推荐结果上的「采纳/换掉/好评差评/换掉这件」按钮、后端埋点与 LLM 语言证据提炼，含生命周期、衰减与 consolidation；Web 推荐页聊天化 + 行为按钮 + 偏好管理页。契约见[会话与记忆](docs/SESSION_CHAT_MEMORY.md)。
 
@@ -35,14 +34,18 @@ StyleForge 是一个个人衣柜多 Agent 穿搭系统，默认配置 DeepSeek �
 
 FashionCLIP 只负责图文向量表示和衣物召回，不决定最终搭配。系统中的职责划分如下：
 
-- Coordinator：在已确定的任务类型内安排下一步，不得跨任务类型改写权威路由。
+- MasterOrchestrator：基于权威任务类型生成有界执行计划，不重新解释或改写路由。
 - Research：仅在存在事实缺口时使用天气、Web、知识库或 Skill 工具，并输出可追踪证据。
 - Stylist：只引用当前用户衣柜白名单及工具返回的合法候选，生成或修改搭配草案。
 - Extension：处理风格建议、单品建议、兼容性和衣橱缺口四类非搭配结果。
 - Environment Gate / Critic / Goal Gate：分别校验物理约束与明确意图、语义质量、候选数量及完成条件。
 - PostgreSQL Repository：持久化衣橱、会话、偏好、候选和任务轨迹；Redis、Chroma 均为可选能力。
 
-配置 DeepSeek 后，六类任务都先经过 LLM 语义解析并进入对应 Harness 链路；只有标准推荐在 LLM 不可用时允许走契约一致的确定性降级。修改和四类扩展任务没有模型时返回明确的 `LlmUnavailable`，不会伪造结果。单品建议在结构化输出连续失败时，可基于确定性事实层已经检索且属于当前用户的候选生成显式标记的 `deterministic_grounded_fallback`。
+语义解析同时区分 `required_slots`（必需类别）、`item_constraints`（指定单品/可核验属性/禁用款式）和 `fit_goals`（正式、舒适、适合步行等适配目标）。适配目标交给生成与审校判断，不要求商品文本包含相同形容词；防水、防滑等隐藏性能需要产品证据，未知不能保证满足。路由修复、失败调用与已观测 Provider 重试分别记账；诊断缺失时显式标记成本信息不完整。
+
+场景检索标签 `scenarios` 属于可选元数据：不是原话摘录的标签丢弃，并在 `route.extracted.semantic_metadata_warnings` 记录数量；不使用虚构场景，也不因这个可选标签中止有效任务。单品约束与功能目标的来源仍严格校验，不因此放宽。保存报告可用 `evals.analysis.acceptance_profiles` 单独计算 65 分基本可用/70 分质量良好的探索性验收口径；原分数、原合同、失败分母不变，该派生分析不是新的真实生成或正式 benchmark。
+
+配置 DeepSeek 后，六类任务都先经过 LLM 语义路由并进入对应 Harness 链路；生产 API 没有模型时返回明确的 `LlmUnavailable`。确定性推荐和正则路由只用于离线基线、隔离测试与评测消融，不再作为生产语义回退。单品建议在结构化输出连续失败时，可基于确定性事实层已经检索且属于当前用户的候选生成显式标记的 `deterministic_grounded_fallback`。
 
 ## LLM 配置
 
@@ -71,7 +74,7 @@ D:\anaconda\envs\style\python.exe -m styleforge.pipelines.seed_balanced_wardrobe
 ```text
 apps/api/styleforge/
   agentic/               # 当前 Harness、主图、Agent 子图、门控和运行时
-  orchestration/         # TaskRouter / ContextRouter；MultiTaskGraph 仅用于路由
+  orchestration/         # LLM 语义路由与共享 TaskType/TaskRoute 契约
   workflow/              # MultiTaskWorkflow 六任务分发入口
   repositories/          # PostgreSQL 数据访问层
   services/              # 会话、记忆、推荐、检索、识别和导入服务
@@ -94,6 +97,9 @@ evals/                    # 当前评估 cases、runner 与报告构建
 ```powershell
 D:\anaconda\envs\style\python.exe
 ```
+
+如需消除首个向量检索请求的 FashionCLIP 冷启动耗时，可设置
+`STYLEFORGE_PRELOAD_FASHIONCLIP=true`；API 会在开始接收请求前完成本地模型和索引预热。
 
 推荐使用统一启动器。它会检查固定 Python 环境、必需包、PostgreSQL 连接和可选图片目录，
 再启动 API 与 Vite Web；进程状态和日志只写入工作区 `artifacts/runtime/`：
@@ -167,7 +173,7 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/tasks/execute" `
 
 首次需要视觉检索的请求可能加载 FashionCLIP，通常比后续请求慢。视觉组件缺失时系统会记录降级原因；是否允许确定性结果取决于任务类型。
 
-Web 和小程序统一调用 `POST /tasks/execute`。Task Router 自动识别普通推荐、局部修改、风格建议、单品建议、新品兼容性和衣橱缺口。任务类型由 `MultiTaskWorkflow` 确定，Harness 只能在该类型内编排；模型输出非法时进入有界修复或明确失败，只有标准推荐保留离线确定性降级。带上 `session_id` 时请求会持久化为可恢复的多轮会话（Web 已接入；小程序暂只传 `user_id/request`）。
+Web 调用 `POST /tasks/execute`。LLM Semantic Router 自动识别普通推荐、局部修改、风格建议、单品建议、新品兼容性和衣橱缺口；Harness 只能在该类型内编排。模型输出非法时进入有界修复或明确失败。带上 `session_id` 时，请求、结果、当前搭配、线程偏好与待澄清字段会持久化为可恢复的多轮会话。
 
 ## 关键产物
 
@@ -214,6 +220,12 @@ D:\anaconda\envs\style\python.exe scripts\run_quality_gate.py
 `--report`；调试时可加 `--print-full-report`。真实数据验收集来自
 Polyvore Outfits 官方套装，数据集目录只读，运行时仅把冻结的商品文本元数据导入隔离 schema：
 
+推荐结果的 `structured_result` 除 `recommendations` 外还包含
+`satisfaction_status`、`target_outfit_count`、`available_outfit_count`、
+`returned_outfit_count` 和 `unmet_constraints`。其中 `available_outfit_count` 只统计通过审校且
+去重后的搭配；降级候选可以展示，但不会被表述为严格满足。质量评测先执行固定衣柜可行性审计，
+将可满足用例的搭配质量与不可满足用例的短缺识别率分开报告。
+
 ```powershell
 D:\anaconda\envs\style\python.exe -m evals.runners.evaluate_wardrobe_quality `
   --mode configured --cases evals\cases\wardrobe_quality_real.json `
@@ -221,13 +233,13 @@ D:\anaconda\envs\style\python.exe -m evals.runners.evaluate_wardrobe_quality `
 ```
 
 2026-08-28 验收结果：真实连衣裙婚礼/约会 2 例均通过路由、状态、锚点和点名槽位硬约束；
-完整事实在主图入口直达 Extension 收口，避免 Coordinator 重复规划和错误澄清。两例均以明确标记的
+完整事实在主图入口直达 Extension 收口，避免重复规划和错误澄清。两例均以明确标记的
 grounded fallback 完成，单请求 Harness 模型调用降为 1 次，报告见
 `artifacts/evaluation/wardrobe_quality_real_deepseek_direct.json`。
 
 同日完整真实基线已扩展为 7 例、覆盖六类任务：推荐 1、修改 1、风格建议 1、单品建议 2、
 兼容性 1、衣橱缺口 1；Polyvore 官方商品文本 + DeepSeek 验收 7/7 通过，路由/状态准确率均为 100%。
-主图把 `MultiTaskWorkflow` 确定的任务类型作为权威路由，Coordinator 不得跨类型误派；推荐链支持
+主图把 `MultiTaskWorkflow` 确定的任务类型作为权威路由，任何下游 Agent 都不得跨类型改写；推荐链支持
 `one_piece + footwear`，通用 `accessory` 已补齐物理结构。模型协议失败或 Critic 检出严重意图错位时，
 只允许从当前用户衣橱按场景特征恢复候选，并继续经过环境门禁与 Critic，结果明确标记降级状态。
 最终报告见 `artifacts/evaluation/wardrobe_quality_real_six_task_final.json`。

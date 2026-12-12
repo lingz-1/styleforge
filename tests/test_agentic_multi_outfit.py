@@ -9,7 +9,7 @@ a single OutfitModifyResult with one alternative per success. An explicit
 ``current_outfit_id`` keeps Stage 4's single-outfit path.
 
 Tests here either exercise the pure ``_agentic_targets`` wrapper or drive the
-harness with a scripted ``FakeLlm`` (the legacy chain was retired in Stage 2).
+harness with a scripted ``FakeLlm``.
 """
 
 from __future__ import annotations
@@ -27,8 +27,11 @@ from styleforge.repositories.wardrobe_repository import add_items
 from styleforge.services.chat_service import outfit_context_from_payload
 from styleforge.workflow.task_workflow import MultiTaskWorkflow
 
-from tests.helpers import make_item
-from tests.llm.fake_llm import FakeLlm
+from tests.helpers import ExplicitSemanticRouter, make_item
+from tests.llm.shared_review_llm import SharedReviewLlm as FakeLlm
+
+_REVIEW = {"approved": True, "issues": [], "feedback": "已按要求修改", "dimension_scores": dict.fromkeys(
+    ("request_relevance", "request_specificity", "outfit_coordination", "wearability", "freshness"), 8)}
 
 
 def _seed(database_path: str) -> None:
@@ -49,6 +52,7 @@ def _workflow(database_path: str, llm: Any | None) -> MultiTaskWorkflow:
         database_path=database_path,
         knowledge_root=Path("knowledge"),
         llm_client=llm,
+        semantic_router=ExplicitSemanticRouter(TaskType.OUTFIT_MODIFY),
     )
 
 
@@ -246,10 +250,10 @@ def test_execute_multi_targets_runs_one_harness_per_candidate(db_dsn: str) -> No
         [
             # target outfit-a: shoes-1 → sneakers-1
             ({"decision_summary": "换运动鞋", "control": "CONTINUE"}, [_MODIFY_TO_SNEAKERS]),
-            {"approved": True, "issues": [], "feedback": "已按要求修改"},  # critic a
+            _REVIEW,  # critic a
             # target outfit-b: sneakers-1 → shoes-1
             ({"decision_summary": "换皮鞋", "control": "CONTINUE"}, [_MODIFY_TO_SHOES]),
-            {"approved": True, "issues": [], "feedback": "已按要求修改"},  # critic b
+            _REVIEW,  # critic b
             {"evidence": []},  # memory extraction
         ]
     )
@@ -279,7 +283,7 @@ def test_execute_multi_targets_runs_one_harness_per_candidate(db_dsn: str) -> No
         "top-1", "bottom-1", "coat-1", "shoes-1",
     ]
     # Two harnesses × (one Stylist semantic/action turn + one Critic) = 4.
-    assert payload["llm_call_count"] == 4
+    assert payload["llm_call_count"] == 5
     # Multi-target batch rides agentic_outcome as a list — one outcome per target.
     assert isinstance(payload["agentic_outcome"], list)
     assert [o["status"] for o in payload["agentic_outcome"]] == ["done", "done"]
@@ -303,7 +307,7 @@ def test_execute_explicit_outfit_keeps_single_target(db_dsn: str, stored_only: b
     llm = FakeLlm(
         [
             ({"decision_summary": "换运动鞋", "control": "CONTINUE"}, [_MODIFY_TO_SNEAKERS]),
-            {"approved": True, "issues": [], "feedback": "已按要求修改"},
+            _REVIEW,
             {"evidence": []},
         ]
     )
@@ -329,6 +333,6 @@ def test_execute_explicit_outfit_keeps_single_target(db_dsn: str, stored_only: b
     assert payload["status"] == "completed"
     assert len(payload["result"]["alternatives"]) == 1
     assert payload["result"]["alternatives"][0]["outfit_id"].startswith("outfit-1-mod-")
-    assert payload["llm_call_count"] == 2
+    assert payload["llm_call_count"] == 3
     assert payload["result"]["replaced_item_ids"] == ["shoes-1"]
     assert set(payload["result"]["locked_item_ids"]) == {"top-1", "bottom-1", "coat-1"}

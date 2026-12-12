@@ -89,8 +89,10 @@ class Settings:
     vision_base_url: str = "http://127.0.0.1:5088/v1"
     vision_api_key: str = ""
     vision_model: str = "gemini-2.5-flash"
-    vision_timeout: float = 120.0
-    vision_max_retries: int = 2
+    vision_timeout: float = 60.0
+    vision_max_retries: int = 1
+    vision_max_tokens: int = 4096
+    vision_thinking_budget: int = 2048
     # Web search for the agentic loop (search_web / Tavily). Optional: without
     # a key the tool degrades to an "unconfigured" observation and the loop
     # keeps working.
@@ -98,6 +100,10 @@ class Settings:
     web_search_enabled: bool = True
     web_search_timeout: float = 10.0
     web_search_max_results: int = 5
+    preload_fashionclip: bool = False
+    agent_model_call_limit: int = 9
+    agent_time_budget_seconds: float = 45.0
+    agent_model_call_timeout_seconds: float = 15.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -142,13 +148,23 @@ class Settings:
         except ValueError:
             location_max_accuracy = 5000.0
         try:
-            vision_timeout = float(os.getenv("STYLEFORGE_VISION_TIMEOUT", "120"))
+            vision_timeout = float(os.getenv("STYLEFORGE_VISION_TIMEOUT", "60"))
         except ValueError:
-            vision_timeout = 120.0
+            vision_timeout = 60.0
         try:
-            vision_max_retries = int(os.getenv("STYLEFORGE_VISION_MAX_RETRIES", "2"))
+            vision_max_retries = int(os.getenv("STYLEFORGE_VISION_MAX_RETRIES", "1"))
         except ValueError:
-            vision_max_retries = 2
+            vision_max_retries = 1
+        try:
+            vision_max_tokens = int(os.getenv("STYLEFORGE_VISION_MAX_TOKENS", "4096"))
+        except ValueError:
+            vision_max_tokens = 4096
+        try:
+            vision_thinking_budget = int(
+                os.getenv("STYLEFORGE_VISION_THINKING_BUDGET", "2048")
+            )
+        except ValueError:
+            vision_thinking_budget = 2048
         try:
             web_search_timeout = float(os.getenv("STYLEFORGE_WEB_SEARCH_TIMEOUT", "10"))
         except ValueError:
@@ -159,6 +175,24 @@ class Settings:
             )
         except ValueError:
             web_search_max_results = 5
+        try:
+            agent_model_call_limit = int(
+                os.getenv("STYLEFORGE_AGENT_MODEL_CALL_LIMIT", "9")
+            )
+        except ValueError:
+            agent_model_call_limit = 9
+        try:
+            agent_time_budget_seconds = float(
+                os.getenv("STYLEFORGE_AGENT_TIME_BUDGET_SECONDS", "45")
+            )
+        except ValueError:
+            agent_time_budget_seconds = 45.0
+        try:
+            agent_model_call_timeout_seconds = float(
+                os.getenv("STYLEFORGE_AGENT_MODEL_CALL_TIMEOUT_SECONDS", "15")
+            )
+        except ValueError:
+            agent_model_call_timeout_seconds = 15.0
         return cls(
             metadata_path=Path(
                 os.getenv(
@@ -245,10 +279,21 @@ class Settings:
             vision_model=os.getenv("STYLEFORGE_VISION_MODEL", "gemini-2.5-flash").strip(),
             vision_timeout=vision_timeout,
             vision_max_retries=vision_max_retries,
+            vision_max_tokens=max(1024, vision_max_tokens),
+            vision_thinking_budget=max(0, vision_thinking_budget),
             tavily_api_key=os.getenv("TAVILY_API_KEY", "").strip(),
             web_search_enabled=_optional_bool(
                 os.getenv("STYLEFORGE_WEB_SEARCH_ENABLED"), default=True
             ),
             web_search_timeout=web_search_timeout,
             web_search_max_results=web_search_max_results,
+            preload_fashionclip=_optional_bool(
+                os.getenv("STYLEFORGE_PRELOAD_FASHIONCLIP"), default=False
+            ),
+            agent_model_call_limit=max(1, agent_model_call_limit),
+            agent_time_budget_seconds=max(0.1, agent_time_budget_seconds),
+            agent_model_call_timeout_seconds=max(
+                0.1,
+                agent_model_call_timeout_seconds,
+            ),
         )

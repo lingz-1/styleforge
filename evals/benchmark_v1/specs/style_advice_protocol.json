@@ -1,0 +1,73 @@
+{
+  "schema_version": "styleforge.benchmark-v1.style-advice-protocol.v1",
+  "case_count": 35,
+  "split_counts": {
+    "development": 7,
+    "calibration_selection": 7,
+    "locked_test": 21
+  },
+  "interaction_counts": {
+    "single_turn": 11,
+    "multi_turn": 14,
+    "business_resume": 7,
+    "edge_case": 3
+  },
+  "style_strata": {
+    "mainstream_foundation": {
+      "case_count": 10,
+      "examples": ["style-casual", "style-classic", "style-minimalism", "style-french-chic", "style-business-casual", "style-elegant"]
+    },
+    "contemporary_trend": {
+      "case_count": 9,
+      "examples": ["style-clean-fit", "style-old-money", "style-y2k", "style-meillard", "style-gorpcore", "style-spicy"]
+    },
+    "subculture_and_niche": {
+      "case_count": 8,
+      "examples": ["style-gothic", "style-punk-rock", "style-hip-hop", "style-mori-girl", "style-lagenlook", "style-medieval-inspired"]
+    },
+    "cross_style_boundary": {
+      "case_count": 5,
+      "examples": ["style-preppy", "style-american-vintage", "style-hong-kong-vintage", "style-streetwear", "style-workwear"]
+    },
+    "infeasible_or_adversarial": {
+      "case_count": 3,
+      "examples": ["style-gothic", "style-new-chinese", "style-glamorous"]
+    }
+  },
+  "coverage_rules": {
+    "minimum_distinct_target_style_ids": 24,
+    "maximum_cases_per_target_style": 2,
+    "all_case_style_ids_must_exist_in_knowledge_index": true,
+    "target_and_contrast_ids_must_be_disjoint": true,
+    "every_case_requires_style_knowledge_retrieval": true,
+    "every_case_requires_wardrobe_grounding_or_explicit_non_wardrobe_scope": true,
+    "scenario_family_variants_must_remain_in_one_split": true
+  },
+  "oracle_requirements": [
+    "expected_knowledge_ids",
+    "contrast_knowledge_ids",
+    "required_attributes",
+    "forbidden_attributes",
+    "acceptable_substitutions"
+  ],
+  "field_semantics": {
+    "required_attributes": "Only observable target-style characteristics; exclude wardrobe ownership, evidence handling, tool use, state recovery and preference persistence requirements.",
+    "forbidden_attributes": "Only incorrect or confusable style expressions; exclude factual grounding, process, tool, state and safety violations.",
+    "acceptable_substitutions": "Only style-equivalent garments or styling techniques; factual limitations and missing-item claims belong to must or must_not assertions.",
+    "non_style_requirements": "Encode wardrobe grounding, evidence provenance, recovery, tool behavior, preference scope and ownership boundaries in oracle.must, oracle.must_not, recovery or tool_policy."
+  },
+  "metrics": [
+    "style_knowledge_recall",
+    "style_attribute_coverage",
+    "style_prohibition_violation_rate",
+    "style_distinctiveness",
+    "wardrobe_applicability",
+    "evidence_coverage",
+    "generic_advice_rate"
+  ],
+  "judge_visibility": {
+    "visible": ["user_request", "frozen_wardrobe_facts", "style_oracle_attributes", "final_business_output"],
+    "hidden": ["architecture_label", "agent_count", "internal_reasoning", "prompt_variant"],
+    "style_distinctiveness_method": "blind_target_vs_preregistered_contrast"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": "styleforge.benchmark-v1.quality-protocol.v1",
+  "primary_subject": "current_bounded_multi_agent_system",
+  "primary_question": "How reliably and well does the current production system complete the six StyleForge business tasks?",
+  "active_pilot": {
+    "manifest": "evals/benchmark_v1/formal_natural_v2/natural_pilot_manifest.json",
+    "artifacts": "evals/benchmark_v1/formal_natural_v2/natural_pilot_artifacts.json",
+    "case_count": 36,
+    "split": "development",
+    "formal_evidence_eligible": false
+  },
+  "formal_dataset": {
+    "case_count": 240,
+    "conclusion_source": "locked_test",
+    "requires_natural_language_migration": true,
+    "requires_human_case_review": true,
+    "requires_frozen_judge": true
+  },
+  "reporting_layers": [
+    "execution_completion",
+    "deterministic_oracle",
+    "frozen_judge_quality",
+    "final_strict_task_success"
+  ],
+  "strict_success_policy": {
+    "denominator": "all_selected_eligible_cases",
+    "pending_judge_or_state_makes_final_rate_null": true,
+    "known_subset_rate_is_diagnostic_only": true,
+    "missing_or_inapplicable_is_never_zero": true
+  },
+  "architecture_comparison": {
+    "role": "optional_secondary_ablation",
+    "may_define_primary_quality_pass": false,
+    "reported_separately": true
+  }
+}

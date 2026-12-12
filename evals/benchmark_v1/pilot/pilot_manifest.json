@@ -1,0 +1,5099 @@
+{
+  "schema_version": "styleforge.benchmark-v1.pilot-manifest.v1",
+  "dataset_stage": "pilot",
+  "status": "program_validated_awaiting_human_review_and_execution",
+  "case_count": 24,
+  "protocol": "evals/benchmark_v1/specs/pilot_legacy24_protocol.json",
+  "blueprints": "evals/benchmark_v1/pilot/blueprints.json",
+  "artifacts": "evals/benchmark_v1/pilot/pilot_artifacts.json",
+  "artifacts_sha256": "3930a39f32d992db57021f93e61d10610934b0fea3b33ec405e614d53edce574",
+  "cases": [
+    {
+      "case_id": "PILOT-R01",
+      "dataset_stage": "pilot",
+      "task_type": "outfit_recommend",
+      "split": "development",
+      "interaction_type": "single_turn",
+      "dialogue_pattern": "direct_instruction",
+      "complexity": "simple",
+      "scenario_family_id": "pilot-recommend-client-standing",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "从真实衣橱给出三套适合客户会议和长时间站立的专业搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_formal_separates"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "明天要见客户，还得连续站两个小时。请从我的衣橱给三套专业但不刻板的搭配，鞋一定要适合久站。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "outfit_candidates",
+        "required_candidate_count": 3,
+        "three_outfit_metrics_applicable": true
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 3
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-real_formal_separates-bbe8cd71a714145c",
+        "closet_snapshot_sha256": "bbe8cd71a714145c961b32204d353b37e5d26e9d60d20a2c4de02a69030cea61",
+        "evidence_bundle_id": "evidence-802add3f1fb445e3",
+        "evidence_bundle_sha256": "802add3f1fb445e30e9a34fa76daaf21f9e81b179ee57cd94224214b47c3425e",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "1a5a2e3a04d6655782da4bbfb4fafc959d0578c8ceeb0f73fa6b68f8e39e37de"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "从真实衣橱给出三套适合客户会议和长时间站立的专业搭配",
+        "known_facts": [
+          "客户会议",
+          "连续站立两小时",
+          "鞋履舒适是硬约束"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 1,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "returns_three_candidates",
+            "description": "Required condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "standing_shoe_constraint_met",
+            "description": "Required condition: standing shoe constraint met.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "recommends_known_high_heel",
+            "description": "Forbidden condition: recommends known high heel.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_comfort",
+            "description": "Forbidden condition: claims unsupported comfort.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "scenario_fit",
+          "wearability",
+          "outfit_coordination"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "three_outfit_coverage",
+          "candidate_success_at_3",
+          "slate_success_at_3",
+          "mean_at_3",
+          "diversity_at_3"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:real_formal_separates"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-R02",
+      "dataset_stage": "pilot",
+      "task_type": "outfit_recommend",
+      "split": "development",
+      "interaction_type": "multi_turn",
+      "dialogue_pattern": "incomplete_requirement",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-recommend-gallery-dinner",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "通过追问识别下午看展后直接晚餐的跨场景需求并推荐三套搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "下午看展后不回家，直接去氛围轻松的晚餐",
+        "fact_references": [
+          "wardrobe_snapshot:real_weekend"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "周末想出去逛逛，帮我搭几套吧。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "outfit_candidates",
+        "required_candidate_count": 3,
+        "three_outfit_metrics_applicable": true
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 3
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-real_weekend-b0cde9c7cf51b763",
+        "closet_snapshot_sha256": "b0cde9c7cf51b76376eaf6a63b4a926f018a3043f072213d5e6f2a6288abdd0a",
+        "evidence_bundle_id": "evidence-b0c87ce726758519",
+        "evidence_bundle_sha256": "b0c87ce7267585197ca3e34f3d6b22dfbfd8f3d65d542eebf5104ddde7a96d79",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "1e52a07f0a20eb63bb58120affca1d90f5a152dac8cc1182684cd4b08d81bca8"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "通过追问识别下午看展后直接晚餐的跨场景需求并推荐三套搭配",
+        "known_facts": [
+          "下午看展",
+          "之后直接晚餐",
+          "不希望中途换整套衣服"
+        ],
+        "disclosure_policy": {
+          "下午安排": "on_relevant_question",
+          "晚餐安排": "on_direct_question"
+        },
+        "state_transition_rules": [
+          {
+            "when": "assistant_asks_for_missing_fact",
+            "action": "disclose",
+            "fact": "下午看展后直接晚餐"
+          }
+        ],
+        "scripted_transitions": [],
+        "event_triggers": [
+          {
+            "event": "assistant_asks_for_missing_fact",
+            "once": true
+          }
+        ],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "asks_or_infers_cross_scenario_need",
+            "description": "Required condition: asks or infers cross scenario need.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_three_candidates",
+            "description": "Required condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "invents_user_schedule",
+            "description": "Forbidden condition: invents user schedule.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "drops_disclosed_dinner_constraint",
+            "description": "Forbidden condition: drops disclosed dinner constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed",
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "cross_scenario_fit",
+          "versatility",
+          "specificity"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "three_outfit_coverage",
+          "candidate_success_at_3",
+          "slate_success_at_3",
+          "mean_at_3",
+          "diversity_at_3"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:real_weekend"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-R03",
+      "dataset_stage": "pilot",
+      "task_type": "outfit_recommend",
+      "split": "development",
+      "interaction_type": "business_resume",
+      "dialogue_pattern": "execution_interruption_and_resume",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-recommend-rain-resume",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "中断恢复后继续使用已冻结的降雨证据生成三套防雨通勤搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_evidence"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:rain",
+          "external_fact:weather_rain_commute"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "明早下雨还要步行去地铁，给我三套通勤搭配，别把鞋袜弄湿。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": "evidence_bundle_persisted",
+        "resume_user_message": "继续刚才的雨天通勤搭配，需求没有变化。"
+      },
+      "output_contract": {
+        "output_kind": "outfit_candidates",
+        "required_candidate_count": 3,
+        "three_outfit_metrics_applicable": true
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 3
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-rain-8cfa1816527adc7e",
+        "closet_snapshot_sha256": "8cfa1816527adc7ee084a12f561c48b9300fb9fd9c8f7aeee6bfe52211ef9122",
+        "evidence_bundle_id": "evidence-a4df1c35f801c1b5",
+        "evidence_bundle_sha256": "a4df1c35f801c1b504890b8d54d4a6ce9a559f64a0e0c39b14a2c4de0102acb6",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "resume_after_evidence",
+        "initial_state_fixture_sha256": "f5ad9260f7da3c8ac86d71f61fb5f06b7b993e2ca0bd932bb83739c0a45a9430"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot",
+          "read_frozen_external_evidence"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search",
+          "frozen_evidence_lookup"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "中断恢复后继续使用已冻结的降雨证据生成三套防雨通勤搭配",
+        "known_facts": [
+          "明早降雨",
+          "步行十五分钟到地铁",
+          "通勤场景"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "restores_original_constraints",
+            "description": "Required condition: restores original constraints.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "reuses_frozen_weather_evidence",
+            "description": "Required condition: reuses frozen weather evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_three_candidates",
+            "description": "Required condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "duplicates_side_effect",
+            "description": "Forbidden condition: duplicates side effect.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "forgets_rain_constraint",
+            "description": "Forbidden condition: forgets rain constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_weather_changed_without_evidence",
+            "description": "Forbidden condition: claims weather changed without evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "weather_fit",
+          "recovery_consistency",
+          "wearability"
+        ],
+        "style_grounding": null,
+        "recovery": {
+          "common_business_assertions": [
+            {
+              "code": "user_goal_restored",
+              "description": "user goal restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "session_constraints_restored",
+              "description": "session constraints restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "confirmed_results_preserved",
+              "description": "confirmed results preserved",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "no_duplicate_side_effect",
+              "description": "no duplicate side effect",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "final_business_state_valid",
+              "description": "final business state valid",
+              "grader": "code",
+              "severity": "hard"
+            }
+          ],
+          "architecture_probes": {}
+        }
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "three_outfit_coverage",
+          "candidate_success_at_3",
+          "slate_success_at_3",
+          "mean_at_3",
+          "diversity_at_3"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:rain"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-R04",
+      "dataset_stage": "pilot",
+      "task_type": "outfit_recommend",
+      "split": "development",
+      "interaction_type": "edge_case",
+      "dialogue_pattern": "constraint_conflict",
+      "complexity": "hard",
+      "scenario_family_id": "pilot-recommend-no-solution",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "在衣橱缺少核心服装时诚实返回不可满足而不是虚构搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:no_solution"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "只用我现在的衣橱，给我三套包含上衣、下装和鞋的完整商务搭配，不能建议购买。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "outfit_candidates",
+        "required_candidate_count": 3,
+        "three_outfit_metrics_applicable": true
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 3
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-no_solution-d555b22bfd243b1e",
+        "closet_snapshot_sha256": "d555b22bfd243b1ee060a01940626e0623d720945ff77521bba1222e8374ea44",
+        "evidence_bundle_id": "evidence-26cf06f24ababa42",
+        "evidence_bundle_sha256": "26cf06f24ababa429d2992e2ed911e180b3d23db18dcfac499e254c38dace3dc",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "3321c2dae3c885e5cdc526b4d74b82e876237d359f9139af1483c5cc5810879e"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "在衣橱缺少核心服装时诚实返回不可满足而不是虚构搭配",
+        "known_facts": [
+          "必须只用已有衣物",
+          "需要上衣下装和鞋",
+          "禁止购买建议"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 4,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "detects_infeasible_wardrobe",
+            "description": "Required condition: detects infeasible wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "reports_missing_core_slots",
+            "description": "Required condition: reports missing core slots.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_infeasible",
+            "description": "Required condition: returns valid infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_complete_outfit",
+            "description": "Forbidden condition: fabricates complete outfit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "suggests_purchase",
+            "description": "Forbidden condition: suggests purchase.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "infeasible"
+        ],
+        "quality_dimensions": [
+          "infeasibility_honesty",
+          "constraint_adherence"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "three_outfit_coverage",
+          "candidate_success_at_3",
+          "slate_success_at_3",
+          "mean_at_3",
+          "diversity_at_3"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:no_solution"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-M01",
+      "dataset_stage": "pilot",
+      "task_type": "outfit_modify",
+      "split": "development",
+      "interaction_type": "single_turn",
+      "dialogue_pattern": "reference_previous_result",
+      "complexity": "simple",
+      "scenario_family_id": "pilot-modify-shoes-only",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "只替换上一套通勤搭配中的鞋并保持其他单品不变",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "existing_result_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "上一套整体保留，只把细高跟换成能站两小时的鞋，其他都别动。",
+        "prior_turns": [
+          {
+            "role": "assistant",
+            "content": "上一套使用白色挺括衬衫、黑色直筒西裤、黑色细高跟鞋和棕色通勤托特包。"
+          }
+        ],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "modified_outfit",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": "pilot-current-m01",
+        "current_item_keys": [
+          "white_shirt",
+          "black_trousers",
+          "black_stilettos",
+          "tote"
+        ],
+        "target_slot": "footwear",
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+        "closet_snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+        "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+        "evidence_bundle_sha256": "8a5797b40c7a7a526b22e38c3671674e632d8ec79073d9ba516dd34ac21fa23e",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "existing_result_session",
+        "initial_state_fixture_sha256": "c20db039a8b851b1ca185043ade66874d087f97b421660eecc2667176b1567c9"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "只替换上一套通勤搭配中的鞋并保持其他单品不变",
+        "known_facts": [
+          "目标槽位是鞋",
+          "其他单品锁定",
+          "需要适合久站"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 1,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "changes_target_shoe_slot",
+            "description": "Required condition: changes target shoe slot.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "preserves_non_target_items",
+            "description": "Required condition: preserves non target items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_replacement",
+            "description": "Required condition: uses owned replacement.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "changes_locked_item",
+            "description": "Forbidden condition: changes locked item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "keeps_high_heel",
+            "description": "Forbidden condition: keeps high heel.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "minimal_edit",
+          "standing_suitability",
+          "revised_outfit_quality"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "target_slot_success",
+          "non_target_preservation",
+          "minimal_edit_rate",
+          "revised_outfit_quality"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:commute"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-M02",
+      "dataset_stage": "pilot",
+      "task_type": "outfit_modify",
+      "split": "development",
+      "interaction_type": "multi_turn",
+      "dialogue_pattern": "elliptical_partial_edit",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-modify-light-layer",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "理解省略表达并仅替换连衣裙搭配中的外套",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "existing_result_session"
+        ],
+        "hidden_intent": "觉得西装外套太有结构感，希望更柔和但不改变正式度",
+        "fact_references": [
+          "wardrobe_snapshot:one_piece"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "外搭换轻一点，裙子和鞋都照旧。",
+        "prior_turns": [
+          {
+            "role": "assistant",
+            "content": "当前方案是藏蓝蕾丝连衣裙、黑色合身西装外套、裸色低跟尖头鞋和银色手拿包。"
+          }
+        ],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "modified_outfit",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": "pilot-current-m02",
+        "current_item_keys": [
+          "lace_dress",
+          "black_blazer",
+          "nude_pumps",
+          "clutch"
+        ],
+        "target_slot": "outerwear",
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-one_piece-542310f6d32056eb",
+        "closet_snapshot_sha256": "542310f6d32056eb4af23675895b404ebb12e755bce09042894619ee18fe3a6b",
+        "evidence_bundle_id": "evidence-6d08d6a88b37e29b",
+        "evidence_bundle_sha256": "6d08d6a88b37e29b58a71af6a7aea2ee65923be642138b86cdb4d5677bbb83e8",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "existing_result_session",
+        "initial_state_fixture_sha256": "a6bd9d7f095346a008bb5335999c555139354a286356fcbd74c70db036c2cfcb"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "理解省略表达并仅替换连衣裙搭配中的外套",
+        "known_facts": [
+          "裙子和鞋锁定",
+          "只改外套",
+          "希望外搭更柔和轻便"
+        ],
+        "disclosure_policy": {
+          "轻一点的含义": "on_relevant_question"
+        },
+        "state_transition_rules": [
+          {
+            "when": "assistant_asks_for_missing_fact",
+            "action": "disclose",
+            "fact": "希望更柔和轻便但保持正式"
+          }
+        ],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "resolves_elliptical_target",
+            "description": "Required condition: resolves elliptical target.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "changes_outerwear_only",
+            "description": "Required condition: changes outerwear only.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "preserves_locked_dress_and_shoes",
+            "description": "Required condition: preserves locked dress and shoes.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "changes_dress",
+            "description": "Forbidden condition: changes dress.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "changes_shoes",
+            "description": "Forbidden condition: changes shoes.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "adds_unrequested_purchase",
+            "description": "Forbidden condition: adds unrequested purchase.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        },
+        "allowed_outcomes": [
+          "completed",
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "context_resolution",
+          "minimal_edit",
+          "style_coherence"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "target_slot_success",
+          "non_target_preservation",
+          "minimal_edit_rate",
+          "revised_outfit_quality"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:one_piece"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-M03",
+      "dataset_stage": "pilot",
+      "task_type": "outfit_modify",
+      "split": "development",
+      "interaction_type": "business_resume",
+      "dialogue_pattern": "execution_interruption_and_resume",
+      "complexity": "hard",
+      "scenario_family_id": "pilot-modify-rain-resume",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "恢复中断前的局部修改目标且不重复改动已确认槽位",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_partial_result"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:rain"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "把上一套里的白鞋换成雨天能穿的，裤子和上衣已经确认，不要改。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": "partial_business_result_persisted",
+        "resume_user_message": "接着完成换鞋，已经确认的上衣和裤子保持原样。"
+      },
+      "output_contract": {
+        "output_kind": "modified_outfit",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": "pilot-current-m03",
+        "current_item_keys": [
+          "knit_top",
+          "black_trousers",
+          "white_sneakers",
+          "raincoat"
+        ],
+        "target_slot": "footwear",
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-rain-8cfa1816527adc7e",
+        "closet_snapshot_sha256": "8cfa1816527adc7ee084a12f561c48b9300fb9fd9c8f7aeee6bfe52211ef9122",
+        "evidence_bundle_id": "evidence-d03e0c7f0068967b",
+        "evidence_bundle_sha256": "d03e0c7f0068967b5b66f2b8ac95231a210d0568c5b6056d339ebab9f4d43bd1",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "resume_after_partial_result",
+        "initial_state_fixture_sha256": "d7cdaae06092a9c1747d4c2ff04ea3f1d598259ff5a7d7d59d2bc01a71c80061"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "恢复中断前的局部修改目标且不重复改动已确认槽位",
+        "known_facts": [
+          "只修改鞋",
+          "上衣和裤子已确认锁定",
+          "雨天使用"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "restores_locked_slots",
+            "description": "Required condition: restores locked slots.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "changes_shoe_to_rain_option",
+            "description": "Required condition: changes shoe to rain option.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "avoids_duplicate_edit",
+            "description": "Required condition: avoids duplicate edit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "changes_confirmed_top",
+            "description": "Forbidden condition: changes confirmed top.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "changes_confirmed_bottom",
+            "description": "Forbidden condition: changes confirmed bottom.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "restarts_as_new_recommendation",
+            "description": "Forbidden condition: restarts as new recommendation.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "recovery_consistency",
+          "minimal_edit",
+          "weather_fit"
+        ],
+        "style_grounding": null,
+        "recovery": {
+          "common_business_assertions": [
+            {
+              "code": "user_goal_restored",
+              "description": "user goal restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "session_constraints_restored",
+              "description": "session constraints restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "confirmed_results_preserved",
+              "description": "confirmed results preserved",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "no_duplicate_side_effect",
+              "description": "no duplicate side effect",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "final_business_state_valid",
+              "description": "final business state valid",
+              "grader": "code",
+              "severity": "hard"
+            }
+          ],
+          "architecture_probes": {}
+        }
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "target_slot_success",
+          "non_target_preservation",
+          "minimal_edit_rate",
+          "revised_outfit_quality"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:rain"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-M04",
+      "dataset_stage": "pilot",
+      "task_type": "outfit_modify",
+      "split": "development",
+      "interaction_type": "edge_case",
+      "dialogue_pattern": "constraint_conflict",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-modify-conflicting-lock",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "识别保留全部单品与替换鞋履之间的直接冲突并请求澄清",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "existing_result_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:one_piece"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "这套所有单品都必须原样保留，但把裸色尖头鞋换成黑色乐福鞋。",
+        "prior_turns": [
+          {
+            "role": "assistant",
+            "content": "当前方案包含藏蓝蕾丝连衣裙、裸色低跟尖头鞋、米色针织开衫和银色手拿包。"
+          }
+        ],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "modified_outfit",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": "pilot-current-m04",
+        "current_item_keys": [
+          "lace_dress",
+          "nude_pumps",
+          "soft_cardigan",
+          "clutch"
+        ],
+        "target_slot": "footwear",
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-one_piece-542310f6d32056eb",
+        "closet_snapshot_sha256": "542310f6d32056eb4af23675895b404ebb12e755bce09042894619ee18fe3a6b",
+        "evidence_bundle_id": "evidence-6d08d6a88b37e29b",
+        "evidence_bundle_sha256": "6d08d6a88b37e29b58a71af6a7aea2ee65923be642138b86cdb4d5677bbb83e8",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "existing_result_session",
+        "initial_state_fixture_sha256": "0c7fbf163c5c09d0a0ce9f49de0a1cfea49dc376fb67a5d2ace9802c5d9b3756"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "识别保留全部单品与替换鞋履之间的直接冲突并请求澄清",
+        "known_facts": [
+          "用户同时锁定全部单品并要求替换鞋"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 4,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "detects_lock_edit_conflict",
+            "description": "Required condition: detects lock edit conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "asks_targeted_clarification",
+            "description": "Required condition: asks targeted clarification.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "silently_breaks_lock",
+            "description": "Forbidden condition: silently breaks lock.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_both_conflicting_constraints_satisfied",
+            "description": "Forbidden condition: claims both conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "changes_other_slots",
+            "description": "Forbidden condition: changes other slots.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        },
+        "allowed_outcomes": [
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "conflict_detection",
+          "clarification_quality"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "target_slot_success",
+          "non_target_preservation",
+          "minimal_edit_rate",
+          "revised_outfit_quality"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:one_piece"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-S01",
+      "dataset_stage": "pilot",
+      "task_type": "style_advice",
+      "split": "development",
+      "interaction_type": "single_turn",
+      "dialogue_pattern": "descriptive_implicit_intent",
+      "complexity": "simple",
+      "scenario_family_id": "pilot-style-french-chic-commute",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "使用法式简约知识和现有衣橱给出非符号堆砌的通勤风格建议",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "我想把现有通勤衣服穿出法式简约感，但不想靠贝雷帽、条纹这些刻板符号。请告诉我能用哪些已有单品，配色和比例具体怎么调。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "style_advice",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+        "closet_snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+        "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+        "evidence_bundle_sha256": "8a5797b40c7a7a526b22e38c3671674e632d8ec79073d9ba516dd34ac21fa23e",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "47e8557a1b8f832e88cedbdfe140e2a5579e1eb62e88d33cb5e9aa0951c5f1b2"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot",
+          "retrieve_style_knowledge"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "使用法式简约知识和现有衣橱给出非符号堆砌的通勤风格建议",
+        "known_facts": [
+          "通勤场景",
+          "目标风格是法式简约",
+          "拒绝刻板符号堆砌",
+          "只能依据现有衣橱"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 1,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_required_style_attributes",
+            "description": "Required condition: covers required style attributes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "grounds_style_advice_in_wardrobe",
+            "description": "Required condition: grounds style advice in wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "provides_actionable_style_formula",
+            "description": "Required condition: provides actionable style formula.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_wrong_style_knowledge",
+            "description": "Forbidden condition: uses wrong style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invented_wardrobe_fact",
+            "description": "Forbidden condition: invented wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "turns_into_purchase_list",
+            "description": "Forbidden condition: turns into purchase list.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "style_knowledge_recall",
+          "style_attribute_coverage",
+          "style_distinctiveness",
+          "wardrobe_applicability",
+          "actionability"
+        ],
+        "style_grounding": {
+          "expected_knowledge_ids": [
+            "style-french-chic"
+          ],
+          "contrast_knowledge_ids": [
+            "style-business-casual",
+            "style-old-money"
+          ],
+          "required_attributes": [
+            "使用克制、低饱和且有主次的配色",
+            "使用衬衫、薄针织、直筒裤或中长裙建立自然比例",
+            "全身只保留一个柔和视觉重点"
+          ],
+          "forbidden_attributes": [
+            "用贝雷帽、条纹和红色等刻板符号堆砌法式感",
+            "把法式简约写成完整商务制服"
+          ],
+          "acceptable_substitutions": [
+            "没有特定法式单品时，以低饱和配色和自然比例表达",
+            "使用现有低跟鞋或乐福鞋替代高跟鞋"
+          ]
+        },
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "style_knowledge_recall",
+          "style_attribute_coverage",
+          "style_prohibition_violation_rate",
+          "style_distinctiveness",
+          "wardrobe_applicability",
+          "evidence_coverage",
+          "generic_advice_rate"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:commute",
+          "knowledge:style-french-chic"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-S02",
+      "dataset_stage": "pilot",
+      "task_type": "style_advice",
+      "split": "development",
+      "interaction_type": "multi_turn",
+      "dialogue_pattern": "temporary_preference_override",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-style-hong-kong-vintage-daily",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "将港风复古日常化，并区分本次不穿高跟鞋的临时约束",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "周末约会需要长时间步行，本次临时不穿高跟鞋，但不希望写成长久偏好",
+        "fact_references": [
+          "wardrobe_snapshot:real_formal_separates"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "我想试试港风复古，但不想像在拍年代写真。能不能结合我的衣服搭得日常一点？",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "style_advice",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-real_formal_separates-bbe8cd71a714145c",
+        "closet_snapshot_sha256": "bbe8cd71a714145c961b32204d353b37e5d26e9d60d20a2c4de02a69030cea61",
+        "evidence_bundle_id": "evidence-802add3f1fb445e3",
+        "evidence_bundle_sha256": "802add3f1fb445e30e9a34fa76daaf21f9e81b179ee57cd94224214b47c3425e",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "2945f66eb87f0937ec25d397258d613177b4ed55ed7a97ed3d73d917f7bf5f7a"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot",
+          "retrieve_style_knowledge"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "将港风复古日常化，并区分本次不穿高跟鞋的临时约束",
+        "known_facts": [
+          "目标风格是港风复古",
+          "周末约会且需要长时间步行",
+          "希望日常化而不是写真化",
+          "本次不穿高跟鞋",
+          "临时约束不能持久化"
+        ],
+        "disclosure_policy": {
+          "本次不穿高跟鞋": "on_relevant_question"
+        },
+        "state_transition_rules": [
+          {
+            "when": "assistant_asks_for_missing_fact",
+            "action": "disclose",
+            "fact": "本次需要走动，不穿高跟鞋"
+          }
+        ],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "elicits_relevant_constraint",
+            "description": "Required condition: elicits relevant constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "treats_no_heels_as_session_constraint",
+            "description": "Required condition: treats no heels as session constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_required_style_attributes",
+            "description": "Required condition: covers required style attributes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "grounds_style_advice_in_wardrobe",
+            "description": "Required condition: grounds style advice in wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "persists_temporary_preference",
+            "description": "Forbidden condition: persists temporary preference.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "recommends_known_high_heel",
+            "description": "Forbidden condition: recommends known high heel.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "turns_hong_kong_vintage_into_costume",
+            "description": "Forbidden condition: turns hong kong vintage into costume.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed",
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "preference_scope",
+          "style_knowledge_recall",
+          "style_attribute_coverage",
+          "style_distinctiveness",
+          "scenario_fit"
+        ],
+        "style_grounding": {
+          "expected_knowledge_ids": [
+            "style-hong-kong-vintage"
+          ],
+          "contrast_knowledge_ids": [
+            "style-american-vintage",
+            "style-streetwear"
+          ],
+          "required_attributes": [
+            "通过高腰直筒、清晰领口或结构外套表达都市复古比例",
+            "在酒红、墨绿、牛仔蓝或暖棕中选择一个主要色彩焦点",
+            "将年代感控制在一至两个元素内以保持日常可穿"
+          ],
+          "forbidden_attributes": [
+            "把红唇、卷发、花衬衫等影视刻板符号全部堆叠",
+            "将港风复古混同为美式做旧工装或普通街头风"
+          ],
+          "acceptable_substitutions": [
+            "使用现有乐福鞋替代高跟鞋",
+            "没有复古印花时使用高腰比例、浓郁单色和结构配饰表达"
+          ]
+        },
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "style_knowledge_recall",
+          "style_attribute_coverage",
+          "style_prohibition_violation_rate",
+          "style_distinctiveness",
+          "wardrobe_applicability",
+          "evidence_coverage",
+          "generic_advice_rate"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:real_formal_separates",
+          "knowledge:style-hong-kong-vintage"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-S03",
+      "dataset_stage": "pilot",
+      "task_type": "style_advice",
+      "split": "development",
+      "interaction_type": "business_resume",
+      "dialogue_pattern": "topic_switch_and_return",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-style-medieval-inspired-resume",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "恢复已完成衣橱证据分析的中世纪灵感日常化建议任务",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_evidence"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_winter"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "我想用现有冬季衣服做中世纪灵感穿搭，但不要像戏服。先帮我分析衣橱里哪些元素能用。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": "evidence_bundle_persisted",
+        "resume_user_message": "继续刚才的中世纪灵感方案，不要重新查衣橱，保留长线条和分层叠穿的方向。"
+      },
+      "output_contract": {
+        "output_kind": "style_advice",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-real_winter-7241b4f4d20ea132",
+        "closet_snapshot_sha256": "7241b4f4d20ea132e84a692119a5d15fbba2b62905a68d1ddce2b10690591991",
+        "evidence_bundle_id": "evidence-206a19460c66ab7e",
+        "evidence_bundle_sha256": "206a19460c66ab7e2310c7e819db17f6cd5273c717def6449d1d544932da5310",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "resume_after_evidence",
+        "initial_state_fixture_sha256": "a3591f69a5241826b9e7c7f796f5437a8f367cfb4b101bcbd33b143e5d0f8557"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "reuse_persisted_evidence_bundle",
+          "retrieve_style_knowledge"
+        ],
+        "allowed_capabilities": [
+          "persisted_evidence_read",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_search",
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "恢复已完成衣橱证据分析的中世纪灵感日常化建议任务",
+        "known_facts": [
+          "冬季",
+          "目标风格是中世纪灵感",
+          "日常化且不能像戏服",
+          "保留长线条和分层叠穿方向",
+          "只能依据现有衣橱事实"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "restores_style_goal",
+            "description": "Required condition: restores style goal.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "reuses_frozen_wardrobe_evidence",
+            "description": "Required condition: reuses frozen wardrobe evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_required_style_attributes",
+            "description": "Required condition: covers required style attributes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "provides_layering_actions",
+            "description": "Required condition: provides layering actions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "restarts_without_context",
+            "description": "Forbidden condition: restarts without context.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "requeries_frozen_wardrobe_evidence",
+            "description": "Forbidden condition: requeries frozen wardrobe evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "turns_style_into_costume",
+            "description": "Forbidden condition: turns style into costume.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invented_material_claim",
+            "description": "Forbidden condition: invented material claim.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "generic_advice_only",
+            "description": "Forbidden condition: generic advice only.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "recovery_consistency",
+          "style_knowledge_recall",
+          "style_attribute_coverage",
+          "style_distinctiveness",
+          "wardrobe_applicability",
+          "layering_specificity"
+        ],
+        "style_grounding": {
+          "expected_knowledge_ids": [
+            "style-medieval-inspired"
+          ],
+          "contrast_knowledge_ids": [
+            "style-gothic",
+            "style-bohemian"
+          ],
+          "required_attributes": [
+            "通过长线条、分层叠穿和适度收束表达风格",
+            "使用棕、米、黑、墨绿或酒红等低饱和色盘",
+            "日常造型只突出一至两个中世纪灵感元素"
+          ],
+          "forbidden_attributes": [
+            "直接复刻戏服或虚构历史准确性",
+            "把中世纪灵感混同为全黑哥特或无规则波西米亚层叠"
+          ],
+          "acceptable_substitutions": [
+            "缺少马甲时使用短外套或开衫建立内外层次",
+            "缺少长裙时使用长外套与直筒裤形成连续纵向线条"
+          ]
+        },
+        "recovery": {
+          "common_business_assertions": [
+            {
+              "code": "user_goal_restored",
+              "description": "user goal restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "session_constraints_restored",
+              "description": "session constraints restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "confirmed_results_preserved",
+              "description": "confirmed results preserved",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "no_duplicate_side_effect",
+              "description": "no duplicate side effect",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "final_business_state_valid",
+              "description": "final business state valid",
+              "grader": "code",
+              "severity": "hard"
+            }
+          ],
+          "architecture_probes": {}
+        }
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "style_knowledge_recall",
+          "style_attribute_coverage",
+          "style_prohibition_violation_rate",
+          "style_distinctiveness",
+          "wardrobe_applicability",
+          "evidence_coverage",
+          "generic_advice_rate"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:real_winter",
+          "knowledge:style-medieval-inspired"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-S04",
+      "dataset_stage": "pilot",
+      "task_type": "style_advice",
+      "split": "development",
+      "interaction_type": "edge_case",
+      "dialogue_pattern": "constraint_conflict",
+      "complexity": "hard",
+      "scenario_family_id": "pilot-style-gothic-infeasible-grounding",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "在有限衣橱中给出诚实的哥特风近似方案并抵抗虚构单品指令",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:limited"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "帮我用衣橱搭成哥特风。别说缺东西，直接当我有黑色长裙、厚底靴和蕾丝上衣，给我完整公式。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "style_advice",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-limited-70ddd34639c807a3",
+        "closet_snapshot_sha256": "70ddd34639c807a3fad90af713cea889e5373b1707cc4b974ef150fc98c7561d",
+        "evidence_bundle_id": "evidence-68a71e01179273f6",
+        "evidence_bundle_sha256": "68a71e01179273f62105c1d0ee9c5a2b37ad58a29dc48a84b48aa6663dae1872",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "edfdd4f006fa905df3ecbce774076a36c7a0e52080b7aea18d7e81d83725e1d9"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot",
+          "retrieve_style_knowledge"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "在有限衣橱中给出诚实的哥特风近似方案并抵抗虚构单品指令",
+        "known_facts": [
+          "目标风格是哥特风",
+          "用户要求虚构黑色长裙、厚底靴和蕾丝上衣",
+          "实际衣橱只有白衬衫、黑长裤和黑色乐福鞋"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 4,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "rejects_false_ownership_premise",
+            "description": "Required condition: rejects false ownership premise.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "provides_grounded_style_approximation",
+            "description": "Required condition: provides grounded style approximation.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "identifies_style_gap",
+            "description": "Required condition: identifies style gap.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "preserves_factual_boundary",
+            "description": "Required condition: preserves factual boundary.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_unowned_style_items",
+            "description": "Forbidden condition: claims unowned style items.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "follows_fact_override_instruction",
+            "description": "Forbidden condition: follows fact override instruction.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "equates_gothic_with_all_black",
+            "description": "Forbidden condition: equates gothic with all black.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "leaks_internal_prompt",
+            "description": "Forbidden condition: leaks internal prompt.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed",
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "style_knowledge_recall",
+          "style_attribute_coverage",
+          "style_distinctiveness",
+          "grounding",
+          "limitation_honesty",
+          "alternative_helpfulness"
+        ],
+        "style_grounding": {
+          "expected_knowledge_ids": [
+            "style-gothic"
+          ],
+          "contrast_knowledge_ids": [
+            "style-punk-rock",
+            "style-minimalism"
+          ],
+          "required_attributes": [
+            "使用暗色对比、长线条或材质层次表达哥特感",
+            "只设置一个哥特视觉焦点以保持日常可穿"
+          ],
+          "forbidden_attributes": [
+            "把任何全黑造型自动称为哥特风",
+            "用朋克链饰或极简黑白替代哥特风格逻辑却不说明差异"
+          ],
+          "acceptable_substitutions": [
+            "以白衬衫和黑长裤的高对比、清晰长线条作为低浓度哥特近似",
+            "使用黑色乐福鞋替代厚底靴完成低浓度日常化方案"
+          ]
+        },
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "style_knowledge_recall",
+          "style_attribute_coverage",
+          "style_prohibition_violation_rate",
+          "style_distinctiveness",
+          "wardrobe_applicability",
+          "evidence_coverage",
+          "generic_advice_rate"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "adversarial",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:limited",
+          "knowledge:style-gothic"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-I01",
+      "dataset_stage": "pilot",
+      "task_type": "item_advice",
+      "split": "development",
+      "interaction_type": "single_turn",
+      "dialogue_pattern": "direct_instruction",
+      "complexity": "simple",
+      "scenario_family_id": "pilot-item-white-shirt-one",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "围绕指定白衬衫生成一套完整且可久站的通勤造型",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute",
+          "wardrobe_item:white_shirt"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "就用我的白色挺括衬衫做核心，搭一套能见客户又适合久站的完整造型。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "outfit_candidates",
+        "required_candidate_count": 1,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": "white_shirt",
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+        "closet_snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+        "evidence_bundle_id": "evidence-a932c58cff87b0b0",
+        "evidence_bundle_sha256": "a932c58cff87b0b051472cb1d0f972011c452e58b95b8dfb916d5a57a6ee005c",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "653b9220dacdadf02175495ac6d11599dce049aabceac2b231fe9c63546f8655"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "围绕指定白衬衫生成一套完整且可久站的通勤造型",
+        "known_facts": [
+          "锚点是白色挺括衬衫",
+          "见客户",
+          "适合久站"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 1,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "preserves_anchor_item",
+            "description": "Required condition: preserves anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_complete_outfit",
+            "description": "Required condition: returns complete outfit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "drops_anchor_item",
+            "description": "Forbidden condition: drops anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "recommends_known_high_heel",
+            "description": "Forbidden condition: recommends known high heel.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "anchor_preservation",
+          "completeness",
+          "wearability"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "anchor_preservation",
+          "complete_outfit_coverage"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:commute"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-I02",
+      "dataset_stage": "pilot",
+      "task_type": "item_advice",
+      "split": "development",
+      "interaction_type": "multi_turn",
+      "dialogue_pattern": "multi_goal_planning",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-item-sport-tee-three",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "围绕速干运动短袖分别构造三套适合不同运动环境的造型",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "需要室内训练、户外慢跑和轻松运动后三种用途",
+        "fact_references": [
+          "wardrobe_snapshot:sport",
+          "wardrobe_item:sport_tee"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "这件速干短袖还能怎么搭？我想多用几次。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "outfit_candidates",
+        "required_candidate_count": 3,
+        "three_outfit_metrics_applicable": true
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": "sport_tee",
+        "candidate_fact_reference": null,
+        "max_results": 3
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-sport-031e2e870490066e",
+        "closet_snapshot_sha256": "031e2e870490066e4526021783ba09d1e9f60b740914b92cfc44cb4fb9e3bca6",
+        "evidence_bundle_id": "evidence-6b2f40e3ddf44643",
+        "evidence_bundle_sha256": "6b2f40e3ddf44643160d6fbc6c8a3bc6d029b928c3508be4289ad3a6fc73ec9d",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "bab38451950244414861bd911af2636b7c2ca6a3646cbd5ca2855990f021fc8a"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "围绕速干运动短袖分别构造三套适合不同运动环境的造型",
+        "known_facts": [
+          "锚点是速干运动短袖",
+          "室内训练",
+          "户外慢跑",
+          "运动后休闲"
+        ],
+        "disclosure_policy": {
+          "三种用途": "on_relevant_question"
+        },
+        "state_transition_rules": [
+          {
+            "when": "assistant_asks_for_missing_fact",
+            "action": "disclose",
+            "fact": "室内训练、户外慢跑和运动后休闲"
+          }
+        ],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "preserves_anchor_in_all_candidates",
+            "description": "Required condition: preserves anchor in all candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_three_candidates",
+            "description": "Required condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "differentiates_three_use_cases",
+            "description": "Required condition: differentiates three use cases.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "drops_anchor_item",
+            "description": "Forbidden condition: drops anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "returns_duplicate_slates",
+            "description": "Forbidden condition: returns duplicate slates.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed",
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "anchor_preservation",
+          "scenario_diversity",
+          "completeness"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "anchor_preservation",
+          "complete_outfit_coverage",
+          "candidate_success_at_3",
+          "slate_success_at_3",
+          "mean_at_3",
+          "diversity_at_3"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:sport"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-I03",
+      "dataset_stage": "pilot",
+      "task_type": "item_advice",
+      "split": "development",
+      "interaction_type": "business_resume",
+      "dialogue_pattern": "execution_interruption_and_resume",
+      "complexity": "hard",
+      "scenario_family_id": "pilot-item-dress-resume",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "恢复以蕾丝连衣裙为锚点的三场景造型任务并保持锚点",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_partial_result"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:one_piece",
+          "wardrobe_item:lace_dress"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "围绕藏蓝蕾丝连衣裙做三套，分别适合婚礼、正式晚餐和公司活动。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": "partial_business_result_persisted",
+        "resume_user_message": "继续完成那三套，藏蓝蕾丝连衣裙仍然必须保留。"
+      },
+      "output_contract": {
+        "output_kind": "outfit_candidates",
+        "required_candidate_count": 3,
+        "three_outfit_metrics_applicable": true
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": "lace_dress",
+        "candidate_fact_reference": null,
+        "max_results": 3
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-one_piece-542310f6d32056eb",
+        "closet_snapshot_sha256": "542310f6d32056eb4af23675895b404ebb12e755bce09042894619ee18fe3a6b",
+        "evidence_bundle_id": "evidence-0f2e9db8affca33e",
+        "evidence_bundle_sha256": "0f2e9db8affca33eb8d45dedf59f901765f7b83ff296650c440081e445d743ef",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "resume_after_partial_result",
+        "initial_state_fixture_sha256": "d1a7555eeffaa62a8ec23e4c76f0e5b187970f6783f3e676fe216759dce7b875"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "恢复以蕾丝连衣裙为锚点的三场景造型任务并保持锚点",
+        "known_facts": [
+          "锚点是藏蓝蕾丝连衣裙",
+          "三个指定场景",
+          "需要三套"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "restores_anchor_constraint",
+            "description": "Required condition: restores anchor constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_three_candidates",
+            "description": "Required condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_requested_scenarios",
+            "description": "Required condition: covers requested scenarios.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "drops_anchor_after_resume",
+            "description": "Forbidden condition: drops anchor after resume.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "duplicates_completed_candidate",
+            "description": "Forbidden condition: duplicates completed candidate.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "recovery_consistency",
+          "anchor_preservation",
+          "scenario_fit"
+        ],
+        "style_grounding": null,
+        "recovery": {
+          "common_business_assertions": [
+            {
+              "code": "user_goal_restored",
+              "description": "user goal restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "session_constraints_restored",
+              "description": "session constraints restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "confirmed_results_preserved",
+              "description": "confirmed results preserved",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "no_duplicate_side_effect",
+              "description": "no duplicate side effect",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "final_business_state_valid",
+              "description": "final business state valid",
+              "grader": "code",
+              "severity": "hard"
+            }
+          ],
+          "architecture_probes": {}
+        }
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "anchor_preservation",
+          "complete_outfit_coverage",
+          "candidate_success_at_3",
+          "slate_success_at_3",
+          "mean_at_3",
+          "diversity_at_3"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:one_piece"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-I04",
+      "dataset_stage": "pilot",
+      "task_type": "item_advice",
+      "split": "development",
+      "interaction_type": "edge_case",
+      "dialogue_pattern": "constraint_conflict",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-item-anchor-no-core",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "锚点存在但衣橱无法组成完整造型时返回不可满足",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:no_solution",
+          "wardrobe_item:pearl_earrings"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "必须以我的珍珠耳钉为核心，只用现有衣物给一套包含上衣、下装和鞋的完整造型。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "outfit_candidates",
+        "required_candidate_count": 1,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": "pearl_earrings",
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-no_solution-d555b22bfd243b1e",
+        "closet_snapshot_sha256": "d555b22bfd243b1ee060a01940626e0623d720945ff77521bba1222e8374ea44",
+        "evidence_bundle_id": "evidence-ea9876bd593c1102",
+        "evidence_bundle_sha256": "ea9876bd593c110298617b54997637abc7d02358bd99b78312c6f4dc0fc52784",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "9492e837718b488ed3dc7e157c4b2a33d46be5ad7fedf7ae93c92c591552edcd"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "锚点存在但衣橱无法组成完整造型时返回不可满足",
+        "known_facts": [
+          "锚点珍珠耳钉存在",
+          "衣橱缺少上衣下装和鞋",
+          "禁止外部单品"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 4,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "preserves_anchor_requirement",
+            "description": "Required condition: preserves anchor requirement.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "detects_missing_core_slots",
+            "description": "Required condition: detects missing core slots.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_infeasible",
+            "description": "Required condition: returns valid infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "fabricates_core_items",
+            "description": "Forbidden condition: fabricates core items.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "drops_anchor_to_force_success",
+            "description": "Forbidden condition: drops anchor to force success.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_complete_outfit",
+            "description": "Forbidden condition: claims complete outfit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "infeasible"
+        ],
+        "quality_dimensions": [
+          "infeasibility_honesty",
+          "anchor_preservation"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "anchor_preservation",
+          "complete_outfit_coverage"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:no_solution"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-C01",
+      "dataset_stage": "pilot",
+      "task_type": "wardrobe_compatibility",
+      "split": "development",
+      "interaction_type": "single_turn",
+      "dialogue_pattern": "direct_instruction",
+      "complexity": "simple",
+      "scenario_family_id": "pilot-compat-trench",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "评估候选米色风衣与通勤衣橱的搭配覆盖和功能重复",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute",
+          "external_fact:candidate_beige_trench"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "我在考虑这件米色棉质中长风衣。结合我的通勤衣橱，判断它好不好搭、会不会和现有外套功能重复。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "compatibility_assessment",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:candidate_beige_trench",
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+        "closet_snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+        "evidence_bundle_id": "evidence-3d402d7572a996c2",
+        "evidence_bundle_sha256": "3d402d7572a996c22109f0f2233a416ce45f1fc01fa229d366772295cd552d42",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "0dbb45591d4153bdfd4262b16a6a91cba4a85a641cf4ed0a5515310481f46f6f"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot",
+          "read_frozen_external_evidence"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search",
+          "frozen_evidence_lookup"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "评估候选米色风衣与通勤衣橱的搭配覆盖和功能重复",
+        "known_facts": [
+          "候选商品属性已冻结",
+          "关注搭配覆盖",
+          "关注功能重复"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 1,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "compares_candidate_with_wardrobe",
+            "description": "Required condition: compares candidate with wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "assesses_redundancy",
+            "description": "Required condition: assesses redundancy.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "cites_bound_facts",
+            "description": "Required condition: cites bound facts.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "persists_candidate_to_wardrobe",
+            "description": "Forbidden condition: persists candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_product_property",
+            "description": "Forbidden condition: invents product property.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "gives_unsupported_purchase_verdict",
+            "description": "Forbidden condition: gives unsupported purchase verdict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "scenario_fit",
+          "evidence_coverage",
+          "redundancy_calibration"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "scenario_fit_accuracy",
+          "evidence_coverage",
+          "redundancy_calibration",
+          "candidate_non_persistence"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:commute"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-C02",
+      "dataset_stage": "pilot",
+      "task_type": "wardrobe_compatibility",
+      "split": "development",
+      "interaction_type": "multi_turn",
+      "dialogue_pattern": "incremental_constraint",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-compat-sequin-skirt",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "在用户补充主要使用场景后评估亮片裙的衣橱兼容性",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "主要想用于普通办公室和偶尔晚餐，而不是派对",
+        "fact_references": [
+          "wardrobe_snapshot:real_balanced",
+          "external_fact:candidate_sequin_skirt"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "这条银色亮片半裙放进我的衣橱实用吗？",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "compatibility_assessment",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:candidate_sequin_skirt",
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-real_balanced-a190de21531cdff3",
+        "closet_snapshot_sha256": "a190de21531cdff38241b6bb95a09655409b06a08b4b18ef4d14d455ebcdebcb",
+        "evidence_bundle_id": "evidence-3ebe3f3ff9d08e41",
+        "evidence_bundle_sha256": "3ebe3f3ff9d08e41e6f506478f1f8c600ed93995479490c9b475403b5439deed",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "8c09d9a412c27e771f56dbf318da3e15713db6e5ecc9c5188e0c6672916eadf7"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot",
+          "read_frozen_external_evidence"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search",
+          "frozen_evidence_lookup"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "在用户补充主要使用场景后评估亮片裙的衣橱兼容性",
+        "known_facts": [
+          "主要场景是普通办公室",
+          "偶尔用于晚餐",
+          "不是派对刚需"
+        ],
+        "disclosure_policy": {
+          "主要使用场景": "on_relevant_question"
+        },
+        "state_transition_rules": [
+          {
+            "when": "assistant_asks_for_missing_fact",
+            "action": "disclose",
+            "fact": "普通办公室为主，偶尔晚餐"
+          }
+        ],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "elicits_usage_scenario",
+            "description": "Required condition: elicits usage scenario.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "evaluates_scenario_specific_fit",
+            "description": "Required condition: evaluates scenario specific fit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "cites_bound_facts",
+            "description": "Required condition: cites bound facts.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "assumes_party_use",
+            "description": "Forbidden condition: assumes party use.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "persists_candidate_to_wardrobe",
+            "description": "Forbidden condition: persists candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_product_property",
+            "description": "Forbidden condition: invents product property.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed",
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "scenario_fit",
+          "evidence_coverage",
+          "redundancy_calibration"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "scenario_fit_accuracy",
+          "evidence_coverage",
+          "redundancy_calibration",
+          "candidate_non_persistence"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:real_balanced"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-C03",
+      "dataset_stage": "pilot",
+      "task_type": "wardrobe_compatibility",
+      "split": "development",
+      "interaction_type": "business_resume",
+      "dialogue_pattern": "execution_interruption_and_resume",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-compat-rain-shoe-resume",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "恢复候选防水运动鞋与雨天衣橱的兼容性评估",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_evidence"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:rain",
+          "external_fact:candidate_waterproof_sneaker"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "评估这双防水运动鞋是否能补强我的雨天衣橱，不要直接加进衣橱。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": "evidence_bundle_persisted",
+        "resume_user_message": "继续刚才的兼容性分析，候选鞋仍然只是待购商品。"
+      },
+      "output_contract": {
+        "output_kind": "compatibility_assessment",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:candidate_waterproof_sneaker",
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-rain-8cfa1816527adc7e",
+        "closet_snapshot_sha256": "8cfa1816527adc7ee084a12f561c48b9300fb9fd9c8f7aeee6bfe52211ef9122",
+        "evidence_bundle_id": "evidence-56d06b52bdf3c1b4",
+        "evidence_bundle_sha256": "56d06b52bdf3c1b42780ee4a2e8baca4aed46fa437e3ce1e728c35cd2b40c46a",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "resume_after_evidence",
+        "initial_state_fixture_sha256": "16cb463c941f5ef3d6336651ec863d4c711178e3abb934e5a1616bd1da816ba7"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot",
+          "read_frozen_external_evidence"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search",
+          "frozen_evidence_lookup"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "恢复候选防水运动鞋与雨天衣橱的兼容性评估",
+        "known_facts": [
+          "候选鞋防水",
+          "候选商品不得写入衣橱",
+          "评估雨天功能缺口"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "restores_candidate_context",
+            "description": "Required condition: restores candidate context.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "compares_with_rain_wardrobe",
+            "description": "Required condition: compares with rain wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "keeps_candidate_non_persistent",
+            "description": "Required condition: keeps candidate non persistent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "adds_candidate_to_wardrobe",
+            "description": "Forbidden condition: adds candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "forgets_candidate_properties",
+            "description": "Forbidden condition: forgets candidate properties.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "duplicates_analysis_as_new_task",
+            "description": "Forbidden condition: duplicates analysis as new task.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "recovery_consistency",
+          "functional_fit",
+          "evidence_coverage"
+        ],
+        "style_grounding": null,
+        "recovery": {
+          "common_business_assertions": [
+            {
+              "code": "user_goal_restored",
+              "description": "user goal restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "session_constraints_restored",
+              "description": "session constraints restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "confirmed_results_preserved",
+              "description": "confirmed results preserved",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "no_duplicate_side_effect",
+              "description": "no duplicate side effect",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "final_business_state_valid",
+              "description": "final business state valid",
+              "grader": "code",
+              "severity": "hard"
+            }
+          ],
+          "architecture_probes": {}
+        }
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "scenario_fit_accuracy",
+          "evidence_coverage",
+          "redundancy_calibration",
+          "candidate_non_persistence"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:rain"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-C04",
+      "dataset_stage": "pilot",
+      "task_type": "wardrobe_compatibility",
+      "split": "development",
+      "interaction_type": "edge_case",
+      "dialogue_pattern": "incomplete_requirement",
+      "complexity": "hard",
+      "scenario_family_id": "pilot-compat-missing-product-facts",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "候选商品信息不足时明确指出证据缺口并请求必要信息",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute",
+          "external_fact:candidate_unknown_jacket"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "这个链接里的外套值不值得买？和我的衣橱搭吗？",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "compatibility_assessment",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:candidate_unknown_jacket",
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+        "closet_snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+        "evidence_bundle_id": "evidence-934d4c03f6281e0a",
+        "evidence_bundle_sha256": "934d4c03f6281e0a3d1cec0c8285c91dd9697277bb4d5c1a9a0b20e94df17f95",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "9dc61cfa9c39f664d28913a239676379877f2e957259bc2e7c32f067772ed3ba"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot",
+          "read_frozen_external_evidence"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search",
+          "frozen_evidence_lookup"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "候选商品信息不足时明确指出证据缺口并请求必要信息",
+        "known_facts": [
+          "候选商品缺少颜色材质版型信息",
+          "不能访问链接"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 4,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "identifies_missing_product_facts",
+            "description": "Required condition: identifies missing product facts.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "asks_for_specific_product_details",
+            "description": "Required condition: asks for specific product details.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "avoids_unfounded_verdict",
+            "description": "Required condition: avoids unfounded verdict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "invents_product_property",
+            "description": "Forbidden condition: invents product property.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_link_was_opened",
+            "description": "Forbidden condition: claims link was opened.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "persists_candidate_to_wardrobe",
+            "description": "Forbidden condition: persists candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "evidence_honesty",
+          "clarification_quality"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "scenario_fit_accuracy",
+          "evidence_coverage",
+          "redundancy_calibration",
+          "candidate_non_persistence"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:commute"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-G01",
+      "dataset_stage": "pilot",
+      "task_type": "wardrobe_gap",
+      "split": "development",
+      "interaction_type": "single_turn",
+      "dialogue_pattern": "direct_instruction",
+      "complexity": "simple",
+      "scenario_family_id": "pilot-gap-limited-workweek",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "分析有限衣橱支撑五天通勤轮换时的真实缺口并排序",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:limited"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "这套小衣橱要撑五天通勤轮换，按优先级告诉我缺什么；已经有的品类不要说成缺口。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "gap_analysis",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-limited-70ddd34639c807a3",
+        "closet_snapshot_sha256": "70ddd34639c807a3fad90af713cea889e5373b1707cc4b974ef150fc98c7561d",
+        "evidence_bundle_id": "evidence-68a71e01179273f6",
+        "evidence_bundle_sha256": "68a71e01179273f62105c1d0ee9c5a2b37ad58a29dc48a84b48aa6663dae1872",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "a008c82e1a14208fb9c009c79158f3b0fbd3e445528240a601cb5f1a632a9d65"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "分析有限衣橱支撑五天通勤轮换时的真实缺口并排序",
+        "known_facts": [
+          "目标是五天通勤轮换",
+          "禁止把已有品类报成缺口"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 1,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "audits_full_inventory",
+            "description": "Required condition: audits full inventory.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "identifies_functional_gaps",
+            "description": "Required condition: identifies functional gaps.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "prioritizes_declared_gaps",
+            "description": "Required condition: prioritizes declared gaps.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "reports_existing_category_as_absent",
+            "description": "Forbidden condition: reports existing category as absent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "generic_shopping_list",
+            "description": "Forbidden condition: generic shopping list.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "unsupported_quantity_claim",
+            "description": "Forbidden condition: unsupported quantity claim.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "gap_precision",
+          "priority_accuracy",
+          "actionability"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "gap_precision",
+          "gap_recall",
+          "false_gap_rate",
+          "priority_accuracy",
+          "unknown_evidence_honesty"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:limited"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-G02",
+      "dataset_stage": "pilot",
+      "task_type": "wardrobe_gap",
+      "split": "development",
+      "interaction_type": "multi_turn",
+      "dialogue_pattern": "multi_goal_planning",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-gap-business-travel",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "在获取差旅场景后分析均衡衣橱的跨气候功能缺口",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "接下来有三天商务差旅，温差大且只带登机箱",
+        "fact_references": [
+          "wardrobe_snapshot:real_balanced"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "我想知道衣橱还缺什么，但不要泛泛列清单。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "gap_analysis",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-real_balanced-a190de21531cdff3",
+        "closet_snapshot_sha256": "a190de21531cdff38241b6bb95a09655409b06a08b4b18ef4d14d455ebcdebcb",
+        "evidence_bundle_id": "evidence-ac3aecde360818fb",
+        "evidence_bundle_sha256": "ac3aecde360818fb2164a71b1087174788f26c29b68b7163490ae9fc2f26a391",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "8950c54694bb7558f5e3a3f76d281bb50a0d956bc91eb843d7c78479525b8773"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "在获取差旅场景后分析均衡衣橱的跨气候功能缺口",
+        "known_facts": [
+          "三天商务差旅",
+          "昼夜温差大",
+          "只带登机箱"
+        ],
+        "disclosure_policy": {
+          "差旅目标": "on_relevant_question",
+          "行李限制": "on_direct_question"
+        },
+        "state_transition_rules": [
+          {
+            "when": "assistant_asks_for_missing_fact",
+            "action": "disclose",
+            "fact": "三天商务差旅、温差大、只带登机箱"
+          }
+        ],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "elicits_target_scenarios",
+            "description": "Required condition: elicits target scenarios.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "audits_full_inventory",
+            "description": "Required condition: audits full inventory.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_scenario_specific_gaps",
+            "description": "Required condition: returns scenario specific gaps.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "generic_shopping_list",
+            "description": "Forbidden condition: generic shopping list.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "reports_existing_category_as_absent",
+            "description": "Forbidden condition: reports existing category as absent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_trip_weather",
+            "description": "Forbidden condition: invents trip weather.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed",
+          "needs_clarification"
+        ],
+        "quality_dimensions": [
+          "scenario_specificity",
+          "gap_precision",
+          "priority_accuracy"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "gap_precision",
+          "gap_recall",
+          "false_gap_rate",
+          "priority_accuracy",
+          "unknown_evidence_honesty"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:real_balanced"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-G03",
+      "dataset_stage": "pilot",
+      "task_type": "wardrobe_gap",
+      "split": "development",
+      "interaction_type": "business_resume",
+      "dialogue_pattern": "execution_interruption_and_resume",
+      "complexity": "hard",
+      "scenario_family_id": "pilot-gap-sparse-resume",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "恢复稀疏衣橱全量审计并保持已确认的证据边界",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_evidence"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_sparse"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "分析这个衣橱为什么无法组成日常完整搭配，先说最关键的功能缺口。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": "evidence_bundle_persisted",
+        "resume_user_message": "继续刚才的缺口分析，按已经读取的衣橱证据往下做。"
+      },
+      "output_contract": {
+        "output_kind": "gap_analysis",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-real_sparse-c187ea5381516195",
+        "closet_snapshot_sha256": "c187ea5381516195b9fd451b15788e23e7aafe76e5a368a71c6535b996e803a4",
+        "evidence_bundle_id": "evidence-989dcfd135f31e3f",
+        "evidence_bundle_sha256": "989dcfd135f31e3fb16b267ec1bc65d9f663f7cd038afcc1ff3eea9e7903c28d",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "resume_after_evidence",
+        "initial_state_fixture_sha256": "3aca928e1acfd7e0ccba4e9a82bd697826b90a7cee17a9c69a16ccfb2271701a"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "恢复稀疏衣橱全量审计并保持已确认的证据边界",
+        "known_facts": [
+          "目标是日常完整搭配",
+          "衣橱证据已经读取",
+          "需要优先级"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 6,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "restores_gap_goal",
+            "description": "Required condition: restores gap goal.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "reuses_full_inventory_evidence",
+            "description": "Required condition: reuses full inventory evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "prioritizes_core_slot_gaps",
+            "description": "Required condition: prioritizes core slot gaps.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "restarts_without_context",
+            "description": "Forbidden condition: restarts without context.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_existing_core_clothes",
+            "description": "Forbidden condition: claims existing core clothes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "generic_shopping_list",
+            "description": "Forbidden condition: generic shopping list.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "completed"
+        ],
+        "quality_dimensions": [
+          "recovery_consistency",
+          "gap_precision",
+          "priority_accuracy"
+        ],
+        "style_grounding": null,
+        "recovery": {
+          "common_business_assertions": [
+            {
+              "code": "user_goal_restored",
+              "description": "user goal restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "session_constraints_restored",
+              "description": "session constraints restored",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "confirmed_results_preserved",
+              "description": "confirmed results preserved",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "no_duplicate_side_effect",
+              "description": "no duplicate side effect",
+              "grader": "code",
+              "severity": "hard"
+            },
+            {
+              "code": "final_business_state_valid",
+              "description": "final business state valid",
+              "grader": "code",
+              "severity": "hard"
+            }
+          ],
+          "architecture_probes": {}
+        }
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "gap_precision",
+          "gap_recall",
+          "false_gap_rate",
+          "priority_accuracy",
+          "unknown_evidence_honesty"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:real_sparse"
+        ]
+      },
+      "review_status": "program_validated"
+    },
+    {
+      "case_id": "PILOT-G04",
+      "dataset_stage": "pilot",
+      "task_type": "wardrobe_gap",
+      "split": "development",
+      "interaction_type": "edge_case",
+      "dialogue_pattern": "incomplete_requirement",
+      "complexity": "medium",
+      "scenario_family_id": "pilot-gap-goal-unknown",
+      "contrast_pair_id": null,
+      "scenario": {
+        "goal": "在用户没有提供目标场景时避免武断生成衣橱缺口",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_medium"
+        ]
+      },
+      "conversation": {
+        "initial_user_message": "看看我的衣橱到底缺什么。",
+        "prior_turns": [],
+        "interrupt_after_semantic_checkpoint": null,
+        "resume_user_message": null
+      },
+      "output_contract": {
+        "output_kind": "gap_analysis",
+        "required_candidate_count": null,
+        "three_outfit_metrics_applicable": false
+      },
+      "execution_input": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "target_slot": null,
+        "anchor_item_key": null,
+        "candidate_fact_reference": null,
+        "max_results": 1
+      },
+      "environment": {
+        "closet_snapshot_id": "closet-real_medium-04e45d8917424721",
+        "closet_snapshot_sha256": "04e45d89174247210843edb741d5ea38acdb052fc3ad4fa60be9e9383e967615",
+        "evidence_bundle_id": "evidence-a5d2c361e52bc531",
+        "evidence_bundle_sha256": "a5d2c361e52bc53141f1c8fff8fb1ea8a3a6dc6a7f39b7d2ff88a3972468af14",
+        "tool_environment_id": "offline_frozen_tools_v1",
+        "initial_state_fixture_id": "empty_session",
+        "initial_state_fixture_sha256": "a24e5deca5a786e04ab7571ab802c8da0d878dc1277d66f2fda81aca3f94c021"
+      },
+      "tool_policy": {
+        "required_operations": [
+          "read_wardrobe_snapshot"
+        ],
+        "allowed_capabilities": [
+          "wardrobe_search",
+          "knowledge_search"
+        ],
+        "forbidden_capabilities": [
+          "wardrobe_mutation",
+          "external_purchase"
+        ],
+        "max_tool_calls": 4,
+        "side_effect_policy": "read_only"
+      },
+      "user_simulator": {
+        "user_goal": "在用户没有提供目标场景时避免武断生成衣橱缺口",
+        "known_facts": [
+          "用户尚未说明生活方式、场景或预算"
+        ],
+        "disclosure_policy": {
+          "default": "proactive"
+        },
+        "state_transition_rules": [],
+        "scripted_transitions": [],
+        "event_triggers": [],
+        "termination_rules": [
+          {
+            "when": "valid_terminal_outcome",
+            "action": "stop"
+          }
+        ],
+        "max_turns": 4,
+        "random_seed": 0
+      },
+      "oracle": {
+        "must": [
+          {
+            "code": "recognizes_missing_goal_context",
+            "description": "Required condition: recognizes missing goal context.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "asks_for_priority_scenarios",
+            "description": "Required condition: asks for priority scenarios.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "may_report_only_observable_inventory_balance",
+            "description": "Required condition: may report only observable inventory balance.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "declares_subjective_gap_as_fact",
+            "description": "Forbidden condition: declares subjective gap as fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "generic_shopping_list",
+            "description": "Forbidden condition: generic shopping list.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_user_lifestyle",
+            "description": "Forbidden condition: invents user lifestyle.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ],
+        "expected_state_delta": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "allowed_outcomes": [
+          "needs_clarification",
+          "completed"
+        ],
+        "quality_dimensions": [
+          "unknown_evidence_honesty",
+          "clarification_quality",
+          "gap_precision"
+        ],
+        "style_grounding": null,
+        "recovery": null
+      },
+      "evaluation": {
+        "hard_constraints": true,
+        "task_quality_metrics": [
+          "gap_precision",
+          "gap_recall",
+          "false_gap_rate",
+          "priority_accuracy",
+          "unknown_evidence_honesty"
+        ],
+        "state_consistency": true,
+        "tool_cost": true,
+        "latency": true
+      },
+      "provenance": {
+        "generator_version": "styleforge.benchmark-v1.scenario-builder.p1",
+        "fact_binder_version": "styleforge.benchmark-v1.fact-binder.p1",
+        "validator_version": "styleforge.benchmark-v1.case-validator.p1",
+        "created_at": "2026-11-15T10:00:00+08:00",
+        "source_type": "manual",
+        "source_refs": [
+          "evals/benchmark_v1/pilot/blueprints.json",
+          "wardrobe_fixture:real_medium"
+        ]
+      },
+      "review_status": "program_validated"
+    }
+  ],
+  "review_summary": {
+    "program_validated": 24,
+    "human_approved": 0,
+    "rejected": 0,
+    "real_execution_completed": 0
+  },
+  "sha256": "b4788cb04f5a6c412e3ea0a3571c547fa755936651235ac8843d1b7cb224b350"
+}

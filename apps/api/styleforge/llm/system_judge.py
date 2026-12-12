@@ -7,11 +7,16 @@ against the judge's response during the same run.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import Any
 
 from styleforge.core.rubric import aggregate_score
-from styleforge.llm.judge_prompts import build_judge_prompt
+from styleforge.llm.judge_prompts import (
+    JUDGE_PROMPT_VERSION,
+    build_judge_prompt,
+    objective_evidence_payload,
+)
 
 
 # Item advice is an explanatory extension result: its anchor, compatible groups,
@@ -25,14 +30,21 @@ TASK_DIMENSIONS = (
     "calibration",
     "clarity",
 )
+TASK_JUDGE_PROMPT_VERSION = "2026.11.14-task-judge-v1"
 
 _INTERNAL_RESULT_FIELDS = {
     "acceptance_status",
+    "candidate_selection",
     "degraded_reason",
     "dimension_scores",
     "evaluation_weights",
     "hard_valid",
     "llm_score",
+    "quality_review",
+    "quality_revision",
+    "review_status",
+    "review_feedback",
+    "review_evidence",
     "score",
     "score_details",
     "score_source",
@@ -107,6 +119,7 @@ def build_task_judge_prompt(
     request: str,
     result: dict[str, Any],
     wardrobe_item_texts: list[str],
+    objective_evidence: list[dict[str, Any]] | None = None,
 ) -> tuple[str, str]:
     system = (
         "你是独立的衣柜 Agent 任务评审员。你不参与生成，不参考系统内部 Critic 分数。"
@@ -125,14 +138,25 @@ def build_task_judge_prompt(
         "衣柜事实字段是本次评估的权威数据：当 features 明确含 formal 时必须认定该单品正式，"
         "不得根据名称中的 sandals、dress 等品类常识推翻该标签；before/after 中出现的单品"
         "视为已确认存在，不得再以‘未确认是否在衣柜’扣分。"
+        "若提供冻结商品证据，supported 表示目录已明确支持对应要求，不得以证据不足扣分；"
+        "unknown 表示尚无充分目录证据，但不等于明确不具备。冻结证据不直接决定总分。"
         "只输出合法 JSON。"
     )
+    frozen_evidence = objective_evidence_payload(objective_evidence)
     user = "\n".join(
         [
             f"任务类型：{task_type}",
             f"用户请求：{request}",
             "衣柜事实：",
             *[f"- {text}" for text in wardrobe_item_texts],
+            *(
+                [
+                    "冻结商品证据：",
+                    json.dumps(frozen_evidence, ensure_ascii=False, sort_keys=True),
+                ]
+                if frozen_evidence
+                else []
+            ),
             "最终结果：",
             json.dumps(result, ensure_ascii=False, sort_keys=True),
             "输出格式：",
@@ -143,8 +167,7 @@ def build_task_judge_prompt(
     return system, user
 
 
-def judge_system_result(
-    llm: Any,
+def _judge_request(
     *,
     task_type: str,
     request: str,
@@ -152,19 +175,27 @@ def judge_system_result(
     selected_item_texts: list[str],
     wardrobe_item_texts: list[str],
     evaluation_context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Run one blind post-hoc judge call and normalize its 0-100 overall."""
-
+    objective_evidence: list[dict[str, Any]] | None = None,
+) -> tuple[str, str, dict[str, Any], str]:
+    """Build the exact provider request used by the independent judge."""
     if task_type in OUTFIT_JUDGE_TASKS and selected_item_texts:
         system, user = build_judge_prompt(
             user_request=request,
             item_texts=selected_item_texts,
+            objective_evidence=objective_evidence,
         )
         schema = _OUTFIT_SCHEMA
         profile = "outfit"
     else:
         task_result = _strip_internal_result_fields(result)
         judge_wardrobe_facts = wardrobe_item_texts
+        if task_type == "item_advice":
+            # The task result already contains the final visible anchor,
+            # support cards and outfits. Replaying the entire wardrobe makes
+            # the judge assess unused retrieval candidates and can exceed a
+            # useful evidence window. The runner supplies facts for every
+            # item referenced by the final three outfits here.
+            judge_wardrobe_facts = list(selected_item_texts)
         if task_type == "outfit_modify":
             # UUID-only alternatives make the evaluator solve a long join
             # against the wardrobe list and have caused it to confuse the new
@@ -190,9 +221,109 @@ def judge_system_result(
             request=request,
             result=task_result,
             wardrobe_item_texts=judge_wardrobe_facts,
+            objective_evidence=objective_evidence,
         )
         schema = _TASK_SCHEMA
         profile = "task"
+    return system, user, schema, profile
+
+
+def judge_request_fingerprint(
+    *,
+    task_type: str,
+    request: str,
+    result: dict[str, Any],
+    selected_item_texts: list[str],
+    wardrobe_item_texts: list[str],
+    evaluation_context: dict[str, Any] | None = None,
+    objective_evidence: list[dict[str, Any]] | None = None,
+    judge_identity: str = "",
+) -> str:
+    """Hash the complete semantic judge input for safe cross-run reuse."""
+
+    system, user, schema, profile = _judge_request(
+        task_type=task_type,
+        request=request,
+        result=result,
+        selected_item_texts=selected_item_texts,
+        wardrobe_item_texts=wardrobe_item_texts,
+        evaluation_context=evaluation_context,
+        objective_evidence=objective_evidence,
+    )
+    canonical = json.dumps(
+        {
+            "schema_version": "styleforge.system-judge-cache.v1",
+            "judge_identity": judge_identity,
+            "profile": profile,
+            "system": system,
+            "user": user,
+            "json_schema": schema,
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def judge_protocol_metadata() -> dict[str, Any]:
+    """Return immutable prompt/schema identities without exposing case data."""
+
+    outfit_system, _ = build_judge_prompt(user_request="", item_texts=[])
+    task_system, _ = build_task_judge_prompt(
+        task_type="style_advice",
+        request="",
+        result={},
+        wardrobe_item_texts=[],
+    )
+
+    def protocol_hash(system: str, schema: dict[str, Any]) -> str:
+        payload = json.dumps(
+            {"system": system, "json_schema": schema},
+            ensure_ascii=False,
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    return {
+        "schema_version": "styleforge.system-judge-protocol.v1",
+        "temperature": 0.0,
+        "runtime_critic_scores_hidden": True,
+        "candidate_scoring": "independent_per_outfit",
+        "outfit": {
+            "prompt_version": JUDGE_PROMPT_VERSION,
+            "prompt_schema_sha256": protocol_hash(outfit_system, _OUTFIT_SCHEMA),
+        },
+        "task": {
+            "prompt_version": TASK_JUDGE_PROMPT_VERSION,
+            "prompt_schema_sha256": protocol_hash(task_system, _TASK_SCHEMA),
+        },
+    }
+
+
+def judge_system_result(
+    llm: Any,
+    *,
+    task_type: str,
+    request: str,
+    result: dict[str, Any],
+    selected_item_texts: list[str],
+    wardrobe_item_texts: list[str],
+    evaluation_context: dict[str, Any] | None = None,
+    objective_evidence: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Run one blind post-hoc judge call and normalize its 0-100 overall."""
+
+    system, user, schema, profile = _judge_request(
+        task_type=task_type,
+        request=request,
+        result=result,
+        selected_item_texts=selected_item_texts,
+        wardrobe_item_texts=wardrobe_item_texts,
+        evaluation_context=evaluation_context,
+        objective_evidence=objective_evidence,
+    )
     payload, diagnostics = llm.chat_json(
         system=system,
         user=user,
@@ -204,8 +335,11 @@ def judge_system_result(
         overall = aggregate_score(scores)
     else:
         overall = round(sum(float(scores[key]) for key in TASK_DIMENSIONS) * 2, 2)
+    protocol = judge_protocol_metadata()[profile]
     return {
         "profile": profile,
+        "judge_prompt_version": protocol["prompt_version"],
+        "judge_prompt_schema_sha256": protocol["prompt_schema_sha256"],
         "dimension_scores": scores,
         "overall": overall,
         "reasoning": str(payload.get("reasoning") or ""),
@@ -216,6 +350,9 @@ def judge_system_result(
 __all__ = [
     "OUTFIT_JUDGE_TASKS",
     "TASK_DIMENSIONS",
+    "TASK_JUDGE_PROMPT_VERSION",
     "build_task_judge_prompt",
+    "judge_protocol_metadata",
+    "judge_request_fingerprint",
     "judge_system_result",
 ]

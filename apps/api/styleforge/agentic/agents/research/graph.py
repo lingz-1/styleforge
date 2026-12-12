@@ -29,6 +29,7 @@ from styleforge.agentic.agentic_contract import (
 from styleforge.agentic.agents.research.synthesize import make_evidence_synthesizer
 from styleforge.agentic.context.grounding import grounding_progress_for_tool
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime, ContextLimitError
+from styleforge.agentic.task_spec import intent_update as canonical_intent_update
 
 # Research is bounded: one turn may batch independent native tool calls, so
 # four executions cover skill + web + weather + local knowledge without a long
@@ -53,6 +54,13 @@ class ResearchState(TypedDict, total=False):
     request: str
     goal: str
     user_intent: Any
+    task_spec: dict[str, Any]
+    task_preferences: list[Any]
+    semantic_required_slots: list[str]
+    semantic_slot_choices: list[dict[str, Any]]
+    semantic_preserve_slots: list[str]
+    semantic_item_constraints: list[dict[str, Any]]
+    semantic_fit_goals: list[dict[str, Any]]
     plan: Any
     thread_context: dict | None
     recalled_memories: list[Any]
@@ -133,15 +141,7 @@ def build_research_subgraph(runtime: AgentRuntime):
 
         trace = state.get("trace", []) + [result.trace]
         decision: ResearchDecision = result.decision
-        intent_update = (
-            {
-                "user_intent": decision.intent.model_copy(
-                    update={"message": str(state.get("request") or decision.intent.message)}
-                )
-            }
-            if decision.intent is not None
-            else {}
-        )
+        intent_update = canonical_intent_update(state, decision.intent)
         # A valid turn resets the protocol-error budget (same reasoning as the
         # Stylist: frozen #21 bounds CONSECUTIVE re-entries, not the lifetime
         # total — a real model can lapse once and still produce a productive run).
@@ -263,7 +263,18 @@ def build_research_subgraph(runtime: AgentRuntime):
             END: END,
         },
     )
-    builder.add_edge("tool_step", "research_agent")
+    # A single Research decision may batch several independent tool calls.
+    # Drain that batch before asking the model to decide again; returning to
+    # ``research_agent`` after every individual tool used to consume the whole
+    # request budget and could leave the Stylist/Critic without a model call.
+    builder.add_conditional_edges(
+        "tool_step",
+        lambda state: "tool_step" if state.get("pending_tools") else "research_agent",
+        {
+            "tool_step": "tool_step",
+            "research_agent": "research_agent",
+        },
+    )
     builder.add_edge("synthesize", END)
     return builder.compile()
 

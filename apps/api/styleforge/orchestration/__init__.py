@@ -1,24 +1,18 @@
-"""Task-level orchestration for the v3.3 multi-task decision graph."""
+"""Task-level routing contracts for the current production workflow."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from styleforge.orchestration.graph import MultiTaskGraph
-    from styleforge.orchestration.task_router import TaskRoute, TaskRouter, TaskType
-
-__all__ = ["MultiTaskGraph", "TaskRoute", "TaskRouter", "TaskType"]
+__all__ = ["TaskRoute", "TaskType", "build_task_route"]
 
 
 def __getattr__(name: str):
-    """Keep the executable LangGraph module lazy during package imports."""
-    if name == "MultiTaskGraph":
-        from styleforge.orchestration.graph import MultiTaskGraph
+    """Load shared routing contracts lazily during package imports."""
+    if name in {"TaskRoute", "TaskType", "build_task_route"}:
+        from styleforge.orchestration.task_router import TaskRoute, TaskType, build_task_route
 
-        return MultiTaskGraph
-    if name in {"TaskRoute", "TaskRouter", "TaskType"}:
-        from styleforge.orchestration.task_router import TaskRoute, TaskRouter, TaskType
-
-        return {"TaskRoute": TaskRoute, "TaskRouter": TaskRouter, "TaskType": TaskType}[name]
+        return {
+            "TaskRoute": TaskRoute,
+            "TaskType": TaskType,
+            "build_task_route": build_task_route,
+        }[name]
     raise AttributeError(name)

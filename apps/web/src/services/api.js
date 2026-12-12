@@ -109,6 +109,8 @@ export const commitImport = (userId, batchId, selections, autoEmbed = true) =>
 // Unified v3.3 task execution (recommend / modify / advice / compatibility / gap)
 export const executeTask = (payload) => http.post('/tasks/execute', payload, { timeout: taskTimeoutMs })
 export const getTaskRun = (userId, runId) => http.get(`/tasks/${userId}/${runId}`)
+export const getTaskRequest = (userId, idempotencyKey) =>
+  http.get(`/task-requests/${userId}/${idempotencyKey}`)
 
 // Evaluation weights (五维偏好)
 export const getEvaluationWeights = (userId) =>

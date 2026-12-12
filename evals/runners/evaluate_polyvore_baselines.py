@@ -24,6 +24,7 @@ import sqlite3
 import sys
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Sequence
@@ -222,8 +223,13 @@ def _ensure_fashionclip_embeddings(
     encoder: Any,
     cache: SQLiteEmbeddingCache,
     batch_size: int,
+    image_workers: int,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     from PIL import Image
+
+    def load_rgb(item: Any) -> Any:
+        with Image.open(item.image_path) as source:
+            return source.convert("RGB")
 
     started = time.perf_counter()
     keys = sorted(items)
@@ -231,27 +237,26 @@ def _ensure_fashionclip_embeddings(
     cached_count = len(embeddings)
     missing = [items[key] for key in keys if key not in embeddings]
     encoded_count = 0
-    for start in range(0, len(missing), batch_size):
-        batch = missing[start : start + batch_size]
-        images = []
-        try:
-            for item in batch:
-                with Image.open(item.image_path) as source:
-                    images.append(source.convert("RGB"))
-            vectors = encoder.encode_images(images, batch_size=batch_size)
-        finally:
-            for image in images:
-                image.close()
-        cache.upsert(
-            (item.embedding_key, vector) for item, vector in zip(batch, vectors)
-        )
-        for item, vector in zip(batch, vectors):
-            embeddings[item.embedding_key] = vector
-        encoded_count += len(batch)
-        print(
-            f"FashionCLIP encoded {encoded_count}/{len(missing)} missing images",
-            flush=True,
-        )
+    with ThreadPoolExecutor(max_workers=image_workers) as pool:
+        for start in range(0, len(missing), batch_size):
+            batch = missing[start : start + batch_size]
+            images = []
+            try:
+                images = list(pool.map(load_rgb, batch))
+                vectors = encoder.encode_images(images, batch_size=batch_size)
+            finally:
+                for image in images:
+                    image.close()
+            cache.upsert(
+                (item.embedding_key, vector) for item, vector in zip(batch, vectors)
+            )
+            for item, vector in zip(batch, vectors):
+                embeddings[item.embedding_key] = vector
+            encoded_count += len(batch)
+            print(
+                f"FashionCLIP encoded {encoded_count}/{len(missing)} missing images",
+                flush=True,
+            )
     elapsed = time.perf_counter() - started
     return embeddings, {
         "required_embedding_count": len(keys),
@@ -259,6 +264,7 @@ def _ensure_fashionclip_embeddings(
         "encoded_count": len(missing),
         "encoding_seconds": elapsed,
         "encoding_ms_per_new_item": elapsed * 1000 / len(missing) if missing else 0.0,
+        "image_workers": image_workers,
     }
 
 
@@ -313,6 +319,7 @@ def evaluate_variant(
     encoder: Any | None,
     embedding_cache: SQLiteEmbeddingCache | None,
     embedding_batch_size: int,
+    image_workers: int,
 ) -> dict[str, Any]:
     variant_started = time.perf_counter()
     require_items = dataset.supports_item_mapping and any(
@@ -447,6 +454,7 @@ def evaluate_variant(
                     encoder=encoder,
                     cache=embedding_cache,
                     batch_size=embedding_batch_size,
+                    image_workers=image_workers,
                 )
                 fashion_result = _evaluate_model(
                     FashionClipBaseline(embeddings),
@@ -501,6 +509,7 @@ def run_evaluation(
     device: str,
     precision: str,
     embedding_batch_size: int,
+    image_workers: int = 16,
 ) -> dict[str, Any]:
     report_path = _workspace_output(report_path)
     cache_path = _workspace_output(cache_path)
@@ -541,6 +550,7 @@ def run_evaluation(
                 "device": device,
                 "precision": precision,
                 "embedding_batch_size": embedding_batch_size,
+                "image_workers": image_workers,
                 "cache_path": str(cache_path),
             },
         },
@@ -566,6 +576,7 @@ def run_evaluation(
                     encoder=encoder,
                     embedding_cache=cache,
                     embedding_batch_size=embedding_batch_size,
+                    image_workers=image_workers,
                 )
             except BaseException as exc:
                 report["variants"][variant] = _failure_payload(exc)
@@ -617,6 +628,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="float16",
     )
     parser.add_argument("--embedding-batch-size", type=int, default=64)
+    parser.add_argument("--image-workers", type=int, default=16)
     return parser
 
 
@@ -633,6 +645,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         raise SystemExit(f"Invalid baselines: {sorted(unknown_baselines)}")
     if args.embedding_batch_size < 1:
         raise SystemExit("--embedding-batch-size must be positive")
+    if args.image_workers < 1:
+        raise SystemExit("--image-workers must be positive")
     report = run_evaluation(
         dataset_root=args.dataset_root,
         report_path=args.report,
@@ -647,6 +661,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         device=args.device,
         precision=args.precision,
         embedding_batch_size=args.embedding_batch_size,
+        image_workers=args.image_workers,
     )
     print(json.dumps({
         "status": report["status"],

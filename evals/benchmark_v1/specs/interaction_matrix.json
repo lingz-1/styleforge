@@ -1,0 +1,61 @@
+{
+  "schema_version": "styleforge.benchmark-v1.interaction-matrix.v1",
+  "interaction_types": {
+    "single_turn": 72,
+    "multi_turn": 96,
+    "business_resume": 48,
+    "edge_case": 24
+  },
+  "task_matrix": {
+    "outfit_recommend": {"single_turn": 18, "multi_turn": 24, "business_resume": 12, "edge_case": 6},
+    "outfit_modify": {"single_turn": 15, "multi_turn": 20, "business_resume": 10, "edge_case": 5},
+    "style_advice": {"single_turn": 11, "multi_turn": 14, "business_resume": 7, "edge_case": 3},
+    "item_advice": {"single_turn": 10, "multi_turn": 14, "business_resume": 7, "edge_case": 4},
+    "wardrobe_compatibility": {"single_turn": 9, "multi_turn": 12, "business_resume": 6, "edge_case": 3},
+    "wardrobe_gap": {"single_turn": 9, "multi_turn": 12, "business_resume": 6, "edge_case": 3}
+  },
+  "dialogue_patterns": [
+    "direct_instruction",
+    "incomplete_requirement",
+    "descriptive_implicit_intent",
+    "reference_previous_result",
+    "elliptical_partial_edit",
+    "incremental_constraint",
+    "intent_reversal",
+    "constraint_conflict",
+    "temporary_preference_override",
+    "multi_goal_planning",
+    "topic_switch_and_return",
+    "execution_interruption_and_resume"
+  ],
+  "pattern_policy": {
+    "applicable_patterns_per_task_min": 8,
+    "applicable_patterns_per_task_max": 12,
+    "single_concrete_template_max_cases": 5,
+    "similarity_is_review_trigger_not_auto_delete": true,
+    "contrast_pair_requires_explicit_pair_id": true
+  },
+  "recovery_protocol": {
+    "common_business_contract_applies_to_all_independent_runs": true,
+    "common_semantic_checkpoints": [
+      "task_and_constraints_persisted",
+      "evidence_bundle_persisted",
+      "partial_business_result_persisted",
+      "awaiting_user_confirmation"
+    ],
+    "common_success_conditions": [
+      "user_goal_restored",
+      "session_constraints_restored",
+      "confirmed_results_preserved",
+      "no_duplicate_side_effect",
+      "final_business_state_valid"
+    ],
+    "read_only_reexecution_policy": "allowed_when_cache_or_evidence_is_stale_and_reason_is_traced",
+    "current_system_engineering_probes": [
+      "bounded_master_plan_state",
+      "business_state_persistence"
+    ],
+    "internal_probe_reporting": "engineering_table_only",
+    "internal_probe_excluded_from_common_task_success_denominator": true
+  }
+}

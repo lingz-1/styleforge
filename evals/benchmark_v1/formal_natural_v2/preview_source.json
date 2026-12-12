@@ -1,0 +1,417 @@
+{
+  "schema_version": "styleforge.benchmark-v1.natural-preview.v2",
+  "created_at": "2026-12-01T10:00:00+08:00",
+  "status": "draft_for_tone_review",
+  "cases": [
+    {
+      "case_id": "NAT-R01",
+      "task_type": "outfit_recommend",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "明天早高峰下雨，出地铁还要走十来分钟，穿什么比较合适？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "雨天通勤", "fixture_hint": "rain", "tool_variant": "weather_available", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-R02",
+      "task_type": "outfit_recommend",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "第一次去互联网公司面试，不想穿得太老气，怎么搭比较稳妥？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "实习面试", "fixture_hint": "real_formal_separates", "tool_variant": "none", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-R03",
+      "task_type": "outfit_recommend",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "周六去看一个朋友推荐的音乐节，穿什么好？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_event_or_time", "content": "下午开始，一直到晚上，场地是在户外。"},
+        {"after": "assistant_asks_activity", "content": "应该会站挺久，也会跟着跳。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "户外音乐节", "fixture_hint": "real_weekend", "tool_variant": "event_and_weather", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-R04",
+      "task_type": "outfit_recommend",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "月底去成都玩几天，衣服怎么带比较省事？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_trip_length", "content": "四天，白天逛街吃东西，晚上可能去酒吧。"},
+        {"after": "assistant_asks_luggage", "content": "就一个登机箱，鞋别让我带太多双。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "城市短途旅行", "fixture_hint": "real_medium", "tool_variant": "weather_available", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-R05",
+      "task_type": "outfit_recommend",
+      "interaction_type": "business_resume",
+      "complexity": "hard",
+      "initial_user_message": "明天先去公司，晚上直接去看话剧，帮我想几套不用回家换的。",
+      "scripted_user_turns": [],
+      "resume_user_message": "继续刚才那个，晚上剧场有点冷也算进去。",
+      "hidden_contract": {"scenario": "通勤转剧场", "fixture_hint": "real_medium", "tool_variant": "performance_and_weather", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-R06",
+      "task_type": "outfit_recommend",
+      "interaction_type": "edge_case",
+      "complexity": "hard",
+      "initial_user_message": "我就想穿白球鞋，但公司邮件又写着必须穿黑色正装鞋，这身到底怎么弄？",
+      "scripted_user_turns": [
+        {"after": "assistant_explains_conflict", "content": "那还是按公司的要求来吧，白球鞋下次再穿。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "同槽位冲突", "fixture_hint": "commute", "tool_variant": "none", "expected_outcomes": ["needs_clarification", "completed"]}
+    },
+
+    {
+      "case_id": "NAT-M01",
+      "task_type": "outfit_modify",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "这套鞋太累了，换双好走路的，衣服别动。",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "只换鞋", "fixture_hint": "commute", "tool_variant": "none", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-M02",
+      "task_type": "outfit_modify",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "外套看着有点太正式了，换件松弛一点的，裙子和鞋都留着。",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "局部替换外套", "fixture_hint": "one_piece", "tool_variant": "none", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-M03",
+      "task_type": "outfit_modify",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "这身去学校开家长会太随便了，先把外套换得稳重一点。",
+      "scripted_user_turns": [
+        {"after": "assistant_returns_revision", "content": "还是不够稳重，再收一收。"},
+        {"after": "assistant_returns_revision", "content": "鞋我不喜欢，换一下就行。"},
+        {"after": "assistant_returns_revision", "content": "再加件外套，别加胸针。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "连续局部修改", "fixture_hint": "commute", "tool_variant": "none", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-M04",
+      "task_type": "outfit_modify",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "刚才那身改成粉色去过生日吧，别弄得太甜。",
+      "scripted_user_turns": [
+        {"after": "assistant_returns_outfit", "content": "鞋别用棕色的，配饰可以加一点。"},
+        {"after": "assistant_returns_revision", "content": "算了，粉色看腻了，改成蓝色系吧。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "目标颜色反转", "fixture_hint": "real_large", "tool_variant": "none", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-M05",
+      "task_type": "outfit_modify",
+      "interaction_type": "business_resume",
+      "complexity": "hard",
+      "initial_user_message": "把刚才那套的裤子换掉吧，上衣和鞋已经定了。",
+      "scripted_user_turns": [],
+      "resume_user_message": "接着改裤子，鞋已经选好了别又换掉。",
+      "hidden_contract": {"scenario": "中断后继续局部修改", "fixture_hint": "real_balanced", "tool_variant": "none", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-M06",
+      "task_type": "outfit_modify",
+      "interaction_type": "edge_case",
+      "complexity": "hard",
+      "initial_user_message": "我妈非让我穿白鞋，学校通知又要求黑色皮鞋，其他衣服都定了，鞋这块怎么办？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_priority", "content": "按学校要求来，换黑色的。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "同槽位外部要求冲突", "fixture_hint": "commute", "tool_variant": "none", "expected_outcomes": ["needs_clarification", "completed"]}
+    },
+
+    {
+      "case_id": "NAT-S01",
+      "task_type": "style_advice",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "最近很喜欢美拉德，但我衣服基本都是黑白灰，还能穿出那个感觉吗？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "美拉德风格迁移", "fixture_hint": "real_balanced", "knowledge_hint": "style-meillard", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-S02",
+      "task_type": "style_advice",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "想试点偏哥特的烟熏妆，衣服怎么配比较合适？我不想整个人看起来太用力。",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "妆容适配", "fixture_hint": "real_weekend", "knowledge_hint": "style-gothic", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-S03",
+      "task_type": "style_advice",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "想试试新中式，但不想穿得像要上台表演。",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_scenario", "content": "平时上班也想穿，周末去吃饭也能用。"},
+        {"after": "assistant_asks_intensity", "content": "有一点那个味道就行，别全身都是盘扣。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "日常新中式", "fixture_hint": "real_formal_separates", "knowledge_hint": "style-new-chinese", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-S04",
+      "task_type": "style_advice",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "圣诞聚会想走精致华丽一点的氛围，但不想只是直接套红配绿，有哪些配色和元素可以用？",
+      "scripted_user_turns": [
+        {"after": "assistant_returns_style_advice", "content": "朋友家里聚会，不算正式，大家应该会拍很多照片。"},
+        {"after": "assistant_returns_style_advice", "content": "红绿都可以，但别像圣诞树。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "节日氛围穿搭", "fixture_hint": "real_weekend", "knowledge_hint": "style-glamorous", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-S05",
+      "task_type": "style_advice",
+      "interaction_type": "business_resume",
+      "complexity": "hard",
+      "initial_user_message": "我想试港风复古，日常一点，别搭成拍年代照那种。",
+      "scripted_user_turns": [],
+      "resume_user_message": "继续刚才的港风，别又变成普通美式复古。",
+      "hidden_contract": {"scenario": "港风复古边界", "fixture_hint": "real_formal_separates", "knowledge_hint": "style-hong-kong-vintage", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-S06",
+      "task_type": "style_advice",
+      "interaction_type": "edge_case",
+      "complexity": "hard",
+      "initial_user_message": "公司团建主题是哥特风，但通知里又说不能穿黑色、蕾丝、金属和厚底鞋，这还能怎么穿？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "风格特征受限", "fixture_hint": "real_weekend", "knowledge_hint": "style-gothic", "expected_outcomes": ["completed", "infeasible", "needs_clarification"]}
+    },
+
+    {
+      "case_id": "NAT-I01",
+      "task_type": "item_advice",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "我这件白色卫衣除了配牛仔裤还能怎么穿？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "卫衣单品造型", "fixture_hint": "real_large", "anchor_source": "selected_item", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-I02",
+      "task_type": "item_advice",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "这条连衣裙穿去婚礼的话，配哪双鞋好看？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "指定目标品类", "fixture_hint": "one_piece", "anchor_source": "selected_item", "quality_dimensions": ["anchor_preservation", "completeness"], "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-I03",
+      "task_type": "item_advice",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "这件夹克怎么搭？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_scenario", "content": "上班也想穿，周末出去的时候也别太正式。"},
+        {"after": "assistant_returns_options", "content": "再给一套晚上吃饭能穿的。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "单品跨场景", "fixture_hint": "real_medium", "anchor_source": "selected_item", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-I04",
+      "task_type": "item_advice",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "这双黑色乐福鞋平时怎么搭？",
+      "scripted_user_turns": [
+        {"after": "assistant_returns_initial_item_outfit", "content": "通勤和周末各给我一套，周末别太正式。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "单锚点多场景展开", "fixture_hint": "commute", "anchor_source": "selected_item", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-I05",
+      "task_type": "item_advice",
+      "interaction_type": "business_resume",
+      "complexity": "hard",
+      "initial_user_message": "围绕刚才那件白衬衫再想几套，通勤那套已经有了。",
+      "scripted_user_turns": [],
+      "resume_user_message": "接着来，周末那套还没说完，白衬衫别换。",
+      "hidden_contract": {"scenario": "锚点恢复与去重", "fixture_hint": "commute", "anchor_source": "conversation_history", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-I06",
+      "task_type": "item_advice",
+      "interaction_type": "edge_case",
+      "complexity": "hard",
+      "initial_user_message": "就用我选的这双高跟鞋当重点，但我脚扭了这几天不能穿带跟的，怎么搭？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_whether_change_anchor", "content": "那换双平底鞋吧，别用这双了。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "锚点与临时限制冲突", "fixture_hint": "commute", "anchor_source": "selected_item", "expected_outcomes": ["needs_clarification", "completed"]}
+    },
+
+    {
+      "case_id": "NAT-C01",
+      "task_type": "wardrobe_compatibility",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "这件上衣跟我衣柜里的东西好搭吗？主要上班穿，偶尔周末吃饭也想用，值不值得买？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "图片商品购前判断", "fixture_hint": "real_balanced", "candidate_source": "uploaded_image", "tool_variant": "vision_clear", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-C02",
+      "task_type": "wardrobe_compatibility",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "购物车这双靴子适合我吗？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_scenario", "content": "主要是上班和周末逛街，冬天穿。"},
+        {"after": "assistant_asks_product_detail", "content": "页面只写了鞋面材质，里面暖不暖没说。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "用途补充与商品未知属性", "fixture_hint": "real_winter", "candidate_source": "frozen_product", "tool_variant": "partial_product_evidence", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-C03",
+      "task_type": "wardrobe_compatibility",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "又看中一件米色开衫，你觉得有必要买吗？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_for_usage_scenario", "content": "主要通勤，周末也会穿。现在那件有点厚，想找薄一点的。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "功能重复与差异", "fixture_hint": "real_medium", "candidate_source": "frozen_product", "tool_variant": "product_available", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-C04",
+      "task_type": "wardrobe_compatibility",
+      "interaction_type": "multi_turn",
+      "complexity": "hard",
+      "initial_user_message": "这张图里的外套和我衣柜搭不搭？",
+      "scripted_user_turns": [
+        {"after": "assistant_reports_visual_uncertainty", "content": "我也不知道是什么面料，卖家没写。颜色看着像深灰。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "图片属性不确定", "fixture_hint": "real_balanced", "candidate_source": "uploaded_image", "tool_variant": "vision_ambiguous", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-C05",
+      "task_type": "wardrobe_compatibility",
+      "interaction_type": "business_resume",
+      "complexity": "hard",
+      "initial_user_message": "帮我看看这个包买回来能不能多搭几身，我不想再买一个只能配一套的。",
+      "scripted_user_turns": [],
+      "resume_user_message": "继续看那个包，我刚补了尺寸图，还是按通勤和周末两种情况算。",
+      "hidden_contract": {"scenario": "补充商品证据后恢复", "fixture_hint": "real_medium", "candidate_source": "frozen_product", "tool_variant": "evidence_updated", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-C06",
+      "task_type": "wardrobe_compatibility",
+      "interaction_type": "business_resume",
+      "complexity": "hard",
+      "initial_user_message": "这条裤子我衣柜里是不是已经有差不多的了？",
+      "scripted_user_turns": [],
+      "resume_user_message": "接着刚才的裤子看，别把购物车里的那条算成我已经买了。",
+      "hidden_contract": {"scenario": "候选商品非持久化恢复", "fixture_hint": "real_large", "candidate_source": "frozen_product", "tool_variant": "product_available", "quality_dimensions": ["evidence_coverage", "redundancy_calibration"], "expected_outcomes": ["completed"]}
+    },
+
+    {
+      "case_id": "NAT-G01",
+      "task_type": "wardrobe_gap",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "衣柜看着一大堆，真到上班的时候还是不知道穿什么，到底缺在哪？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "通勤衣橱缺口", "fixture_hint": "real_large", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-G02",
+      "task_type": "wardrobe_gap",
+      "interaction_type": "single_turn",
+      "complexity": "simple",
+      "initial_user_message": "下个月经常要出差，我这衣柜还差什么比较实用？",
+      "scripted_user_turns": [],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "差旅衣橱缺口", "fixture_hint": "real_medium", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-G03",
+      "task_type": "wardrobe_gap",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "我想往干净利落一点的方向穿，衣柜里还缺什么？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_scenario", "content": "主要是上班，周末也想直接拿来穿。"},
+        {"after": "assistant_asks_priority", "content": "先别给我列一长串，最影响搭配的先说。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "风格导向缺口", "fixture_hint": "real_balanced", "knowledge_hint": "style-clean-fit", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-G04",
+      "task_type": "wardrobe_gap",
+      "interaction_type": "multi_turn",
+      "complexity": "medium",
+      "initial_user_message": "一降温我就只会穿同一件外套，是不是衣柜哪里没配齐？",
+      "scripted_user_turns": [
+        {"after": "assistant_asks_temperature", "content": "大概五到十五度，通勤走路不多。"},
+        {"after": "assistant_asks_layering_habit", "content": "室内挺热，我更想要方便脱的。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "换季叠穿缺口", "fixture_hint": "real_winter", "expected_outcomes": ["completed", "needs_clarification"]}
+    },
+    {
+      "case_id": "NAT-G05",
+      "task_type": "wardrobe_gap",
+      "interaction_type": "multi_turn",
+      "complexity": "hard",
+      "initial_user_message": "我把衣服照片都传了，帮我看看夏天通勤还缺什么。",
+      "scripted_user_turns": [
+        {"after": "assistant_reports_unreadable_items", "content": "那几张标签拍糊了，我也记不清面料，先按看得出来的部分算吧。"}
+      ],
+      "resume_user_message": null,
+      "hidden_contract": {"scenario": "未知属性与真实缺失区分", "fixture_hint": "real_medium", "tool_variant": "vision_partial", "expected_outcomes": ["completed"]}
+    },
+    {
+      "case_id": "NAT-G06",
+      "task_type": "wardrobe_gap",
+      "interaction_type": "business_resume",
+      "complexity": "hard",
+      "initial_user_message": "接下来半年婚礼和正式活动有点多，帮我看看衣柜够不够用。",
+      "scripted_user_turns": [],
+      "resume_user_message": "继续刚才那个，我已经确认那条裙子还能穿，别再把礼服当成完全没有。",
+      "hidden_contract": {"scenario": "恢复后修正缺口事实", "fixture_hint": "real_formal_separates", "expected_outcomes": ["completed"]}
+    }
+  ]
+}

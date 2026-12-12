@@ -1,0 +1,35 @@
+{
+  "schema_version": "styleforge.benchmark-v1.pilot-protocol.v2",
+  "case_count": 36,
+  "active_manifest": "evals/benchmark_v1/formal_natural_v2/natural_pilot_manifest.json",
+  "purpose": "validate_natural_dialogue_state_oracles_judge_inputs_and_current_system_execution_before_formal_locked_evaluation",
+  "promotion_policy": "pilot_cases_are_not_formal_cases_without_separate_review_and_reallocation",
+  "task_counts": {
+    "outfit_recommend": 6,
+    "outfit_modify": 6,
+    "style_advice": 6,
+    "item_advice": 6,
+    "wardrobe_compatibility": 6,
+    "wardrobe_gap": 6
+  },
+  "interaction_counts": {
+    "single_turn": 11,
+    "multi_turn": 14,
+    "business_resume": 7,
+    "edge_case": 4
+  },
+  "complexity_counts": {
+    "simple": 11,
+    "medium": 12,
+    "hard": 13
+  },
+  "split_counts": {
+    "development": 36
+  },
+  "review_gate": {
+    "program_validation_required": true,
+    "human_review_required": true,
+    "real_execution_required": true,
+    "may_report_as_formal_result": false
+  }
+}

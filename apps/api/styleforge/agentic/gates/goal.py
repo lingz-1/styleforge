@@ -2,8 +2,7 @@
 
 A Main-Graph node. ``enough_candidates`` becomes the route decision after the
 next candidate is staged: not enough → ResetCandidateDraft → Stylist (next
-parallel candidate); enough → end. In H2 the "enough → CONTINUE" arm routes to
-the Coordinator instead.
+parallel candidate); enough → end.
 """
 
 from __future__ import annotations

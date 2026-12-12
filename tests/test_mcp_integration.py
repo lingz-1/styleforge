@@ -267,6 +267,40 @@ def test_styleforge_mcp_exposes_flat_schemas_and_annotations() -> None:
     assert by_name["styleforge_execute_task"].annotations.readOnlyHint is False
 
 
+def test_styleforge_mcp_execute_reuses_api_business_path(monkeypatch) -> None:
+    from styleforge import api
+
+    captured: dict[str, Any] = {}
+
+    def fake_execute(request):
+        captured["request"] = request
+        return {
+            "run_id": "mcp-run",
+            "user_id": request.user_id,
+            "request": request.request,
+            "task_type": "style_advice",
+            "status": "completed",
+            "result": {"status": "completed", "summary": "ok"},
+        }
+
+    monkeypatch.setattr(api, "execute_task", fake_execute)
+    result = asyncio.run(
+        styleforge_mcp.call_tool(
+            "styleforge_execute_task",
+            {
+                "user_id": "u",
+                "request": "解释一下层次搭配",
+                "session_id": "session-1",
+                "idempotency_key": "mcp-request-1",
+            },
+        )
+    )
+
+    assert result[1]["run_id"] == "mcp-run"
+    assert captured["request"].session_id == "session-1"
+    assert captured["request"].idempotency_key == "mcp-request-1"
+
+
 def test_styleforge_stdio_mcp_protocol_reads_tenant_scoped_wardrobe(db_dsn: str) -> None:
     initialize_database(db_dsn)
     items = [

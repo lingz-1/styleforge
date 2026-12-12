@@ -108,6 +108,25 @@ def rubric_text(weights: dict[str, float] | None = None) -> str:
     return "\n".join(lines)
 
 
+def critic_evidence_score_calibration_text() -> str:
+    """Align the runtime Critic to the frozen independent-Judge boundary."""
+
+    return (
+        "【内部 Critic 证据评分校准（对齐冻结独立评测）】\n"
+        "- 冻结证据矩阵的 supported 只确认 evidence 中列出的明确商品事实，不等于"
+        "source_text 所概括的完整场景目标已充分满足，不设置任何维度的最低分，也不自动批准整套；"
+        "不得否认已确认的商品事实，但仍须评价该事实对当前活动强度是否充分，以及其他单品、"
+        "整体协调和完整场景实穿性。\n"
+        "- 证据不得外推到相邻隐藏性能：缓震鞋垫只支持缓震，不自动证明长距离舒适、"
+        "足弓支撑、防滑或防水；padded、wool、cashmere 等只支持对应保暖材料或结构证据，"
+        "不自动证明全身覆盖、抗风防雨或适合未给出的温度。\n"
+        "- 用户明确要求长时间、户外、步行、训练或其他持续活动时，须逐件检查核心服装的"
+        "覆盖、层次、活动结构和鞋型；一件合格外层或鞋履不能抵消其他单品的实质风险。\n"
+        "- 文字结论与数值必须一致：若 evidence_summary、issues 或 reasoning 指出会实质影响"
+        "当前明确场景的短板，对应核心维度通常只能为 5–6；7–8 仅适用于仍属小问题的情况。"
+    )
+
+
 def aggregate_score(
     dimension_scores: dict[str, Any] | None,
     weights: dict[str, Any] | None = None,

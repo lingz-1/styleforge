@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
+from time import perf_counter
 from typing import Any, Callable, Literal, Sequence
 
 from styleforge.core.categories import infer_slot
@@ -63,6 +64,12 @@ _ATTRIBUTE_ALIASES: tuple[tuple[str, str], ...] = (
     ("正式", "formal tailored"),
     ("休闲", "casual"),
     ("通勤", "business casual workwear"),
+    ("会议", "business casual workwear tailored shirt blouse trousers loafer blazer"),
+    ("开会", "business casual workwear tailored shirt blouse trousers loafer blazer"),
+    ("聚餐", "dinner smart casual evening"),
+    ("久站", "comfortable padded flat loafer"),
+    ("专业", "professional business tailored"),
+    ("利落", "tailored minimal clean"),
     ("复古", "vintage retro"),
     ("简约", "minimalist"),
     ("保暖", "warm insulated"),
@@ -80,6 +87,44 @@ class WardrobeRetrievalOutcome:
     semantic_available: bool
     final_scores: dict[str, float] = field(default_factory=dict)
     diagnostics: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class VisualColorPrediction:
+    color: str
+    score: float
+    margin: float
+
+
+@dataclass(frozen=True, slots=True)
+class VisualColorInferenceOutcome:
+    predictions: dict[str, VisualColorPrediction]
+    attempted: int
+    min_margin: float
+    errors: tuple[str, ...] = ()
+
+
+_VISUAL_COLOR_LABELS: tuple[str, ...] = (
+    "black",
+    "white",
+    "gray",
+    "beige",
+    "brown",
+    "navy",
+    "blue",
+    "green",
+    "red",
+    "orange",
+    "pink",
+    "purple",
+    "yellow",
+    "gold",
+    "silver",
+    "khaki",
+    "cream",
+    "ivory",
+)
+_UNKNOWN_COLORS = frozenset({"", "unknown", "未知", "unspecified", "n/a"})
 
 
 def _contains(text: str, alias: str) -> bool:
@@ -135,6 +180,7 @@ def _keyword_scores(query: str, items: Sequence[Any]) -> dict[str, float]:
                 getattr(item, "subtype", ""),
                 getattr(item, "color", ""),
                 getattr(item, "description", ""),
+                getattr(item, "visual_description", ""),
                 features,
             )
         ).lower()
@@ -248,6 +294,7 @@ class WardrobeHybridRetriever:
         self._load_error = ""
         self._load_lock = Lock()
         self._inference_lock = Lock()
+        self._visual_color_vectors: Any | None = None
 
     @property
     def available(self) -> bool:
@@ -287,6 +334,25 @@ class WardrobeHybridRetriever:
                 "last_error": self._load_error,
             }
 
+    def warmup(self) -> dict[str, Any]:
+        """Load the local encoder/index and run one tiny inference before traffic."""
+        started_at = perf_counter()
+        errors: list[str] = []
+        embedder, _catalog_store = self._ensure_runtime()
+        if embedder is not None:
+            try:
+                with self._inference_lock:
+                    self._encode(embedder, "a coordinated fashion outfit")
+            except Exception as error:
+                errors.append(type(error).__name__)
+        status = self.runtime_status()
+        return {
+            **status,
+            "ready": embedder is not None and not errors,
+            "warmup_ms": round((perf_counter() - started_at) * 1000.0, 2),
+            "warmup_errors": sorted(set(errors)),
+        }
+
     def _load_default_embedder(self) -> Any:
         try:
             return TextEmbedder(self.model_dir, device="cuda", precision="float16")
@@ -316,6 +382,259 @@ class WardrobeHybridRetriever:
         if hasattr(embedder, "embed_texts"):
             return embedder.embed_texts([query])[0]
         return embedder.encode_texts([query])[0]
+
+    @staticmethod
+    def _encode_many(embedder: Any, queries: Sequence[str]) -> Any:
+        """Encode several retrieval prompts in one model forward pass."""
+        if hasattr(embedder, "embed_texts"):
+            return embedder.embed_texts(list(queries))
+        return embedder.encode_texts(list(queries))
+
+    def infer_item_colors(
+        self,
+        items: Sequence[Any],
+        *,
+        connection: Any | None,
+        min_margin: float = 0.05,
+    ) -> VisualColorInferenceOutcome:
+        """Infer only high-confidence missing colors from existing image vectors.
+
+        The conservative margin was selected on frozen real Polyvore fixtures:
+        lower-confidence predictions remain unknown. Personal text-fallback
+        vectors are deliberately excluded to avoid laundering names into
+        purported visual evidence.
+        """
+        targets = [
+            item
+            for item in items
+            if str(getattr(item, "color", "") or "").strip().lower()
+            in _UNKNOWN_COLORS
+        ]
+        if not targets:
+            return VisualColorInferenceOutcome({}, 0, min_margin)
+        allowed_ids = [str(item.item_id) for item in targets]
+        errors: list[str] = []
+        embedder, catalog_store = self._ensure_runtime()
+        if embedder is None:
+            return VisualColorInferenceOutcome(
+                {}, len(targets), min_margin, tuple(filter(None, [self._load_error]))
+            )
+        try:
+            with self._inference_lock:
+                if self._visual_color_vectors is None:
+                    self._visual_color_vectors = self._encode_many(
+                        embedder,
+                        [
+                            f"a photo of a {color} fashion item"
+                            for color in _VISUAL_COLOR_LABELS
+                        ],
+                    )
+                query_vectors = self._visual_color_vectors
+        except Exception as error:
+            return VisualColorInferenceOutcome(
+                {}, len(targets), min_margin, (type(error).__name__,)
+            )
+
+        scores_by_id: dict[str, tuple[float, ...]] = {}
+        if catalog_store is not None and hasattr(catalog_store, "score_items_many"):
+            try:
+                scores_by_id.update(
+                    catalog_store.score_items_many(query_vectors, allowed_ids)
+                )
+            except Exception as error:
+                errors.append(type(error).__name__)
+        if connection is not None:
+            try:
+                personal_store = self._personal_store_factory(connection)
+                score_many = getattr(personal_store, "score_items_many", None)
+                if score_many is not None:
+                    personal_scores = score_many(
+                        query_vectors,
+                        allowed_ids,
+                        allowed_embedding_kinds=("image",),
+                    )
+                    for item_id, values in personal_scores.items():
+                        existing = scores_by_id.get(item_id)
+                        if existing is None or max(values) > max(existing):
+                            scores_by_id[item_id] = values
+            except Exception as error:
+                errors.append(type(error).__name__)
+
+        predictions: dict[str, VisualColorPrediction] = {}
+        for item_id, values in scores_by_id.items():
+            if len(values) != len(_VISUAL_COLOR_LABELS):
+                errors.append("ColorScoreDimensionMismatch")
+                continue
+            ranked = sorted(
+                enumerate(values), key=lambda pair: (-pair[1], pair[0])
+            )
+            best_index, best_score = ranked[0]
+            margin = float(best_score - ranked[1][1])
+            if margin + 1e-12 < min_margin:
+                continue
+            predictions[item_id] = VisualColorPrediction(
+                color=_VISUAL_COLOR_LABELS[best_index],
+                score=round(float(best_score), 6),
+                margin=round(margin, 6),
+            )
+        return VisualColorInferenceOutcome(
+            predictions=predictions,
+            attempted=len(targets),
+            min_margin=min_margin,
+            errors=tuple(sorted(set(filter(None, [self._load_error, *errors])))),
+        )
+
+    def search_many(
+        self,
+        queries: Sequence[str],
+        wardrobe_groups: Sequence[Sequence[Any]],
+        *,
+        connection: Any | None,
+        limit: int,
+    ) -> list[WardrobeRetrievalOutcome]:
+        """Run independent allow-listed searches with one text-encoding batch.
+
+        Compatibility analysis queries one complementary garment slot at a
+        time. Batching those prompts avoids repeating FashionCLIP inference
+        while preserving the same per-query ranking contract as ``search``.
+        """
+        if len(queries) != len(wardrobe_groups):
+            raise ValueError("queries and wardrobe_groups must have equal length")
+        if not queries:
+            return []
+
+        cap = max(1, limit)
+        prepared: list[dict[str, Any]] = []
+        for query, group in zip(queries, wardrobe_groups, strict=True):
+            normalized = (query or "").strip()[:200]
+            expanded, query_inferred_slots = _expanded_query(normalized)
+            pool = list(group)
+            # Groups are the caller's explicit candidate scope. Context and
+            # anchor names in the query must not exclude complementary slots.
+            requested_slots = {base_slot(infer_slot(str(item.item_type))) for item in pool}
+            keyword_raw = _keyword_scores(expanded, pool)
+            keyword_high = max(keyword_raw.values(), default=0.0)
+            prepared.append(
+                {
+                    "normalized": normalized,
+                    "expanded": expanded,
+                    "requested_slots": requested_slots,
+                    "query_inferred_slots": query_inferred_slots,
+                    "pool": pool,
+                    "allowed_ids": [str(item.item_id) for item in pool],
+                    "keyword_norm": {
+                        item_id: score / keyword_high
+                        for item_id, score in keyword_raw.items()
+                        if keyword_high > 0
+                    },
+                }
+            )
+
+        errors: list[str] = []
+        vectors: Any = []
+        embedder, catalog_store = self._ensure_runtime()
+        encodable = [
+            item for item in prepared if item["normalized"] and item["pool"]
+        ]
+        if embedder is not None and encodable:
+            try:
+                with self._inference_lock:
+                    vectors = self._encode_many(
+                        embedder,
+                        [f"a fashion item {item['expanded']}" for item in encodable],
+                    )
+            except Exception as error:
+                errors.append(type(error).__name__)
+                vectors = []
+
+        vector_by_index: dict[int, Any] = {}
+        if len(vectors) == len(encodable):
+            encoded_index = 0
+            for index, item in enumerate(prepared):
+                if item["normalized"] and item["pool"]:
+                    vector_by_index[index] = vectors[encoded_index]
+                    encoded_index += 1
+
+        personal_store = None
+        if connection is not None:
+            try:
+                personal_store = self._personal_store_factory(connection)
+            except Exception as error:
+                errors.append(type(error).__name__)
+
+        outcomes: list[WardrobeRetrievalOutcome] = []
+        for index, item in enumerate(prepared):
+            allowed_ids = item["allowed_ids"]
+            allowed = set(allowed_ids)
+            semantic_raw: dict[str, float] = {}
+            local_errors = list(errors)
+            vector = vector_by_index.get(index)
+            if vector is not None and catalog_store is not None:
+                try:
+                    semantic_raw.update(catalog_store.score_items(vector, allowed_ids))
+                except Exception as error:
+                    local_errors.append(type(error).__name__)
+            if vector is not None and personal_store is not None:
+                try:
+                    for item_id, score in personal_store.score_items(
+                        vector, allowed_ids
+                    ).items():
+                        if item_id in allowed:
+                            semantic_raw[item_id] = max(
+                                semantic_raw.get(item_id, score), score
+                            )
+                except Exception as error:
+                    local_errors.append(type(error).__name__)
+            semantic_raw = {
+                item_id: score
+                for item_id, score in semantic_raw.items()
+                if item_id in allowed
+            }
+            semantic_norm = {
+                item_id: score / 100.0
+                for item_id, score in normalize_relevance(semantic_raw).items()
+            }
+            keyword_norm = item["keyword_norm"]
+            if semantic_norm:
+                combined = {
+                    item_id: 0.85 * semantic_norm.get(item_id, 0.0)
+                    + 0.15 * keyword_norm.get(item_id, 0.0)
+                    for item_id in semantic_norm.keys() | keyword_norm.keys()
+                }
+                mode = "hybrid" if keyword_norm else "semantic"
+            else:
+                combined = dict(keyword_norm)
+                mode = "keyword"
+            scope_fill = not combined and bool(allowed_ids)
+            if scope_fill:
+                # The caller already supplied an explicit, allow-listed slot
+                # group. Sparse metadata or a missing vector runtime must not
+                # turn that valid candidate scope into a false empty result.
+                combined = {item_id: 0.0 for item_id in allowed_ids}
+            ranked = sorted(combined, key=lambda item_id: (-combined[item_id], item_id))
+            outcomes.append(
+                WardrobeRetrievalOutcome(
+                    item_ids=ranked[:cap],
+                    matched=len(combined),
+                    mode=mode,
+                    semantic_available=bool(semantic_norm),
+                    final_scores=combined,
+                    diagnostics={
+                        "pool_count": len(item["pool"]),
+                        "keyword_scored": len(keyword_norm),
+                        "semantic_scored": len(semantic_norm),
+                        "requested_slots": sorted(item["requested_slots"]),
+                        "query_inferred_slots": sorted(item["query_inferred_slots"]),
+                        "scope_source": "explicit_group",
+                        "scope_fill": scope_fill,
+                        "errors": sorted(
+                            set(filter(None, [self._load_error, *local_errors]))
+                        ),
+                        "batched": True,
+                    },
+                )
+            )
+        return outcomes
 
     def search(
         self,

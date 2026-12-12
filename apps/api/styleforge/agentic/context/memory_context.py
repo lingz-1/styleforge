@@ -24,7 +24,8 @@ from typing import Any
 
 from styleforge.services.memory_resolver import AGENT_BUCKETS, resolve as resolve_pack
 
-# Layer render order = read-chain priority; per-layer caps (total top_k = 8).
+# Layer render order = read-chain priority. Role caps keep preference context
+# subordinate to the current turn and the immutable TaskSpec.
 _LAYER_ORDER = (
     "short_term_preferences",
     "contextual_preferences",
@@ -44,8 +45,18 @@ _LAYER_LABELS = {
     "avoidances": "避免",
 }
 _TOP_K = 8
+_AGENT_TOP_K = {
+    "research": 3,
+    "stylist": 4,
+    "stylist_batch": 4,
+    "critic": 3,
+    "critic_batch": 3,
+    "extension": 4,
+    "research_synthesizer": 0,
+}
 _SCOPE_WEIGHT = 1.1  # a contextual preference is current-scene relevant
 _RECENCY_DECAY = 0.01  # exp(-0.01 * days)
+_MIN_SCORE = 0.18
 
 
 def _parse_ts(value: str) -> datetime | None:
@@ -74,6 +85,38 @@ def _entry_terms(entry: dict[str, Any]) -> list[str]:
     return terms
 
 
+def _preference_key(entry: dict[str, Any]) -> tuple[Any, ...]:
+    """Return a stable key so one preference cannot occupy multiple layers."""
+
+    preference_id = entry.get("preference_id") or entry.get("evidence_id")
+    if preference_id not in (None, ""):
+        return ("id", str(preference_id))
+    scope = entry.get("scope") or {}
+    return (
+        "semantic",
+        str(entry.get("dimension") or ""),
+        str(entry.get("attribute") or ""),
+        str(entry.get("value") or entry.get("content") or ""),
+        str(entry.get("polarity") or ""),
+        str(scope.get("type") or ""),
+        tuple(str(item) for item in scope.get("occasions") or ()),
+        str(scope.get("formality") or ""),
+    )
+
+
+def _thread_overridden_attributes(state: dict[str, Any]) -> set[str]:
+    """Attributes explicitly set in this thread override profile memories."""
+
+    view = ((state.get("thread_context") or {}).get("thread_preferences") or {})
+    attributes: set[str] = set()
+    for bucket in ("preferences", "constraints", "style_adjustments"):
+        for item in view.get(bucket) or ():
+            attribute = str(item.get("attribute") or "").strip()
+            if attribute:
+                attributes.add(attribute)
+    return attributes
+
+
 class PreferenceRetriever:
     """No-DB layered recall over the raw preference list (read-chain tail)."""
 
@@ -86,6 +129,12 @@ class PreferenceRetriever:
         if agent not in AGENT_BUCKETS:
             return []
         raw = list(state.get("raw_preferences") or [])
+        overridden = _thread_overridden_attributes(state)
+        if overridden:
+            raw = [
+                item for item in raw
+                if str(item.get("attribute") or item.get("dimension") or "") not in overridden
+            ]
         if not raw:
             return []
         request_text = str(state.get("request") or "")
@@ -98,6 +147,10 @@ class PreferenceRetriever:
             now=self._now,
         )
         flat: list[dict[str, Any]] = []
+        seen: set[tuple[Any, ...]] = set()
+        role_limit = min(self.top_k, _AGENT_TOP_K.get(agent, self.top_k))
+        if role_limit <= 0:
+            return []
         for layer in _LAYER_ORDER:
             entries = list(pack.get(layer) or [])
             ranked = sorted(
@@ -106,8 +159,14 @@ class PreferenceRetriever:
                 reverse=True,
             )
             for entry in ranked[:_LAYER_CAPS[layer]]:
+                if self._score(entry, request_text) < _MIN_SCORE:
+                    continue
+                key = _preference_key(entry)
+                if key in seen:
+                    continue
+                seen.add(key)
                 flat.append({**entry, "layer": layer, "layer_label": _LAYER_LABELS[layer]})
-                if len(flat) >= self.top_k:
+                if len(flat) >= role_limit:
                     return flat
         return flat
 
@@ -121,13 +180,25 @@ class PreferenceRetriever:
         return confidence * relevance * scope_weight * self._recency(entry)
 
     def _relevance(self, entry: dict[str, Any], request_text: str) -> float:
-        """1.0 when the entry's terms appear in the request, else 0.75."""
+        """Prefer direct matches without treating every old memory as relevant."""
+
+        if not request_text.strip():
+            return 1.0
         terms = _entry_terms(entry)
         if not terms:
-            return 0.8
+            return 0.15
         if any(term and term in request_text for term in terms):
             return 1.0
-        return 0.75
+        scope = entry.get("scope") or {}
+        if scope.get("type") == "contextual":
+            # The resolver already proved that this context matches.
+            return 0.8
+        source = str(entry.get("source") or "")
+        if source in {"explicit_preference", "explicit_statement", "manual"}:
+            return 0.6
+        if (entry.get("lifecycle") or "") == "long_term":
+            return 0.35
+        return 0.15
 
     def _recency(self, entry: dict[str, Any]) -> float:
         observed = (

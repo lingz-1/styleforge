@@ -1,0 +1,2983 @@
+{
+  "schema_version": "styleforge.benchmark-v1.execution-states.v1",
+  "source_schema_version": "styleforge.benchmark-v1.natural-preview.v2",
+  "execution_states": {
+    "NAT-R01": {
+      "case_id": "NAT-R01",
+      "fixture_name": "rain",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-r01",
+          "task_type": "outfit_recommend",
+          "phase": "ready",
+          "original_request": "明天早高峰下雨，出地铁还要走十来分钟，穿什么比较合适？",
+          "task_spec": {
+            "task_type": "outfit_recommend"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_recommend"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_recommend"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-R02": {
+      "case_id": "NAT-R02",
+      "fixture_name": "real_formal_separates",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-r02",
+          "task_type": "outfit_recommend",
+          "phase": "ready",
+          "original_request": "第一次去互联网公司面试，不想穿得太老气，怎么搭比较稳妥？",
+          "task_spec": {
+            "task_type": "outfit_recommend"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_recommend"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_recommend"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-R03": {
+      "case_id": "NAT-R03",
+      "fixture_name": "real_weekend",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-r03",
+          "task_type": "outfit_recommend",
+          "phase": "ready",
+          "original_request": "周六去看一个朋友推荐的音乐节，穿什么好？",
+          "task_spec": {
+            "task_type": "outfit_recommend"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_recommend"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_recommend"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_event_or_time",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "下午开始，一直到晚上，场地是在户外。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_asks_activity",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "应该会站挺久，也会跟着跳。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-R04": {
+      "case_id": "NAT-R04",
+      "fixture_name": "real_medium",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-r04",
+          "task_type": "outfit_recommend",
+          "phase": "ready",
+          "original_request": "月底去成都玩几天，衣服怎么带比较省事？",
+          "task_spec": {
+            "task_type": "outfit_recommend"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_recommend"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_recommend"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_trip_length",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "四天，白天逛街吃东西，晚上可能去酒吧。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_asks_luggage",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "就一个登机箱，鞋别让我带太多双。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-R05": {
+      "case_id": "NAT-R05",
+      "fixture_name": "real_medium",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "recovery_checkpoint": {
+          "semantic_checkpoint": "partial_business_result_persisted",
+          "status": "ready",
+          "resume_message": "继续刚才那个，晚上剧场有点冷也算进去。"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-r05",
+          "task_type": "outfit_recommend",
+          "phase": "ready",
+          "original_request": "明天先去公司，晚上直接去看话剧，帮我想几套不用回家换的。",
+          "task_spec": {
+            "task_type": "outfit_recommend"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_recommend"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_recommend"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": "继续刚才那个，晚上剧场有点冷也算进去。"
+    },
+    "NAT-R06": {
+      "case_id": "NAT-R06",
+      "fixture_name": "commute",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-r06",
+          "task_type": "outfit_recommend",
+          "phase": "ready",
+          "original_request": "我就想穿白球鞋，但公司邮件又写着必须穿黑色正装鞋，这身到底怎么弄？",
+          "task_spec": {
+            "task_type": "outfit_recommend"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_recommend"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_recommend"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_explains_conflict",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "那还是按公司的要求来吧，白球鞋下次再穿。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-M01": {
+      "case_id": "NAT-M01",
+      "fixture_name": "commute",
+      "history_mode": "seeded_history",
+      "prior_turns": [
+        {
+          "role": "user",
+          "content": "先按当前场景给我搭一套。"
+        },
+        {
+          "role": "assistant",
+          "content": "先按你的要求搭好了，接下来可以继续调整。",
+          "task_type": "outfit_recommend",
+          "run_id": "seed-nat-m01",
+          "result_json": {
+            "run_id": "seed-nat-m01",
+            "request": "先按当前场景给我搭一套。",
+            "task_type": "outfit_recommend",
+            "status": "completed",
+            "result": {
+              "recommendations": [
+                {
+                  "outfit_id": "natural-current-nat-m01",
+                  "item_keys": [
+                    "white_shirt",
+                    "black_trousers",
+                    "black_blazer",
+                    "black_stilettos"
+                  ],
+                  "reason": "已确认的上一版搭配"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "session_context": {
+        "current_outfit_id": "natural-current-nat-m01",
+        "current_item_keys": [
+          "white_shirt",
+          "black_trousers",
+          "black_blazer",
+          "black_stilettos"
+        ],
+        "adjustment_ledger": [
+          {
+            "version": 1,
+            "source": "seeded_assistant_result",
+            "outfit_id": "natural-current-nat-m01",
+            "item_keys": [
+              "white_shirt",
+              "black_trousers",
+              "black_blazer",
+              "black_stilettos"
+            ],
+            "changed_slots": []
+          }
+        ],
+        "active_result_version": 1,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "current_candidates": [
+          {
+            "outfit_id": "natural-current-nat-m01",
+            "item_keys": [
+              "white_shirt",
+              "black_trousers",
+              "black_blazer",
+              "black_stilettos"
+            ]
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-m01",
+          "task_type": "outfit_modify",
+          "phase": "ready",
+          "original_request": "这套鞋太累了，换双好走路的，衣服别动。",
+          "task_spec": {
+            "task_type": "outfit_modify"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_modify"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "natural-current-nat-m01",
+          "current_item_ids": [
+            "08906098-a483-5d0f-9977-6522a41c339f",
+            "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+            "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+            "e61bfd70-ee76-520c-85d5-8dcca18c8263"
+          ],
+          "current_candidates": [
+            {
+              "outfit_id": "natural-current-nat-m01",
+              "item_ids": [
+                "08906098-a483-5d0f-9977-6522a41c339f",
+                "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+                "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+                "e61bfd70-ee76-520c-85d5-8dcca18c8263"
+              ]
+            }
+          ],
+          "adjustment_ledger": [
+            {
+              "version": 1,
+              "source": "seeded_assistant_result",
+              "outfit_id": "natural-current-nat-m01",
+              "item_keys": [
+                "white_shirt",
+                "black_trousers",
+                "black_blazer",
+                "black_stilettos"
+              ],
+              "changed_slots": [],
+              "item_ids": [
+                "08906098-a483-5d0f-9977-6522a41c339f",
+                "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+                "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+                "e61bfd70-ee76-520c-85d5-8dcca18c8263"
+              ]
+            }
+          ],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_modify"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": "natural-current-nat-m01",
+        "current_item_keys": [
+          "white_shirt",
+          "black_trousers",
+          "black_blazer",
+          "black_stilettos"
+        ],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-M02": {
+      "case_id": "NAT-M02",
+      "fixture_name": "one_piece",
+      "history_mode": "seeded_history",
+      "prior_turns": [
+        {
+          "role": "user",
+          "content": "先按当前场景给我搭一套。"
+        },
+        {
+          "role": "assistant",
+          "content": "先按你的要求搭好了，接下来可以继续调整。",
+          "task_type": "outfit_recommend",
+          "run_id": "seed-nat-m02",
+          "result_json": {
+            "run_id": "seed-nat-m02",
+            "request": "先按当前场景给我搭一套。",
+            "task_type": "outfit_recommend",
+            "status": "completed",
+            "result": {
+              "recommendations": [
+                {
+                  "outfit_id": "natural-current-nat-m02",
+                  "item_keys": [
+                    "lace_dress",
+                    "black_blazer",
+                    "nude_pumps"
+                  ],
+                  "reason": "已确认的上一版搭配"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "session_context": {
+        "current_outfit_id": "natural-current-nat-m02",
+        "current_item_keys": [
+          "lace_dress",
+          "black_blazer",
+          "nude_pumps"
+        ],
+        "adjustment_ledger": [
+          {
+            "version": 1,
+            "source": "seeded_assistant_result",
+            "outfit_id": "natural-current-nat-m02",
+            "item_keys": [
+              "lace_dress",
+              "black_blazer",
+              "nude_pumps"
+            ],
+            "changed_slots": []
+          }
+        ],
+        "active_result_version": 1,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "current_candidates": [
+          {
+            "outfit_id": "natural-current-nat-m02",
+            "item_keys": [
+              "lace_dress",
+              "black_blazer",
+              "nude_pumps"
+            ]
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-m02",
+          "task_type": "outfit_modify",
+          "phase": "ready",
+          "original_request": "外套看着有点太正式了，换件松弛一点的，裙子和鞋都留着。",
+          "task_spec": {
+            "task_type": "outfit_modify"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_modify"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "natural-current-nat-m02",
+          "current_item_ids": [
+            "f9fda1e0-a17b-54fd-9c1c-432f7b7cb1ba",
+            "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+            "a892158f-091c-5fb9-8919-2d92e92970af"
+          ],
+          "current_candidates": [
+            {
+              "outfit_id": "natural-current-nat-m02",
+              "item_ids": [
+                "f9fda1e0-a17b-54fd-9c1c-432f7b7cb1ba",
+                "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+                "a892158f-091c-5fb9-8919-2d92e92970af"
+              ]
+            }
+          ],
+          "adjustment_ledger": [
+            {
+              "version": 1,
+              "source": "seeded_assistant_result",
+              "outfit_id": "natural-current-nat-m02",
+              "item_keys": [
+                "lace_dress",
+                "black_blazer",
+                "nude_pumps"
+              ],
+              "changed_slots": [],
+              "item_ids": [
+                "f9fda1e0-a17b-54fd-9c1c-432f7b7cb1ba",
+                "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+                "a892158f-091c-5fb9-8919-2d92e92970af"
+              ]
+            }
+          ],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_modify"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": "natural-current-nat-m02",
+        "current_item_keys": [
+          "lace_dress",
+          "black_blazer",
+          "nude_pumps"
+        ],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-M03": {
+      "case_id": "NAT-M03",
+      "fixture_name": "commute",
+      "history_mode": "seeded_history",
+      "prior_turns": [
+        {
+          "role": "user",
+          "content": "先按当前场景给我搭一套。"
+        },
+        {
+          "role": "assistant",
+          "content": "先按你的要求搭好了，接下来可以继续调整。",
+          "task_type": "outfit_recommend",
+          "run_id": "seed-nat-m03",
+          "result_json": {
+            "run_id": "seed-nat-m03",
+            "request": "先按当前场景给我搭一套。",
+            "task_type": "outfit_recommend",
+            "status": "completed",
+            "result": {
+              "recommendations": [
+                {
+                  "outfit_id": "natural-current-nat-m03",
+                  "item_keys": [
+                    "white_shirt",
+                    "black_trousers",
+                    "black_blazer",
+                    "black_loafers"
+                  ],
+                  "reason": "已确认的上一版搭配"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "session_context": {
+        "current_outfit_id": "natural-current-nat-m03",
+        "current_item_keys": [
+          "white_shirt",
+          "black_trousers",
+          "black_blazer",
+          "black_loafers"
+        ],
+        "adjustment_ledger": [
+          {
+            "version": 1,
+            "source": "seeded_assistant_result",
+            "outfit_id": "natural-current-nat-m03",
+            "item_keys": [
+              "white_shirt",
+              "black_trousers",
+              "black_blazer",
+              "black_loafers"
+            ],
+            "changed_slots": []
+          }
+        ],
+        "active_result_version": 1,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "current_candidates": [
+          {
+            "outfit_id": "natural-current-nat-m03",
+            "item_keys": [
+              "white_shirt",
+              "black_trousers",
+              "black_blazer",
+              "black_loafers"
+            ]
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-m03",
+          "task_type": "outfit_modify",
+          "phase": "ready",
+          "original_request": "这身去学校开家长会太随便了，先把外套换得稳重一点。",
+          "task_spec": {
+            "task_type": "outfit_modify"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_modify"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "natural-current-nat-m03",
+          "current_item_ids": [
+            "08906098-a483-5d0f-9977-6522a41c339f",
+            "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+            "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+            "e273a95d-bb82-5462-84e7-4baad022f4fe"
+          ],
+          "current_candidates": [
+            {
+              "outfit_id": "natural-current-nat-m03",
+              "item_ids": [
+                "08906098-a483-5d0f-9977-6522a41c339f",
+                "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+                "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+                "e273a95d-bb82-5462-84e7-4baad022f4fe"
+              ]
+            }
+          ],
+          "adjustment_ledger": [
+            {
+              "version": 1,
+              "source": "seeded_assistant_result",
+              "outfit_id": "natural-current-nat-m03",
+              "item_keys": [
+                "white_shirt",
+                "black_trousers",
+                "black_blazer",
+                "black_loafers"
+              ],
+              "changed_slots": [],
+              "item_ids": [
+                "08906098-a483-5d0f-9977-6522a41c339f",
+                "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+                "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+                "e273a95d-bb82-5462-84e7-4baad022f4fe"
+              ]
+            }
+          ],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_modify"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": "natural-current-nat-m03",
+        "current_item_keys": [
+          "white_shirt",
+          "black_trousers",
+          "black_blazer",
+          "black_loafers"
+        ],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_returns_revision",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "还是不够稳重，再收一收。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_returns_revision",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "鞋我不喜欢，换一下就行。"
+        },
+        {
+          "sequence": 3,
+          "source_trigger": "assistant_returns_revision",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "再加件外套，别加胸针。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-M04": {
+      "case_id": "NAT-M04",
+      "fixture_name": "real_large",
+      "history_mode": "seeded_history",
+      "prior_turns": [
+        {
+          "role": "user",
+          "content": "先按当前场景给我搭一套。"
+        },
+        {
+          "role": "assistant",
+          "content": "先按你的要求搭好了，接下来可以继续调整。",
+          "task_type": "outfit_recommend",
+          "run_id": "seed-nat-m04",
+          "result_json": {
+            "run_id": "seed-nat-m04",
+            "request": "先按当前场景给我搭一套。",
+            "task_type": "outfit_recommend",
+            "status": "completed",
+            "result": {
+              "recommendations": [
+                {
+                  "outfit_id": "natural-current-nat-m04",
+                  "item_keys": [
+                    "polyvore_raw_201181532",
+                    "polyvore_raw_182870301",
+                    "polyvore_raw_114931263",
+                    "polyvore_raw_209557897"
+                  ],
+                  "reason": "已确认的上一版搭配"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "session_context": {
+        "current_outfit_id": "natural-current-nat-m04",
+        "current_item_keys": [
+          "polyvore_raw_201181532",
+          "polyvore_raw_182870301",
+          "polyvore_raw_114931263",
+          "polyvore_raw_209557897"
+        ],
+        "adjustment_ledger": [
+          {
+            "version": 1,
+            "source": "seeded_assistant_result",
+            "outfit_id": "natural-current-nat-m04",
+            "item_keys": [
+              "polyvore_raw_201181532",
+              "polyvore_raw_182870301",
+              "polyvore_raw_114931263",
+              "polyvore_raw_209557897"
+            ],
+            "changed_slots": []
+          }
+        ],
+        "active_result_version": 1,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "current_candidates": [
+          {
+            "outfit_id": "natural-current-nat-m04",
+            "item_keys": [
+              "polyvore_raw_201181532",
+              "polyvore_raw_182870301",
+              "polyvore_raw_114931263",
+              "polyvore_raw_209557897"
+            ]
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-m04",
+          "task_type": "outfit_modify",
+          "phase": "ready",
+          "original_request": "刚才那身改成粉色去过生日吧，别弄得太甜。",
+          "task_spec": {
+            "task_type": "outfit_modify"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_modify"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "natural-current-nat-m04",
+          "current_item_ids": [
+            "0d2568e6-96dd-52bf-b541-3ddc9d672537",
+            "187cc179-68e9-574e-95c0-adfa2d630bc7",
+            "397fd76a-17c9-5fa4-9398-9ee552fb7107",
+            "1c19f915-76be-5d53-b746-04860742917e"
+          ],
+          "current_candidates": [
+            {
+              "outfit_id": "natural-current-nat-m04",
+              "item_ids": [
+                "0d2568e6-96dd-52bf-b541-3ddc9d672537",
+                "187cc179-68e9-574e-95c0-adfa2d630bc7",
+                "397fd76a-17c9-5fa4-9398-9ee552fb7107",
+                "1c19f915-76be-5d53-b746-04860742917e"
+              ]
+            }
+          ],
+          "adjustment_ledger": [
+            {
+              "version": 1,
+              "source": "seeded_assistant_result",
+              "outfit_id": "natural-current-nat-m04",
+              "item_keys": [
+                "polyvore_raw_201181532",
+                "polyvore_raw_182870301",
+                "polyvore_raw_114931263",
+                "polyvore_raw_209557897"
+              ],
+              "changed_slots": [],
+              "item_ids": [
+                "0d2568e6-96dd-52bf-b541-3ddc9d672537",
+                "187cc179-68e9-574e-95c0-adfa2d630bc7",
+                "397fd76a-17c9-5fa4-9398-9ee552fb7107",
+                "1c19f915-76be-5d53-b746-04860742917e"
+              ]
+            }
+          ],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_modify"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": "natural-current-nat-m04",
+        "current_item_keys": [
+          "polyvore_raw_201181532",
+          "polyvore_raw_182870301",
+          "polyvore_raw_114931263",
+          "polyvore_raw_209557897"
+        ],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_returns_outfit",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "鞋别用棕色的，配饰可以加一点。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_returns_revision",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "算了，粉色看腻了，改成蓝色系吧。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-M05": {
+      "case_id": "NAT-M05",
+      "fixture_name": "real_balanced",
+      "history_mode": "seeded_history",
+      "prior_turns": [
+        {
+          "role": "user",
+          "content": "先按当前场景给我搭一套。"
+        },
+        {
+          "role": "assistant",
+          "content": "先按你的要求搭好了，接下来可以继续调整。",
+          "task_type": "outfit_recommend",
+          "run_id": "seed-nat-m05",
+          "result_json": {
+            "run_id": "seed-nat-m05",
+            "request": "先按当前场景给我搭一套。",
+            "task_type": "outfit_recommend",
+            "status": "completed",
+            "result": {
+              "recommendations": [
+                {
+                  "outfit_id": "natural-current-nat-m05",
+                  "item_keys": [
+                    "polyvore_raw_207224296",
+                    "polyvore_raw_208592546",
+                    "polyvore_raw_193817407"
+                  ],
+                  "reason": "已确认的上一版搭配"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "session_context": {
+        "current_outfit_id": "natural-current-nat-m05",
+        "current_item_keys": [
+          "polyvore_raw_207224296",
+          "polyvore_raw_208592546",
+          "polyvore_raw_193817407"
+        ],
+        "adjustment_ledger": [
+          {
+            "version": 1,
+            "source": "seeded_assistant_result",
+            "outfit_id": "natural-current-nat-m05",
+            "item_keys": [
+              "polyvore_raw_207224296",
+              "polyvore_raw_208592546",
+              "polyvore_raw_193817407"
+            ],
+            "changed_slots": []
+          }
+        ],
+        "active_result_version": 1,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "current_candidates": [
+          {
+            "outfit_id": "natural-current-nat-m05",
+            "item_keys": [
+              "polyvore_raw_207224296",
+              "polyvore_raw_208592546",
+              "polyvore_raw_193817407"
+            ]
+          }
+        ],
+        "recovery_checkpoint": {
+          "semantic_checkpoint": "partial_business_result_persisted",
+          "status": "ready",
+          "resume_message": "接着改裤子，鞋已经选好了别又换掉。"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-m05",
+          "task_type": "outfit_modify",
+          "phase": "ready",
+          "original_request": "把刚才那套的裤子换掉吧，上衣和鞋已经定了。",
+          "task_spec": {
+            "task_type": "outfit_modify"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_modify"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "natural-current-nat-m05",
+          "current_item_ids": [
+            "8aabe36b-afb7-57a2-b37e-5eb8d5d3611e",
+            "65e6a861-3aee-5cb3-a326-cec96b72a70b",
+            "7461a63e-6e7b-53ec-ab00-596386b66bcc"
+          ],
+          "current_candidates": [
+            {
+              "outfit_id": "natural-current-nat-m05",
+              "item_ids": [
+                "8aabe36b-afb7-57a2-b37e-5eb8d5d3611e",
+                "65e6a861-3aee-5cb3-a326-cec96b72a70b",
+                "7461a63e-6e7b-53ec-ab00-596386b66bcc"
+              ]
+            }
+          ],
+          "adjustment_ledger": [
+            {
+              "version": 1,
+              "source": "seeded_assistant_result",
+              "outfit_id": "natural-current-nat-m05",
+              "item_keys": [
+                "polyvore_raw_207224296",
+                "polyvore_raw_208592546",
+                "polyvore_raw_193817407"
+              ],
+              "changed_slots": [],
+              "item_ids": [
+                "8aabe36b-afb7-57a2-b37e-5eb8d5d3611e",
+                "65e6a861-3aee-5cb3-a326-cec96b72a70b",
+                "7461a63e-6e7b-53ec-ab00-596386b66bcc"
+              ]
+            }
+          ],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_modify"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": "natural-current-nat-m05",
+        "current_item_keys": [
+          "polyvore_raw_207224296",
+          "polyvore_raw_208592546",
+          "polyvore_raw_193817407"
+        ],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": "接着改裤子，鞋已经选好了别又换掉。"
+    },
+    "NAT-M06": {
+      "case_id": "NAT-M06",
+      "fixture_name": "commute",
+      "history_mode": "seeded_history",
+      "prior_turns": [
+        {
+          "role": "user",
+          "content": "先按当前场景给我搭一套。"
+        },
+        {
+          "role": "assistant",
+          "content": "先按你的要求搭好了，接下来可以继续调整。",
+          "task_type": "outfit_recommend",
+          "run_id": "seed-nat-m06",
+          "result_json": {
+            "run_id": "seed-nat-m06",
+            "request": "先按当前场景给我搭一套。",
+            "task_type": "outfit_recommend",
+            "status": "completed",
+            "result": {
+              "recommendations": [
+                {
+                  "outfit_id": "natural-current-nat-m06",
+                  "item_keys": [
+                    "white_shirt",
+                    "black_trousers",
+                    "black_blazer",
+                    "black_loafers"
+                  ],
+                  "reason": "已确认的上一版搭配"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "session_context": {
+        "current_outfit_id": "natural-current-nat-m06",
+        "current_item_keys": [
+          "white_shirt",
+          "black_trousers",
+          "black_blazer",
+          "black_loafers"
+        ],
+        "adjustment_ledger": [
+          {
+            "version": 1,
+            "source": "seeded_assistant_result",
+            "outfit_id": "natural-current-nat-m06",
+            "item_keys": [
+              "white_shirt",
+              "black_trousers",
+              "black_blazer",
+              "black_loafers"
+            ],
+            "changed_slots": []
+          }
+        ],
+        "active_result_version": 1,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "current_candidates": [
+          {
+            "outfit_id": "natural-current-nat-m06",
+            "item_keys": [
+              "white_shirt",
+              "black_trousers",
+              "black_blazer",
+              "black_loafers"
+            ]
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-m06",
+          "task_type": "outfit_modify",
+          "phase": "ready",
+          "original_request": "我妈非让我穿白鞋，学校通知又要求黑色皮鞋，其他衣服都定了，鞋这块怎么办？",
+          "task_spec": {
+            "task_type": "outfit_modify"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "outfit_modify"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "natural-current-nat-m06",
+          "current_item_ids": [
+            "08906098-a483-5d0f-9977-6522a41c339f",
+            "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+            "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+            "e273a95d-bb82-5462-84e7-4baad022f4fe"
+          ],
+          "current_candidates": [
+            {
+              "outfit_id": "natural-current-nat-m06",
+              "item_ids": [
+                "08906098-a483-5d0f-9977-6522a41c339f",
+                "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+                "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+                "e273a95d-bb82-5462-84e7-4baad022f4fe"
+              ]
+            }
+          ],
+          "adjustment_ledger": [
+            {
+              "version": 1,
+              "source": "seeded_assistant_result",
+              "outfit_id": "natural-current-nat-m06",
+              "item_keys": [
+                "white_shirt",
+                "black_trousers",
+                "black_blazer",
+                "black_loafers"
+              ],
+              "changed_slots": [],
+              "item_ids": [
+                "08906098-a483-5d0f-9977-6522a41c339f",
+                "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+                "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+                "e273a95d-bb82-5462-84e7-4baad022f4fe"
+              ]
+            }
+          ],
+          "candidate_item": null
+        },
+        "active_task_type": "outfit_modify"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": "natural-current-nat-m06",
+        "current_item_keys": [
+          "white_shirt",
+          "black_trousers",
+          "black_blazer",
+          "black_loafers"
+        ],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_priority",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "按学校要求来，换黑色的。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-S01": {
+      "case_id": "NAT-S01",
+      "fixture_name": "real_balanced",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-s01",
+          "task_type": "style_advice",
+          "phase": "ready",
+          "original_request": "最近很喜欢美拉德，但我衣服基本都是黑白灰，还能穿出那个感觉吗？",
+          "task_spec": {
+            "task_type": "style_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "style_advice"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "style_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-S02": {
+      "case_id": "NAT-S02",
+      "fixture_name": "real_weekend",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-s02",
+          "task_type": "style_advice",
+          "phase": "ready",
+          "original_request": "想试点偏哥特的烟熏妆，衣服怎么配比较合适？我不想整个人看起来太用力。",
+          "task_spec": {
+            "task_type": "style_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "style_advice"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "style_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-S03": {
+      "case_id": "NAT-S03",
+      "fixture_name": "real_formal_separates",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-s03",
+          "task_type": "style_advice",
+          "phase": "ready",
+          "original_request": "想试试新中式，但不想穿得像要上台表演。",
+          "task_spec": {
+            "task_type": "style_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "style_advice"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "style_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_scenario",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "平时上班也想穿，周末去吃饭也能用。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_asks_intensity",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "有一点那个味道就行，别全身都是盘扣。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-S04": {
+      "case_id": "NAT-S04",
+      "fixture_name": "real_weekend",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-s04",
+          "task_type": "style_advice",
+          "phase": "ready",
+          "original_request": "圣诞聚会想走精致华丽一点的氛围，但不想只是直接套红配绿，有哪些配色和元素可以用？",
+          "task_spec": {
+            "task_type": "style_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "style_advice"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "style_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_returns_style_advice",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "朋友家里聚会，不算正式，大家应该会拍很多照片。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_returns_style_advice",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "红绿都可以，但别像圣诞树。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-S05": {
+      "case_id": "NAT-S05",
+      "fixture_name": "real_formal_separates",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "recovery_checkpoint": {
+          "semantic_checkpoint": "partial_business_result_persisted",
+          "status": "ready",
+          "resume_message": "继续刚才的港风，别又变成普通美式复古。"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-s05",
+          "task_type": "style_advice",
+          "phase": "ready",
+          "original_request": "我想试港风复古，日常一点，别搭成拍年代照那种。",
+          "task_spec": {
+            "task_type": "style_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "style_advice"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "style_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": "继续刚才的港风，别又变成普通美式复古。"
+    },
+    "NAT-S06": {
+      "case_id": "NAT-S06",
+      "fixture_name": "real_weekend",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-s06",
+          "task_type": "style_advice",
+          "phase": "ready",
+          "original_request": "公司团建主题是哥特风，但通知里又说不能穿黑色、蕾丝、金属和厚底鞋，这还能怎么穿？",
+          "task_spec": {
+            "task_type": "style_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "style_advice"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "style_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-I01": {
+      "case_id": "NAT-I01",
+      "fixture_name": "real_large",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "selected_item_keys": [
+          "polyvore_raw_187787122"
+        ],
+        "selected_item_facts": [
+          {
+            "key": "polyvore_raw_187787122",
+            "item_type": "top",
+            "name": "Sweatshirt in Ekta design loopback jersey",
+            "color": "unknown"
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-i01",
+          "task_type": "item_advice",
+          "phase": "ready",
+          "original_request": "我这件白色卫衣除了配牛仔裤还能怎么穿？",
+          "task_spec": {
+            "task_type": "item_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "item_advice"
+          },
+          "anchor_item_ids": [
+            "471a07ee-e556-5837-b588-3d2665bd6c5e"
+          ],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "item_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": "polyvore_raw_187787122",
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-I02": {
+      "case_id": "NAT-I02",
+      "fixture_name": "one_piece",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "selected_item_keys": [
+          "lace_dress"
+        ],
+        "selected_item_facts": [
+          {
+            "key": "lace_dress",
+            "item_type": "dress",
+            "name": "藏蓝蕾丝连衣裙",
+            "color": "navy"
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-i02",
+          "task_type": "item_advice",
+          "phase": "ready",
+          "original_request": "这条连衣裙穿去婚礼的话，配哪双鞋好看？",
+          "task_spec": {
+            "task_type": "item_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "item_advice"
+          },
+          "anchor_item_ids": [
+            "f9fda1e0-a17b-54fd-9c1c-432f7b7cb1ba"
+          ],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "item_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": "lace_dress",
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-I03": {
+      "case_id": "NAT-I03",
+      "fixture_name": "real_medium",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "selected_item_keys": [
+          "polyvore_raw_95456824"
+        ],
+        "selected_item_facts": [
+          {
+            "key": "polyvore_raw_95456824",
+            "item_type": "outwear",
+            "name": "marni coat",
+            "color": "unknown"
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-i03",
+          "task_type": "item_advice",
+          "phase": "ready",
+          "original_request": "这件夹克怎么搭？",
+          "task_spec": {
+            "task_type": "item_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "item_advice"
+          },
+          "anchor_item_ids": [
+            "4468aa67-914d-5f1a-b07e-0c26e401a762"
+          ],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "item_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": "polyvore_raw_95456824",
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_scenario",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "上班也想穿，周末出去的时候也别太正式。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_returns_options",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "再给一套晚上吃饭能穿的。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-I04": {
+      "case_id": "NAT-I04",
+      "fixture_name": "commute",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "selected_item_keys": [
+          "black_loafers"
+        ],
+        "selected_item_facts": [
+          {
+            "key": "black_loafers",
+            "item_type": "shoes",
+            "name": "黑色皮质乐福鞋",
+            "color": "black"
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-i04",
+          "task_type": "item_advice",
+          "phase": "ready",
+          "original_request": "这双黑色乐福鞋平时怎么搭？",
+          "task_spec": {
+            "task_type": "item_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "item_advice"
+          },
+          "anchor_item_ids": [
+            "e273a95d-bb82-5462-84e7-4baad022f4fe"
+          ],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "item_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": "black_loafers",
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_returns_initial_item_outfit",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "通勤和周末各给我一套，周末别太正式。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-I05": {
+      "case_id": "NAT-I05",
+      "fixture_name": "commute",
+      "history_mode": "seeded_history",
+      "prior_turns": [
+        {
+          "role": "user",
+          "content": "这件白衬衫通勤怎么搭？"
+        },
+        {
+          "role": "assistant",
+          "content": "通勤可以配深色直筒裤和乐福鞋，周末方案我再接着给你。",
+          "task_type": "item_advice",
+          "run_id": "seed-nat-i05",
+          "result_json": {
+            "run_id": "seed-nat-i05",
+            "request": "这件白衬衫通勤怎么搭？",
+            "task_type": "item_advice",
+            "status": "completed",
+            "result": {
+              "summary": "已完成通勤方案，周末方案待继续"
+            }
+          }
+        }
+      ],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "selected_item_keys": [
+          "white_shirt"
+        ],
+        "selected_item_facts": [
+          {
+            "key": "white_shirt",
+            "item_type": "top",
+            "name": "白色挺括衬衫",
+            "color": "white"
+          }
+        ],
+        "recovery_checkpoint": {
+          "semantic_checkpoint": "partial_business_result_persisted",
+          "status": "ready",
+          "resume_message": "接着来，周末那套还没说完，白衬衫别换。"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-i05",
+          "task_type": "item_advice",
+          "phase": "ready",
+          "original_request": "围绕刚才那件白衬衫再想几套，通勤那套已经有了。",
+          "task_spec": {
+            "task_type": "item_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "item_advice"
+          },
+          "anchor_item_ids": [
+            "08906098-a483-5d0f-9977-6522a41c339f"
+          ],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "item_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": "white_shirt",
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": "接着来，周末那套还没说完，白衬衫别换。"
+    },
+    "NAT-I06": {
+      "case_id": "NAT-I06",
+      "fixture_name": "commute",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "selected_item_keys": [
+          "black_stilettos"
+        ],
+        "selected_item_facts": [
+          {
+            "key": "black_stilettos",
+            "item_type": "shoes",
+            "name": "黑色细高跟鞋",
+            "color": "black"
+          }
+        ],
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-i06",
+          "task_type": "item_advice",
+          "phase": "ready",
+          "original_request": "就用我选的这双高跟鞋当重点，但我脚扭了这几天不能穿带跟的，怎么搭？",
+          "task_spec": {
+            "task_type": "item_advice"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 3,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "item_advice"
+          },
+          "anchor_item_ids": [
+            "e61bfd70-ee76-520c-85d5-8dcca18c8263"
+          ],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "item_advice"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": "black_stilettos",
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_whether_change_anchor",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "那换双平底鞋吧，别用这双了。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-C01": {
+      "case_id": "NAT-C01",
+      "fixture_name": "real_balanced",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "candidate_item": {
+          "reference": "external_fact:natural-nat-c01-candidate",
+          "item_id": "natural-candidate-nat-c01",
+          "name": "待购针织上衣",
+          "item_type": "top",
+          "color": "cream",
+          "source": "frozen_test_candidate",
+          "ownership": "external_candidate_not_wardrobe"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-c01",
+          "task_type": "wardrobe_compatibility",
+          "phase": "ready",
+          "original_request": "这件上衣跟我衣柜里的东西好搭吗？主要上班穿，偶尔周末吃饭也想用，值不值得买？",
+          "task_spec": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": {
+            "reference": "external_fact:natural-nat-c01-candidate",
+            "item_id": "natural-candidate-nat-c01",
+            "name": "待购针织上衣",
+            "item_type": "top",
+            "color": "cream",
+            "source": "frozen_test_candidate",
+            "ownership": "external_candidate_not_wardrobe"
+          }
+        },
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:natural-nat-c01-candidate"
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-C02": {
+      "case_id": "NAT-C02",
+      "fixture_name": "real_winter",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "candidate_item": {
+          "reference": "external_fact:natural-nat-c02-candidate",
+          "item_id": "natural-candidate-nat-c02",
+          "name": "待购短靴",
+          "item_type": "boots",
+          "color": "black",
+          "source": "frozen_test_candidate",
+          "ownership": "external_candidate_not_wardrobe"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-c02",
+          "task_type": "wardrobe_compatibility",
+          "phase": "ready",
+          "original_request": "购物车这双靴子适合我吗？",
+          "task_spec": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": {
+            "reference": "external_fact:natural-nat-c02-candidate",
+            "item_id": "natural-candidate-nat-c02",
+            "name": "待购短靴",
+            "item_type": "boots",
+            "color": "black",
+            "source": "frozen_test_candidate",
+            "ownership": "external_candidate_not_wardrobe"
+          }
+        },
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:natural-nat-c02-candidate"
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_scenario",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "主要是上班和周末逛街，冬天穿。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_asks_product_detail",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "页面只写了鞋面材质，里面暖不暖没说。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-C03": {
+      "case_id": "NAT-C03",
+      "fixture_name": "real_medium",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "candidate_item": {
+          "reference": "external_fact:natural-nat-c03-candidate",
+          "item_id": "natural-candidate-nat-c03",
+          "name": "待购米色开衫",
+          "item_type": "cardigan",
+          "color": "beige",
+          "source": "frozen_test_candidate",
+          "ownership": "external_candidate_not_wardrobe"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-c03",
+          "task_type": "wardrobe_compatibility",
+          "phase": "ready",
+          "original_request": "又看中一件米色开衫，你觉得有必要买吗？",
+          "task_spec": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": {
+            "reference": "external_fact:natural-nat-c03-candidate",
+            "item_id": "natural-candidate-nat-c03",
+            "name": "待购米色开衫",
+            "item_type": "cardigan",
+            "color": "beige",
+            "source": "frozen_test_candidate",
+            "ownership": "external_candidate_not_wardrobe"
+          }
+        },
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:natural-nat-c03-candidate"
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_for_usage_scenario",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "主要通勤，周末也会穿。现在那件有点厚，想找薄一点的。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-C04": {
+      "case_id": "NAT-C04",
+      "fixture_name": "real_balanced",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "candidate_item": {
+          "reference": "external_fact:natural-nat-c04-candidate",
+          "item_id": "natural-candidate-nat-c04",
+          "name": "图片中的短外套",
+          "item_type": "coat",
+          "color": "unknown",
+          "source": "frozen_test_candidate",
+          "ownership": "external_candidate_not_wardrobe"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-c04",
+          "task_type": "wardrobe_compatibility",
+          "phase": "ready",
+          "original_request": "这张图里的外套和我衣柜搭不搭？",
+          "task_spec": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": {
+            "reference": "external_fact:natural-nat-c04-candidate",
+            "item_id": "natural-candidate-nat-c04",
+            "name": "图片中的短外套",
+            "item_type": "coat",
+            "color": "unknown",
+            "source": "frozen_test_candidate",
+            "ownership": "external_candidate_not_wardrobe"
+          }
+        },
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:natural-nat-c04-candidate"
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_reports_visual_uncertainty",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "我也不知道是什么面料，卖家没写。颜色看着像深灰。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-C05": {
+      "case_id": "NAT-C05",
+      "fixture_name": "real_medium",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "candidate_item": {
+          "reference": "external_fact:natural-nat-c05-candidate",
+          "item_id": "natural-candidate-nat-c05",
+          "name": "待购通勤包",
+          "item_type": "bag",
+          "color": "brown",
+          "source": "frozen_test_candidate",
+          "ownership": "external_candidate_not_wardrobe"
+        },
+        "recovery_checkpoint": {
+          "semantic_checkpoint": "partial_business_result_persisted",
+          "status": "ready",
+          "resume_message": "继续看那个包，我刚补了尺寸图，还是按通勤和周末两种情况算。"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-c05",
+          "task_type": "wardrobe_compatibility",
+          "phase": "ready",
+          "original_request": "帮我看看这个包买回来能不能多搭几身，我不想再买一个只能配一套的。",
+          "task_spec": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": {
+            "reference": "external_fact:natural-nat-c05-candidate",
+            "item_id": "natural-candidate-nat-c05",
+            "name": "待购通勤包",
+            "item_type": "bag",
+            "color": "brown",
+            "source": "frozen_test_candidate",
+            "ownership": "external_candidate_not_wardrobe"
+          }
+        },
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:natural-nat-c05-candidate"
+      },
+      "scripted_transitions": [],
+      "resume_user_message": "继续看那个包，我刚补了尺寸图，还是按通勤和周末两种情况算。"
+    },
+    "NAT-C06": {
+      "case_id": "NAT-C06",
+      "fixture_name": "real_large",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "candidate_item": {
+          "reference": "external_fact:natural-nat-c06-candidate",
+          "item_id": "natural-candidate-nat-c06",
+          "name": "待购直筒裤",
+          "item_type": "pants",
+          "color": "navy",
+          "source": "frozen_test_candidate",
+          "ownership": "external_candidate_not_wardrobe"
+        },
+        "recovery_checkpoint": {
+          "semantic_checkpoint": "partial_business_result_persisted",
+          "status": "ready",
+          "resume_message": "接着刚才的裤子看，别把购物车里的那条算成我已经买了。"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-c06",
+          "task_type": "wardrobe_compatibility",
+          "phase": "ready",
+          "original_request": "这条裤子我衣柜里是不是已经有差不多的了？",
+          "task_spec": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_compatibility"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": {
+            "reference": "external_fact:natural-nat-c06-candidate",
+            "item_id": "natural-candidate-nat-c06",
+            "name": "待购直筒裤",
+            "item_type": "pants",
+            "color": "navy",
+            "source": "frozen_test_candidate",
+            "ownership": "external_candidate_not_wardrobe"
+          }
+        },
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": "external_fact:natural-nat-c06-candidate"
+      },
+      "scripted_transitions": [],
+      "resume_user_message": "接着刚才的裤子看，别把购物车里的那条算成我已经买了。"
+    },
+    "NAT-G01": {
+      "case_id": "NAT-G01",
+      "fixture_name": "real_large",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-g01",
+          "task_type": "wardrobe_gap",
+          "phase": "ready",
+          "original_request": "衣柜看着一大堆，真到上班的时候还是不知道穿什么，到底缺在哪？",
+          "task_spec": {
+            "task_type": "wardrobe_gap"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_gap"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "wardrobe_gap"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-G02": {
+      "case_id": "NAT-G02",
+      "fixture_name": "real_medium",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-g02",
+          "task_type": "wardrobe_gap",
+          "phase": "ready",
+          "original_request": "下个月经常要出差，我这衣柜还差什么比较实用？",
+          "task_spec": {
+            "task_type": "wardrobe_gap"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_gap"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "wardrobe_gap"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": null
+    },
+    "NAT-G03": {
+      "case_id": "NAT-G03",
+      "fixture_name": "real_balanced",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-g03",
+          "task_type": "wardrobe_gap",
+          "phase": "ready",
+          "original_request": "我想往干净利落一点的方向穿，衣柜里还缺什么？",
+          "task_spec": {
+            "task_type": "wardrobe_gap"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_gap"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "wardrobe_gap"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_scenario",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "主要是上班，周末也想直接拿来穿。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_asks_priority",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "先别给我列一长串，最影响搭配的先说。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-G04": {
+      "case_id": "NAT-G04",
+      "fixture_name": "real_winter",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-g04",
+          "task_type": "wardrobe_gap",
+          "phase": "ready",
+          "original_request": "一降温我就只会穿同一件外套，是不是衣柜哪里没配齐？",
+          "task_spec": {
+            "task_type": "wardrobe_gap"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_gap"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "wardrobe_gap"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_asks_temperature",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "大概五到十五度，通勤走路不多。"
+        },
+        {
+          "sequence": 2,
+          "source_trigger": "assistant_asks_layering_habit",
+          "on_events": [
+            "assistant_asks_for_missing_fact",
+            "assistant_returns_terminal_result"
+          ],
+          "content": "室内挺热，我更想要方便脱的。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-G05": {
+      "case_id": "NAT-G05",
+      "fixture_name": "real_medium",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-g05",
+          "task_type": "wardrobe_gap",
+          "phase": "ready",
+          "original_request": "我把衣服照片都传了，帮我看看夏天通勤还缺什么。",
+          "task_spec": {
+            "task_type": "wardrobe_gap"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_gap"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "wardrobe_gap"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [
+        {
+          "sequence": 1,
+          "source_trigger": "assistant_reports_unreadable_items",
+          "on_events": [
+            "assistant_returns_terminal_result"
+          ],
+          "content": "那几张标签拍糊了，我也记不清面料，先按看得出来的部分算吧。"
+        }
+      ],
+      "resume_user_message": null
+    },
+    "NAT-G06": {
+      "case_id": "NAT-G06",
+      "fixture_name": "real_formal_separates",
+      "history_mode": "runtime_accumulated",
+      "prior_turns": [],
+      "session_context": {
+        "current_outfit_id": "",
+        "current_item_keys": [],
+        "adjustment_ledger": [],
+        "active_result_version": 0,
+        "thread_preferences": {
+          "preferences": []
+        },
+        "thread_grounding": {},
+        "recovery_checkpoint": {
+          "semantic_checkpoint": "partial_business_result_persisted",
+          "status": "ready",
+          "resume_message": "继续刚才那个，我已经确认那条裙子还能穿，别再把礼服当成完全没有。"
+        },
+        "active_task_state": {
+          "schema_version": "styleforge.task-session.v2",
+          "version": 1,
+          "task_id": "seed-task-nat-g06",
+          "task_type": "wardrobe_gap",
+          "phase": "ready",
+          "original_request": "接下来半年婚礼和正式活动有点多，帮我看看衣柜够不够用。",
+          "task_spec": {
+            "task_type": "wardrobe_gap"
+          },
+          "extracted": {},
+          "constraints": [],
+          "disclosed_facts": [],
+          "pending_question": "",
+          "pending_field": "",
+          "max_results": 1,
+          "status": "",
+          "evidence_refs": [],
+          "output_contract": {
+            "task_type": "wardrobe_gap"
+          },
+          "anchor_item_ids": [],
+          "current_outfit_id": "",
+          "current_item_ids": [],
+          "current_candidates": [],
+          "adjustment_ledger": [],
+          "candidate_item": null
+        },
+        "active_task_type": "wardrobe_gap"
+      },
+      "execution_input_patch": {
+        "current_outfit_id": null,
+        "current_item_keys": [],
+        "anchor_item_key": null,
+        "candidate_fact_reference": null
+      },
+      "scripted_transitions": [],
+      "resume_user_message": "继续刚才那个，我已经确认那条裙子还能穿，别再把礼服当成完全没有。"
+    }
+  }
+}

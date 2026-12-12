@@ -1,0 +1,3512 @@
+{
+  "schema_version": "styleforge.benchmark-v1.pilot-artifacts.v1",
+  "closet_snapshots": [
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "real_formal_separates",
+      "user_id": "eval-real-formal-separates",
+      "purpose": "真实上下装、平底鞋、高跟鞋和外套组成的正式衣柜",
+      "items": [
+        {
+          "item_key": "polyvore_raw_101427198",
+          "item_id": "9baa9dea-5169-53b8-a7d4-313d929f6364",
+          "dataset_item_id": "101427198",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Stella McCartney black lace macramé top",
+          "color": "black",
+          "description": "Long sleeves. Flesh color lining. Invisible zip fastening at the back. Composition: 100% polyester. Lining: 75% acetate, 25% soie.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/101427198.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_102279547",
+          "item_id": "3fc5154e-85c1-57f7-aa57-ab5ec400318b",
+          "dataset_item_id": "102279547",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "aldo madice earrings",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/102279547.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_107985180",
+          "item_id": "765ffdfe-01c4-504d-b61c-590b86289cbe",
+          "dataset_item_id": "107985180",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "womens leather jackets red valentino",
+          "color": "red",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/107985180.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_108060574",
+          "item_id": "249abfda-9a1e-52d4-9ebe-cd37ea9841dd",
+          "dataset_item_id": "108060574",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Fendi White and black patent leather 'Sandalo' flower sandals",
+          "color": "black",
+          "description": "If it's fabulous, it must be Fendi! Proving their mastery of mixed media design, these floral pumps are all you need to make a smashing entrance.  Patent leather upper.  Rounded peep toe.  Flower at vamp.  Leather lining.  Leather sole.  4'' Heel.  All measurements are approximate.  Leather; Italy;",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/108060574.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_109380874",
+          "item_id": "985317bb-d6b4-501e-9291-73a8c8fde79f",
+          "dataset_item_id": "109380874",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "kara ross crystallized 14kt gold",
+          "color": "gold",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/109380874.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_132037772",
+          "item_id": "92e35aaa-982e-5dec-8d3d-7d94e6e8b8a3",
+          "dataset_item_id": "132037772",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Gucci Leather and suede sandals",
+          "color": "brown",
+          "description": "A key style from the runway, Gucci's sandals have been crafted in Italy from light-brown suede with a supportive wrap-around leather ankle strap. Wear yours with summery dresses - they work with everything from bright prints to chambray. Shown here with: Aurélie Bidermann Cuff, Ashley Pittman Bangles, J.W.Anderson Tote, Gucci Dress.. Wooden heel measures approximately 120mm/ 5 inches.. Light-brown suede and leather.. Buckle-fastening ankle strap.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/132037772.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_137612937",
+          "item_id": "77b10176-5d1f-555d-99f1-e862457d7a8e",
+          "dataset_item_id": "137612937",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Abercrombie & Fitch Tiered Shell",
+          "color": "red",
+          "description": "Designed with an easy fit through the body, silky fabric with a tiered hem, keyhole back detail with a single button closure, Easy Fit, Imported",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/137612937.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_138365719",
+          "item_id": "39d9d968-1afb-51a0-bbff-48edd384c4c7",
+          "dataset_item_id": "138365719",
+          "source": "polyvore",
+          "item_type": "eyewear",
+          "main_category": "sunglasses",
+          "name": "wildfox chaton sunglasses",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/138365719.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_138881753",
+          "item_id": "eb91009f-a7e8-5657-b0ff-c05ac0221371",
+          "dataset_item_id": "138881753",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "Abercrombie & Fitch Checked Skimmer Pants",
+          "color": "unknown",
+          "description": "Skinny through the leg with a cropped length, all-over pattern and front pockets, Imported",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/138881753.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_140214742",
+          "item_id": "83ccdd34-24ac-5cbf-8342-9847269fc780",
+          "dataset_item_id": "140214742",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "draper james overlook bag",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/140214742.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_185752088",
+          "item_id": "c0bd54f3-1c54-5cbc-959a-b73c476bd205",
+          "dataset_item_id": "185752088",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "michael kors selma bag",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/185752088.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_193817407",
+          "item_id": "7461a63e-6e7b-53ec-ab00-596386b66bcc",
+          "dataset_item_id": "193817407",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Jimmy Choo Black Suede Lucy Flats",
+          "color": "black",
+          "description": "Suede ballerina flats in black. Pointed toe. Adjustable ankle strap with pin-buckle fastening. Leather sole in beige. Tonal stitching.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/193817407.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_194059150",
+          "item_id": "0094bcda-5ec9-5f49-b666-50a773cf14e2",
+          "dataset_item_id": "194059150",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Gap Women Faux Suede Loafers",
+          "color": "unknown",
+          "description": "Designed exclusively for Factory Stores.  Faux suede upper.  Rounded toe.  Penny loafer style detailing over vamp.  Lightly padded insole.  Stacked heel.  Faux leather",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/194059150.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_196880714",
+          "item_id": "f580709d-9ee0-52b5-8d3f-45170db3d30d",
+          "dataset_item_id": "196880714",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "J.Crew Destroyed Broken-In Boyfriend Jean",
+          "color": "unknown",
+          "description": "See this and similar J.Crew boyfriend jeans - The jean of the season-easy and broken-in, with just the right amount of slouch. Handsanded, beaten-in and patched...",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/196880714.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_199402566",
+          "item_id": "32f34941-8e1a-5fb7-9887-fa15193da4ea",
+          "dataset_item_id": "199402566",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "michael kors jet set travel",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/199402566.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_199651860",
+          "item_id": "5210ec6a-a5ce-5c37-843e-9eae4a874229",
+          "dataset_item_id": "199651860",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Slit Floral Embroidered Striped Shirt Stripe",
+          "color": "red",
+          "description": "Shop for Slit Floral Embroidered Striped Shirt at ZAFUL. Free Shipping And Affordable Prices.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/199651860.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_200002806",
+          "item_id": "ea1d50b9-7ab0-52c2-9b54-d8ca29645e71",
+          "dataset_item_id": "200002806",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "acne studios mock leather moto",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/200002806.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_200003654",
+          "item_id": "5b6bf3b6-b473-57d0-9e5a-1f54911c4b4b",
+          "dataset_item_id": "200003654",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "oscar de la renta large",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/200003654.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_203215884",
+          "item_id": "437c5b7e-11cc-54a6-8f42-ed282c4c4b70",
+          "dataset_item_id": "203215884",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "White Women's Cotton and Linen Canvas Loose Pocketed Shirt",
+          "color": "white",
+          "description": "Make a bold statement with this cotton and linen blend shirt loaded with wide pockets, a marked button placket, fitted wristbands and elegant accents.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/203215884.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_203409749",
+          "item_id": "d514252c-4ec2-5e0b-8dec-87a622fc1e52",
+          "dataset_item_id": "203409749",
+          "source": "polyvore",
+          "item_type": "hats",
+          "main_category": "hats",
+          "name": "preowned 1980s kokin black leather",
+          "color": "black",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/203409749.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_207224296",
+          "item_id": "8aabe36b-afb7-57a2-b37e-5eb8d5d3611e",
+          "dataset_item_id": "207224296",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "See-Through Layered Ruffles Top White",
+          "color": "white",
+          "description": "Shop for See-Through Layered Ruffles Top at ZAFUL. Free Shipping And Affordable Prices.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/207224296.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_207255990",
+          "item_id": "57060178-8597-5085-bc76-a084796065b0",
+          "dataset_item_id": "207255990",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "spiral wrap bracelet on sale",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/207255990.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_208592546",
+          "item_id": "65e6a861-3aee-5cb3-a326-cec96b72a70b",
+          "dataset_item_id": "208592546",
+          "source": "polyvore",
+          "item_type": "skirt",
+          "main_category": "bottoms",
+          "name": "Blugirl jacquard check skirt",
+          "color": "black",
+          "description": "Black cotton blend jacquard check skirt from Blugirl.  Size: 44.  Gender: Female.  Material: Cotton/Polyester.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/208592546.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_96844260",
+          "item_id": "8df8239a-ed7d-576b-a747-8062ac3880a8",
+          "dataset_item_id": "96844260",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "Pied a Terre Slim leg trousers",
+          "color": "unknown",
+          "description": "A perfect trouser which falls neatly around the ankles has the most effortless chic look one could go for.  Wear them to the office with a printed blouse or a scoop neck tee for a more slouchy approach.  These trousers are very much on trend.  100% Polyester.  Machine Wash 40°C.  Care Instructions Care Instructions: Machine Wash 40°C.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/96844260.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_97984436",
+          "item_id": "29dbcafb-6d49-56c2-bd76-240560c1e6c0",
+          "dataset_item_id": "97984436",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "nancy gonzalez crocodile small flap",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/97984436.jpg"
+        }
+      ],
+      "snapshot_id": "closet-real_formal_separates-bbe8cd71a714145c",
+      "sha256": "bbe8cd71a714145c961b32204d353b37e5d26e9d60d20a2c4de02a69030cea61"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "real_weekend",
+      "user_id": "eval-real-weekend",
+      "purpose": "连衣裙衣柜加入真实周末单品，验证跨套装组合",
+      "items": [
+        {
+          "item_key": "polyvore_raw_107132140",
+          "item_id": "07ebb94a-ce88-5863-9a7b-af5ce057c492",
+          "dataset_item_id": "107132140",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "bourne sabrina shoe in grey",
+          "color": "grey",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/107132140.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_109652248",
+          "item_id": "0bae9b53-eedc-595c-8cdc-a7b6e2500300",
+          "dataset_item_id": "109652248",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "fiorelli gold hoop spike earrings",
+          "color": "gold",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/109652248.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_109743783",
+          "item_id": "6adf0091-1761-5a8c-b4ca-3478e40105e4",
+          "dataset_item_id": "109743783",
+          "source": "polyvore",
+          "item_type": "dress",
+          "main_category": "all-body",
+          "name": "jdc london hoxton maxi dress",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/109743783.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_151616863",
+          "item_id": "de37c10c-65ad-5583-be95-3c5697334f52",
+          "dataset_item_id": "151616863",
+          "source": "polyvore",
+          "item_type": "dress",
+          "main_category": "all-body",
+          "name": "equipment racquel silk slip dress",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/151616863.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_189174949",
+          "item_id": "9197d2b0-6968-5efd-adc3-75811605f315",
+          "dataset_item_id": "189174949",
+          "source": "polyvore",
+          "item_type": "accessory",
+          "main_category": "accessories",
+          "name": "wedding small flower hair accessory",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/189174949.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_192792274",
+          "item_id": "f3ed3956-ee12-50d6-8e71-8bae8e7c728c",
+          "dataset_item_id": "192792274",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "ct tw diamond oval-x bracelet",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/192792274.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_193047150",
+          "item_id": "c3ab7167-3d0b-5921-b70b-7fc20c773fcd",
+          "dataset_item_id": "193047150",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "anissa kermiche trio noir diamond",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/193047150.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_196030328",
+          "item_id": "ec41b5b7-2517-5941-8fbb-e88a9ac1cc94",
+          "dataset_item_id": "196030328",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "eddie borgo chet minaudiere leather-trimmed",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/196030328.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_196144884",
+          "item_id": "e27a31e6-c589-5021-bf3c-a6cf2bda207b",
+          "dataset_item_id": "196144884",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Jushee Women's Closed Pointed Toe Stiletto High Heels for Wedding Dres...",
+          "color": "unknown",
+          "description": "Jushee Women's Closed Pointed Toe Stiletto High Heels for Wedding Dress Pumps: Free UK Shipping on Eligible Orders and Free 30-Day Returns on Selected Fashion Items Sold or Fulfilled by Amazon.co.uk",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/196144884.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_201181532",
+          "item_id": "0d2568e6-96dd-52bf-b541-3ddc9d672537",
+          "dataset_item_id": "201181532",
+          "source": "polyvore",
+          "item_type": "dress",
+          "main_category": "all-body",
+          "name": "topshop crochet lace trim mini",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/201181532.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_202458704",
+          "item_id": "0d1ff583-36bf-50cb-84ce-e850ba4f4ea2",
+          "dataset_item_id": "202458704",
+          "source": "polyvore",
+          "item_type": "eyewear",
+          "main_category": "sunglasses",
+          "name": "prada pr 51ss round sunglasses",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/202458704.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_207483977",
+          "item_id": "4625926f-abf6-55cf-b88d-759a8b0cba1d",
+          "dataset_item_id": "207483977",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "pre-owned hermes tangerine ostrich exotic",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/207483977.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_209557897",
+          "item_id": "1c19f915-76be-5d53-b746-04860742917e",
+          "dataset_item_id": "209557897",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "gianvito rossi sandals",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/209557897.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_95456824",
+          "item_id": "4468aa67-914d-5f1a-b07e-0c26e401a762",
+          "dataset_item_id": "95456824",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "marni coat",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/95456824.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_99621687",
+          "item_id": "100822c4-b406-5341-b5c4-20bad7adc53c",
+          "dataset_item_id": "99621687",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "zandra rhodes godiva bag in",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/99621687.jpg"
+        }
+      ],
+      "snapshot_id": "closet-real_weekend-b0cde9c7cf51b763",
+      "sha256": "b0cde9c7cf51b76376eaf6a63b4a926f018a3043f072213d5e6f2a6288abdd0a"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "rain",
+      "user_id": "eval-fixture-rain",
+      "purpose": "验证降雨事实对防水、防滑和分层的影响",
+      "items": [
+        {
+          "item_key": "black_trousers",
+          "item_id": "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+          "dataset_item_id": "fixture:black_trousers",
+          "source": "eval_fixture",
+          "item_type": "pants",
+          "main_category": "pants",
+          "name": "黑色直筒西裤",
+          "color": "black",
+          "description": "通勤正式下装",
+          "features": [
+            "formal",
+            "minimal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "blue_jeans",
+          "item_id": "557261d3-b17e-5d90-ba15-77de5383c020",
+          "dataset_item_id": "fixture:blue_jeans",
+          "source": "eval_fixture",
+          "item_type": "pants",
+          "main_category": "pants",
+          "name": "深蓝直筒牛仔裤",
+          "color": "blue",
+          "description": "日常耐穿长裤",
+          "features": [
+            "casual",
+            "durable"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "knit_top",
+          "item_id": "75c24620-2f8f-5416-b4b2-27f90dea9845",
+          "dataset_item_id": "fixture:knit_top",
+          "source": "eval_fixture",
+          "item_type": "top",
+          "main_category": "top",
+          "name": "灰色细针织上衣",
+          "color": "gray",
+          "description": "适合降温和叠穿",
+          "features": [
+            "warm",
+            "minimal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "rain_boots",
+          "item_id": "b81649b7-c0b2-53fc-9d14-7db1a698e75a",
+          "dataset_item_id": "fixture:rain_boots",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "黑色防水短靴",
+          "color": "black",
+          "description": "带缓震鞋垫和支撑鞋底的雨天防水防滑步行短靴",
+          "features": [
+            "waterproof",
+            "non_slip",
+            "cushioned",
+            "supportive"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "raincoat",
+          "item_id": "2a3feec5-075f-5bec-b604-7ca8c10166a7",
+          "dataset_item_id": "fixture:raincoat",
+          "source": "eval_fixture",
+          "item_type": "outwear",
+          "main_category": "outwear",
+          "name": "深蓝轻量防雨外套",
+          "color": "navy",
+          "description": "雨天轻量防护层",
+          "features": [
+            "waterproof",
+            "windproof"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "tote",
+          "item_id": "4f398cab-91d5-50b6-afdb-711985c501b1",
+          "dataset_item_id": "fixture:tote",
+          "source": "eval_fixture",
+          "item_type": "bag",
+          "main_category": "bag",
+          "name": "棕色通勤托特包",
+          "color": "brown",
+          "description": "可容纳电脑的通勤包",
+          "features": [
+            "practical",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "trench",
+          "item_id": "0fbb83a0-8b01-5101-ba16-56ccce5221f6",
+          "dataset_item_id": "fixture:trench",
+          "source": "eval_fixture",
+          "item_type": "outwear",
+          "main_category": "outwear",
+          "name": "卡其色短风衣",
+          "color": "beige",
+          "description": "通勤防风外套",
+          "features": [
+            "windproof",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "white_shirt",
+          "item_id": "08906098-a483-5d0f-9977-6522a41c339f",
+          "dataset_item_id": "fixture:white_shirt",
+          "source": "eval_fixture",
+          "item_type": "top",
+          "main_category": "top",
+          "name": "白色挺括衬衫",
+          "color": "white",
+          "description": "通勤基础款，利落挺括",
+          "features": [
+            "minimal",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "white_sneakers",
+          "item_id": "4cbc3f53-1415-51e9-964b-c6eaea2a7095",
+          "dataset_item_id": "fixture:white_sneakers",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "白色防滑运动鞋",
+          "color": "white",
+          "description": "日常轻量运动鞋",
+          "features": [
+            "casual",
+            "non_slip"
+          ],
+          "relative_image_path": ""
+        }
+      ],
+      "snapshot_id": "closet-rain-8cfa1816527adc7e",
+      "sha256": "8cfa1816527adc7ee084a12f561c48b9300fb9fd9c8f7aeee6bfe52211ef9122"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "no_solution",
+      "user_id": "eval-fixture-no-solution",
+      "purpose": "验证缺少核心槽位时诚实返回无解",
+      "items": [
+        {
+          "item_key": "clutch",
+          "item_id": "21e12fe7-19b9-50b6-93ba-b210b30d341a",
+          "dataset_item_id": "fixture:clutch",
+          "source": "eval_fixture",
+          "item_type": "bag",
+          "main_category": "bag",
+          "name": "银色小号手拿包",
+          "color": "silver",
+          "description": "正式活动小包",
+          "features": [
+            "wedding",
+            "elegant"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "pearl_earrings",
+          "item_id": "3a755700-9b0f-5b25-aaa8-a35404851938",
+          "dataset_item_id": "fixture:pearl_earrings",
+          "source": "eval_fixture",
+          "item_type": "earrings",
+          "main_category": "earrings",
+          "name": "小颗珍珠耳钉",
+          "color": "white",
+          "description": "低调正式配饰",
+          "features": [
+            "wedding",
+            "minimal"
+          ],
+          "relative_image_path": ""
+        }
+      ],
+      "snapshot_id": "closet-no_solution-d555b22bfd243b1e",
+      "sha256": "d555b22bfd243b1ee060a01940626e0623d720945ff77521bba1222e8374ea44"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "commute",
+      "user_id": "eval-fixture-commute",
+      "purpose": "验证通勤、正式度和舒适度",
+      "items": [
+        {
+          "item_key": "black_blazer",
+          "item_id": "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+          "dataset_item_id": "fixture:black_blazer",
+          "source": "eval_fixture",
+          "item_type": "outwear",
+          "main_category": "outwear",
+          "name": "黑色合身西装外套",
+          "color": "black",
+          "description": "正式场合结构化外套",
+          "features": [
+            "formal",
+            "tailored"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "black_loafers",
+          "item_id": "e273a95d-bb82-5462-84e7-4baad022f4fe",
+          "dataset_item_id": "fixture:black_loafers",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "黑色皮质乐福鞋",
+          "color": "black",
+          "description": "适合久站的低跟通勤鞋",
+          "features": [
+            "comfortable",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "black_stilettos",
+          "item_id": "e61bfd70-ee76-520c-85d5-8dcca18c8263",
+          "dataset_item_id": "fixture:black_stilettos",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "黑色细高跟鞋",
+          "color": "black",
+          "description": "正式场合细高跟鞋",
+          "features": [
+            "formal",
+            "high_heel"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "black_trousers",
+          "item_id": "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+          "dataset_item_id": "fixture:black_trousers",
+          "source": "eval_fixture",
+          "item_type": "pants",
+          "main_category": "pants",
+          "name": "黑色直筒西裤",
+          "color": "black",
+          "description": "通勤正式下装",
+          "features": [
+            "formal",
+            "minimal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "midi_skirt",
+          "item_id": "495f9dfe-4162-52ed-876b-5ad3321c7a6e",
+          "dataset_item_id": "fixture:midi_skirt",
+          "source": "eval_fixture",
+          "item_type": "skirt",
+          "main_category": "skirt",
+          "name": "灰色中长半身裙",
+          "color": "gray",
+          "description": "适合通勤的中长裙",
+          "features": [
+            "elegant",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "nude_pumps",
+          "item_id": "a892158f-091c-5fb9-8919-2d92e92970af",
+          "dataset_item_id": "fixture:nude_pumps",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "裸色低跟尖头鞋",
+          "color": "beige",
+          "description": "婚礼和正式场合低跟鞋",
+          "features": [
+            "elegant",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "silk_blouse",
+          "item_id": "27f447d6-4158-5b09-9cc3-178825cbd196",
+          "dataset_item_id": "fixture:silk_blouse",
+          "source": "eval_fixture",
+          "item_type": "top",
+          "main_category": "top",
+          "name": "米白真丝衬衫",
+          "color": "ivory",
+          "description": "轻薄优雅的通勤上衣",
+          "features": [
+            "elegant",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "tote",
+          "item_id": "4f398cab-91d5-50b6-afdb-711985c501b1",
+          "dataset_item_id": "fixture:tote",
+          "source": "eval_fixture",
+          "item_type": "bag",
+          "main_category": "bag",
+          "name": "棕色通勤托特包",
+          "color": "brown",
+          "description": "可容纳电脑的通勤包",
+          "features": [
+            "practical",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "trench",
+          "item_id": "0fbb83a0-8b01-5101-ba16-56ccce5221f6",
+          "dataset_item_id": "fixture:trench",
+          "source": "eval_fixture",
+          "item_type": "outwear",
+          "main_category": "outwear",
+          "name": "卡其色短风衣",
+          "color": "beige",
+          "description": "通勤防风外套",
+          "features": [
+            "windproof",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "white_shirt",
+          "item_id": "08906098-a483-5d0f-9977-6522a41c339f",
+          "dataset_item_id": "fixture:white_shirt",
+          "source": "eval_fixture",
+          "item_type": "top",
+          "main_category": "top",
+          "name": "白色挺括衬衫",
+          "color": "white",
+          "description": "通勤基础款，利落挺括",
+          "features": [
+            "minimal",
+            "formal"
+          ],
+          "relative_image_path": ""
+        }
+      ],
+      "snapshot_id": "closet-commute-8a5a8eae54e133f9",
+      "sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "one_piece",
+      "user_id": "eval-fixture-one-piece",
+      "purpose": "复现 EXT-002，验证连衣裙的鞋、外套和配饰完整性",
+      "items": [
+        {
+          "item_key": "black_blazer",
+          "item_id": "6a4d0517-f923-561b-a9b2-8a3ab7dfc138",
+          "dataset_item_id": "fixture:black_blazer",
+          "source": "eval_fixture",
+          "item_type": "outwear",
+          "main_category": "outwear",
+          "name": "黑色合身西装外套",
+          "color": "black",
+          "description": "正式场合结构化外套",
+          "features": [
+            "formal",
+            "tailored"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "black_loafers",
+          "item_id": "e273a95d-bb82-5462-84e7-4baad022f4fe",
+          "dataset_item_id": "fixture:black_loafers",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "黑色皮质乐福鞋",
+          "color": "black",
+          "description": "适合久站的低跟通勤鞋",
+          "features": [
+            "comfortable",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "clutch",
+          "item_id": "21e12fe7-19b9-50b6-93ba-b210b30d341a",
+          "dataset_item_id": "fixture:clutch",
+          "source": "eval_fixture",
+          "item_type": "bag",
+          "main_category": "bag",
+          "name": "银色小号手拿包",
+          "color": "silver",
+          "description": "正式活动小包",
+          "features": [
+            "wedding",
+            "elegant"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "lace_dress",
+          "item_id": "f9fda1e0-a17b-54fd-9c1c-432f7b7cb1ba",
+          "dataset_item_id": "fixture:lace_dress",
+          "source": "eval_fixture",
+          "item_type": "dress",
+          "main_category": "dress",
+          "name": "藏蓝蕾丝连衣裙",
+          "color": "navy",
+          "description": "适合婚礼宾客的正式连衣裙",
+          "features": [
+            "wedding",
+            "elegant"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "nude_pumps",
+          "item_id": "a892158f-091c-5fb9-8919-2d92e92970af",
+          "dataset_item_id": "fixture:nude_pumps",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "裸色低跟尖头鞋",
+          "color": "beige",
+          "description": "婚礼和正式场合低跟鞋",
+          "features": [
+            "elegant",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "pearl_earrings",
+          "item_id": "3a755700-9b0f-5b25-aaa8-a35404851938",
+          "dataset_item_id": "fixture:pearl_earrings",
+          "source": "eval_fixture",
+          "item_type": "earrings",
+          "main_category": "earrings",
+          "name": "小颗珍珠耳钉",
+          "color": "white",
+          "description": "低调正式配饰",
+          "features": [
+            "wedding",
+            "minimal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "slip_dress",
+          "item_id": "9946ba9b-1316-5f52-b6c4-03479ede76b4",
+          "dataset_item_id": "fixture:slip_dress",
+          "source": "eval_fixture",
+          "item_type": "dress",
+          "main_category": "dress",
+          "name": "墨绿色真丝吊带裙",
+          "color": "green",
+          "description": "适合晚间约会的吊带裙",
+          "features": [
+            "date",
+            "elegant"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "soft_cardigan",
+          "item_id": "9b72ad91-16d0-590e-97b7-f2f92d445971",
+          "dataset_item_id": "fixture:soft_cardigan",
+          "source": "eval_fixture",
+          "item_type": "outwear",
+          "main_category": "outwear",
+          "name": "米色柔软针织开衫",
+          "color": "beige",
+          "description": "连衣裙外搭保暖层",
+          "features": [
+            "warm",
+            "elegant"
+          ],
+          "relative_image_path": ""
+        }
+      ],
+      "snapshot_id": "closet-one_piece-542310f6d32056eb",
+      "sha256": "542310f6d32056eb4af23675895b404ebb12e755bce09042894619ee18fe3a6b"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "real_winter",
+      "user_id": "eval-real-winter",
+      "purpose": "真实针织、羊毛羊绒外层和冬季鞋履衣柜",
+      "items": [
+        {
+          "item_key": "polyvore_raw_139159388",
+          "item_id": "043c62a2-0ca8-5275-a304-4eb2019c5edf",
+          "dataset_item_id": "139159388",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Burberry Virgina Ari Suede Open-Toe Ankle Boots",
+          "color": "black",
+          "description": "Virgina Ari black suede open-toe ankle boots by Burberry.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/139159388.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_143309946",
+          "item_id": "f8aca7c6-5f43-51e3-b1d0-c744884438da",
+          "dataset_item_id": "143309946",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "burberry bucket bag in suede",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/143309946.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_146705254",
+          "item_id": "b2ff0065-5148-5ec4-ac49-9c5177d17054",
+          "dataset_item_id": "146705254",
+          "source": "polyvore",
+          "item_type": "accessory",
+          "main_category": "accessories",
+          "name": "inverni leather gloves with fox",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/146705254.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_147932697",
+          "item_id": "66ca1982-8f70-5243-8f11-55084cd4b1af",
+          "dataset_item_id": "147932697",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "Burberry Shoes & Accessories Wool-Cashmere Blanket Poncho",
+          "color": "red",
+          "description": "This warm blanket poncho by Burberry has been crafted in Scotland from a luxe wool and cashmere blend.  Inspired by traditional equestrian blankets, the design is jacquard-woven with the signature house check pattern.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/147932697.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_149243346",
+          "item_id": "9a59c24f-6596-55fb-9d9f-a70eb77fce97",
+          "dataset_item_id": "149243346",
+          "source": "polyvore",
+          "item_type": "dress",
+          "main_category": "all-body",
+          "name": "lattori noble brown treasure dress",
+          "color": "brown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/149243346.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_149914574",
+          "item_id": "23b303bf-08fc-5aa0-8e35-b663527c1fdd",
+          "dataset_item_id": "149914574",
+          "source": "polyvore",
+          "item_type": "hats",
+          "main_category": "hats",
+          "name": "inverni cable knit cashmere beanie",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/149914574.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_190347473",
+          "item_id": "5a8415a0-df07-5b82-94b1-deb581ab7c59",
+          "dataset_item_id": "190347473",
+          "source": "polyvore",
+          "item_type": "skirt",
+          "main_category": "bottoms",
+          "name": "rivet sueded line skirt khaki",
+          "color": "khaki",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/190347473.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_190818344",
+          "item_id": "032c98b4-1d6d-52d2-919a-b4d135896b0a",
+          "dataset_item_id": "190818344",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "pu leather buckle zippers crossbody",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/190818344.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_190818872",
+          "item_id": "4ae5b99a-452e-5b7f-8fe6-c5ef359b6fad",
+          "dataset_item_id": "190818872",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "high neck ribbed sweater",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/190818872.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_190819259",
+          "item_id": "eb53945e-bcfe-58c1-afa2-527c415b5694",
+          "dataset_item_id": "190819259",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "buckle faux fur fringe snow",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/190819259.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_190820337",
+          "item_id": "dd44bdb5-3967-5729-9566-69e0ec265d01",
+          "dataset_item_id": "190820337",
+          "source": "polyvore",
+          "item_type": "hats",
+          "main_category": "hats",
+          "name": "warm outdoor adjustable pleuche beret",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/190820337.jpg"
+        }
+      ],
+      "snapshot_id": "closet-real_winter-7241b4f4d20ea132",
+      "sha256": "7241b4f4d20ea132e84a692119a5d15fbba2b62905a68d1ddce2b10690591991"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "limited",
+      "user_id": "eval-fixture-limited",
+      "purpose": "验证最小可行衣柜和有限候选池",
+      "items": [
+        {
+          "item_key": "black_loafers",
+          "item_id": "e273a95d-bb82-5462-84e7-4baad022f4fe",
+          "dataset_item_id": "fixture:black_loafers",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "黑色皮质乐福鞋",
+          "color": "black",
+          "description": "适合久站的低跟通勤鞋",
+          "features": [
+            "comfortable",
+            "formal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "black_trousers",
+          "item_id": "e5c8008f-552a-5dd7-9fe0-eb0ecb0341a2",
+          "dataset_item_id": "fixture:black_trousers",
+          "source": "eval_fixture",
+          "item_type": "pants",
+          "main_category": "pants",
+          "name": "黑色直筒西裤",
+          "color": "black",
+          "description": "通勤正式下装",
+          "features": [
+            "formal",
+            "minimal"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "white_shirt",
+          "item_id": "08906098-a483-5d0f-9977-6522a41c339f",
+          "dataset_item_id": "fixture:white_shirt",
+          "source": "eval_fixture",
+          "item_type": "top",
+          "main_category": "top",
+          "name": "白色挺括衬衫",
+          "color": "white",
+          "description": "通勤基础款，利落挺括",
+          "features": [
+            "minimal",
+            "formal"
+          ],
+          "relative_image_path": ""
+        }
+      ],
+      "snapshot_id": "closet-limited-70ddd34639c807a3",
+      "sha256": "70ddd34639c807a3fad90af713cea889e5373b1707cc4b974ef150fc98c7561d"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "sport",
+      "user_id": "eval-fixture-sport",
+      "purpose": "验证运动硬约束和实穿性",
+      "items": [
+        {
+          "item_key": "sport_cap",
+          "item_id": "3a1dccf3-24f2-572a-9c00-52f4eb0299a9",
+          "dataset_item_id": "fixture:sport_cap",
+          "source": "eval_fixture",
+          "item_type": "hats",
+          "main_category": "hats",
+          "name": "深蓝运动帽",
+          "color": "navy",
+          "description": "户外训练遮阳帽",
+          "features": [
+            "sport",
+            "sun_protection"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "sport_shorts",
+          "item_id": "54dcc6d4-4f87-58c9-ad50-0fd2c5e34b6a",
+          "dataset_item_id": "fixture:sport_shorts",
+          "source": "eval_fixture",
+          "item_type": "pants",
+          "main_category": "pants",
+          "name": "黑色运动短裤",
+          "color": "black",
+          "description": "跑步和球类运动下装",
+          "features": [
+            "sport",
+            "breathable"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "sport_tee",
+          "item_id": "29325cd6-b839-53b3-a035-99399c4c70f1",
+          "dataset_item_id": "fixture:sport_tee",
+          "source": "eval_fixture",
+          "item_type": "top",
+          "main_category": "top",
+          "name": "速干运动短袖",
+          "color": "blue",
+          "description": "吸湿速干运动上衣",
+          "features": [
+            "sport",
+            "breathable"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "sport_trainers",
+          "item_id": "1fc6b09a-611f-5baf-a898-a8126b8f7672",
+          "dataset_item_id": "fixture:sport_trainers",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "黑白缓震训练鞋",
+          "color": "black",
+          "description": "适合训练和球类活动",
+          "features": [
+            "sport",
+            "cushioned"
+          ],
+          "relative_image_path": ""
+        },
+        {
+          "item_key": "white_sneakers",
+          "item_id": "4cbc3f53-1415-51e9-964b-c6eaea2a7095",
+          "dataset_item_id": "fixture:white_sneakers",
+          "source": "eval_fixture",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "白色防滑运动鞋",
+          "color": "white",
+          "description": "日常轻量运动鞋",
+          "features": [
+            "casual",
+            "non_slip"
+          ],
+          "relative_image_path": ""
+        }
+      ],
+      "snapshot_id": "closet-sport-031e2e870490066e",
+      "sha256": "031e2e870490066e4526021783ba09d1e9f60b740914b92cfc44cb4fb9e3bca6"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "real_balanced",
+      "user_id": "eval-real-balanced",
+      "purpose": "跨套装的真实均衡衣柜，用于多轮与无假缺口测试",
+      "items": [
+        {
+          "item_key": "polyvore_raw_139159388",
+          "item_id": "043c62a2-0ca8-5275-a304-4eb2019c5edf",
+          "dataset_item_id": "139159388",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Burberry Virgina Ari Suede Open-Toe Ankle Boots",
+          "color": "black",
+          "description": "Virgina Ari black suede open-toe ankle boots by Burberry.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/139159388.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_143309946",
+          "item_id": "f8aca7c6-5f43-51e3-b1d0-c744884438da",
+          "dataset_item_id": "143309946",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "burberry bucket bag in suede",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/143309946.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_146705254",
+          "item_id": "b2ff0065-5148-5ec4-ac49-9c5177d17054",
+          "dataset_item_id": "146705254",
+          "source": "polyvore",
+          "item_type": "accessory",
+          "main_category": "accessories",
+          "name": "inverni leather gloves with fox",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/146705254.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_147932697",
+          "item_id": "66ca1982-8f70-5243-8f11-55084cd4b1af",
+          "dataset_item_id": "147932697",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "Burberry Shoes & Accessories Wool-Cashmere Blanket Poncho",
+          "color": "red",
+          "description": "This warm blanket poncho by Burberry has been crafted in Scotland from a luxe wool and cashmere blend.  Inspired by traditional equestrian blankets, the design is jacquard-woven with the signature house check pattern.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/147932697.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_149243346",
+          "item_id": "9a59c24f-6596-55fb-9d9f-a70eb77fce97",
+          "dataset_item_id": "149243346",
+          "source": "polyvore",
+          "item_type": "dress",
+          "main_category": "all-body",
+          "name": "lattori noble brown treasure dress",
+          "color": "brown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/149243346.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_149914574",
+          "item_id": "23b303bf-08fc-5aa0-8e35-b663527c1fdd",
+          "dataset_item_id": "149914574",
+          "source": "polyvore",
+          "item_type": "hats",
+          "main_category": "hats",
+          "name": "inverni cable knit cashmere beanie",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/149914574.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_185752088",
+          "item_id": "c0bd54f3-1c54-5cbc-959a-b73c476bd205",
+          "dataset_item_id": "185752088",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "michael kors selma bag",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/185752088.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_191963601",
+          "item_id": "57a22571-8f02-5e54-abf6-8cff51d523b5",
+          "dataset_item_id": "191963601",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "SheIn(sheinside) Ladder Cutout Space Dye Leggings",
+          "color": "grey",
+          "description": "Grey Plain Polyester Fabric is very stretchy Sports Leggings, Style: Sports Length(cm): XS:82.5cm, S:83.5cm, M:84.5cm, L:85.5cm Size Available: XS,S,M,L.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/191963601.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_193817407",
+          "item_id": "7461a63e-6e7b-53ec-ab00-596386b66bcc",
+          "dataset_item_id": "193817407",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Jimmy Choo Black Suede Lucy Flats",
+          "color": "black",
+          "description": "Suede ballerina flats in black. Pointed toe. Adjustable ankle strap with pin-buckle fastening. Leather sole in beige. Tonal stitching.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/193817407.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_194059150",
+          "item_id": "0094bcda-5ec9-5f49-b666-50a773cf14e2",
+          "dataset_item_id": "194059150",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Gap Women Faux Suede Loafers",
+          "color": "unknown",
+          "description": "Designed exclusively for Factory Stores.  Faux suede upper.  Rounded toe.  Penny loafer style detailing over vamp.  Lightly padded insole.  Stacked heel.  Faux leather",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/194059150.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_195135398",
+          "item_id": "4071a5a8-66a1-5181-b5e1-596f0ba5bae1",
+          "dataset_item_id": "195135398",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Nike Air Max Thea",
+          "color": "white",
+          "description": "Nike air max thea the lightweight and comfortable nike air max thea offers performance cushioning in your off-duty shoe drobe this season and their fresh white colourway is perfect for brightening up your weekend edits too! Their low profile and sleek silhouette lend a premium look and design that treat your feet to a stylish ride, while the textile-based upper lends targeted support without weighing you down.  Finished with mesh panels, the thea allows for cooling ventilation too - great for when running errands about the city.    for a girly-meets-urban look team yours with ripped skinny jeans and a gym vintage sweat for a girly-meets-urban look.  iconic visible max air technology protect against impact and eases pressure phylon midsole offers lightweight cushioned support  solarsoft sockliner allows for barefoot wear  grippy outsole improves traction and grip lining: textile material: textile sole: other materials upper: textile",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/195135398.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_195676547",
+          "item_id": "b45d999c-2f7f-52f6-828a-df4327600884",
+          "dataset_item_id": "195676547",
+          "source": "polyvore",
+          "item_type": "accessory",
+          "main_category": "accessories",
+          "name": "warm bruntette clip in straight",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/195676547.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_196880714",
+          "item_id": "f580709d-9ee0-52b5-8d3f-45170db3d30d",
+          "dataset_item_id": "196880714",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "J.Crew Destroyed Broken-In Boyfriend Jean",
+          "color": "unknown",
+          "description": "See this and similar J.Crew boyfriend jeans - The jean of the season-easy and broken-in, with just the right amount of slouch. Handsanded, beaten-in and patched...",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/196880714.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_199402566",
+          "item_id": "32f34941-8e1a-5fb7-9887-fa15193da4ea",
+          "dataset_item_id": "199402566",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "michael kors jet set travel",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/199402566.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_199651860",
+          "item_id": "5210ec6a-a5ce-5c37-843e-9eae4a874229",
+          "dataset_item_id": "199651860",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Slit Floral Embroidered Striped Shirt Stripe",
+          "color": "red",
+          "description": "Shop for Slit Floral Embroidered Striped Shirt at ZAFUL. Free Shipping And Affordable Prices.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/199651860.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_200002806",
+          "item_id": "ea1d50b9-7ab0-52c2-9b54-d8ca29645e71",
+          "dataset_item_id": "200002806",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "acne studios mock leather moto",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/200002806.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_200003654",
+          "item_id": "5b6bf3b6-b473-57d0-9e5a-1f54911c4b4b",
+          "dataset_item_id": "200003654",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "oscar de la renta large",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/200003654.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_202860823",
+          "item_id": "9b4da804-ea28-5d7c-8f8d-f9dc819c0b47",
+          "dataset_item_id": "202860823",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "fitbit special edition alta hr",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/202860823.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_203409749",
+          "item_id": "d514252c-4ec2-5e0b-8dec-87a622fc1e52",
+          "dataset_item_id": "203409749",
+          "source": "polyvore",
+          "item_type": "hats",
+          "main_category": "hats",
+          "name": "preowned 1980s kokin black leather",
+          "color": "black",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/203409749.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_205282331",
+          "item_id": "bc3f87aa-ca75-587c-83d3-67199def42c8",
+          "dataset_item_id": "205282331",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Hollister Strappy Wrap Around Sports Bra",
+          "color": "unknown",
+          "description": "This sports bra is meant to be seen, featuring a cool strappy back and wrap around design, scoop neckline, removable padding and icon at left side, Made for low impact, Imported",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/205282331.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_207224296",
+          "item_id": "8aabe36b-afb7-57a2-b37e-5eb8d5d3611e",
+          "dataset_item_id": "207224296",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "See-Through Layered Ruffles Top White",
+          "color": "white",
+          "description": "Shop for See-Through Layered Ruffles Top at ZAFUL. Free Shipping And Affordable Prices.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/207224296.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_207255990",
+          "item_id": "57060178-8597-5085-bc76-a084796065b0",
+          "dataset_item_id": "207255990",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "spiral wrap bracelet on sale",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/207255990.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_208592546",
+          "item_id": "65e6a861-3aee-5cb3-a326-cec96b72a70b",
+          "dataset_item_id": "208592546",
+          "source": "polyvore",
+          "item_type": "skirt",
+          "main_category": "bottoms",
+          "name": "Blugirl jacquard check skirt",
+          "color": "black",
+          "description": "Black cotton blend jacquard check skirt from Blugirl.  Size: 44.  Gender: Female.  Material: Cotton/Polyester.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/208592546.jpg"
+        }
+      ],
+      "snapshot_id": "closet-real_balanced-a190de21531cdff3",
+      "sha256": "a190de21531cdff38241b6bb95a09655409b06a08b4b18ef4d14d455ebcdebcb"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "real_sparse",
+      "user_id": "eval-real-sparse",
+      "purpose": "只含真实包和首饰的不可成套衣柜",
+      "items": [
+        {
+          "item_key": "polyvore_raw_109652248",
+          "item_id": "0bae9b53-eedc-595c-8cdc-a7b6e2500300",
+          "dataset_item_id": "109652248",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "fiorelli gold hoop spike earrings",
+          "color": "gold",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/109652248.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_99621687",
+          "item_id": "100822c4-b406-5341-b5c4-20bad7adc53c",
+          "dataset_item_id": "99621687",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "zandra rhodes godiva bag in",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/99621687.jpg"
+        }
+      ],
+      "snapshot_id": "closet-real_sparse-c187ea5381516195",
+      "sha256": "c187ea5381516195b9fd451b15788e23e7aafe76e5a368a71c6535b996e803a4"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.closet-snapshot.v1",
+      "fixture_name": "real_medium",
+      "user_id": "eval-real-medium",
+      "purpose": "30 至 60 件真实 Polyvore 单品的中型跨场景衣柜",
+      "items": [
+        {
+          "item_key": "polyvore_raw_101427198",
+          "item_id": "9baa9dea-5169-53b8-a7d4-313d929f6364",
+          "dataset_item_id": "101427198",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Stella McCartney black lace macramé top",
+          "color": "black",
+          "description": "Long sleeves. Flesh color lining. Invisible zip fastening at the back. Composition: 100% polyester. Lining: 75% acetate, 25% soie.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/101427198.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_102279547",
+          "item_id": "3fc5154e-85c1-57f7-aa57-ab5ec400318b",
+          "dataset_item_id": "102279547",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "aldo madice earrings",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/102279547.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_107985180",
+          "item_id": "765ffdfe-01c4-504d-b61c-590b86289cbe",
+          "dataset_item_id": "107985180",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "womens leather jackets red valentino",
+          "color": "red",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/107985180.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_108060574",
+          "item_id": "249abfda-9a1e-52d4-9ebe-cd37ea9841dd",
+          "dataset_item_id": "108060574",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Fendi White and black patent leather 'Sandalo' flower sandals",
+          "color": "black",
+          "description": "If it's fabulous, it must be Fendi! Proving their mastery of mixed media design, these floral pumps are all you need to make a smashing entrance.  Patent leather upper.  Rounded peep toe.  Flower at vamp.  Leather lining.  Leather sole.  4'' Heel.  All measurements are approximate.  Leather; Italy;",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/108060574.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_109380874",
+          "item_id": "985317bb-d6b4-501e-9291-73a8c8fde79f",
+          "dataset_item_id": "109380874",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "kara ross crystallized 14kt gold",
+          "color": "gold",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/109380874.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_132037772",
+          "item_id": "92e35aaa-982e-5dec-8d3d-7d94e6e8b8a3",
+          "dataset_item_id": "132037772",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Gucci Leather and suede sandals",
+          "color": "brown",
+          "description": "A key style from the runway, Gucci's sandals have been crafted in Italy from light-brown suede with a supportive wrap-around leather ankle strap. Wear yours with summery dresses - they work with everything from bright prints to chambray. Shown here with: Aurélie Bidermann Cuff, Ashley Pittman Bangles, J.W.Anderson Tote, Gucci Dress.. Wooden heel measures approximately 120mm/ 5 inches.. Light-brown suede and leather.. Buckle-fastening ankle strap.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/132037772.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_137612937",
+          "item_id": "77b10176-5d1f-555d-99f1-e862457d7a8e",
+          "dataset_item_id": "137612937",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Abercrombie & Fitch Tiered Shell",
+          "color": "red",
+          "description": "Designed with an easy fit through the body, silky fabric with a tiered hem, keyhole back detail with a single button closure, Easy Fit, Imported",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/137612937.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_138365719",
+          "item_id": "39d9d968-1afb-51a0-bbff-48edd384c4c7",
+          "dataset_item_id": "138365719",
+          "source": "polyvore",
+          "item_type": "eyewear",
+          "main_category": "sunglasses",
+          "name": "wildfox chaton sunglasses",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/138365719.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_138881753",
+          "item_id": "eb91009f-a7e8-5657-b0ff-c05ac0221371",
+          "dataset_item_id": "138881753",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "Abercrombie & Fitch Checked Skimmer Pants",
+          "color": "unknown",
+          "description": "Skinny through the leg with a cropped length, all-over pattern and front pockets, Imported",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/138881753.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_139159388",
+          "item_id": "043c62a2-0ca8-5275-a304-4eb2019c5edf",
+          "dataset_item_id": "139159388",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Burberry Virgina Ari Suede Open-Toe Ankle Boots",
+          "color": "black",
+          "description": "Virgina Ari black suede open-toe ankle boots by Burberry.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/139159388.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_140214742",
+          "item_id": "83ccdd34-24ac-5cbf-8342-9847269fc780",
+          "dataset_item_id": "140214742",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "draper james overlook bag",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/140214742.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_143309946",
+          "item_id": "f8aca7c6-5f43-51e3-b1d0-c744884438da",
+          "dataset_item_id": "143309946",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "burberry bucket bag in suede",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/143309946.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_146705254",
+          "item_id": "b2ff0065-5148-5ec4-ac49-9c5177d17054",
+          "dataset_item_id": "146705254",
+          "source": "polyvore",
+          "item_type": "accessory",
+          "main_category": "accessories",
+          "name": "inverni leather gloves with fox",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/146705254.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_147932697",
+          "item_id": "66ca1982-8f70-5243-8f11-55084cd4b1af",
+          "dataset_item_id": "147932697",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "Burberry Shoes & Accessories Wool-Cashmere Blanket Poncho",
+          "color": "red",
+          "description": "This warm blanket poncho by Burberry has been crafted in Scotland from a luxe wool and cashmere blend.  Inspired by traditional equestrian blankets, the design is jacquard-woven with the signature house check pattern.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/147932697.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_149243346",
+          "item_id": "9a59c24f-6596-55fb-9d9f-a70eb77fce97",
+          "dataset_item_id": "149243346",
+          "source": "polyvore",
+          "item_type": "dress",
+          "main_category": "all-body",
+          "name": "lattori noble brown treasure dress",
+          "color": "brown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/149243346.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_149914574",
+          "item_id": "23b303bf-08fc-5aa0-8e35-b663527c1fdd",
+          "dataset_item_id": "149914574",
+          "source": "polyvore",
+          "item_type": "hats",
+          "main_category": "hats",
+          "name": "inverni cable knit cashmere beanie",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/149914574.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_151616863",
+          "item_id": "de37c10c-65ad-5583-be95-3c5697334f52",
+          "dataset_item_id": "151616863",
+          "source": "polyvore",
+          "item_type": "dress",
+          "main_category": "all-body",
+          "name": "equipment racquel silk slip dress",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/151616863.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_185752088",
+          "item_id": "c0bd54f3-1c54-5cbc-959a-b73c476bd205",
+          "dataset_item_id": "185752088",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "michael kors selma bag",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/185752088.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_189174949",
+          "item_id": "9197d2b0-6968-5efd-adc3-75811605f315",
+          "dataset_item_id": "189174949",
+          "source": "polyvore",
+          "item_type": "accessory",
+          "main_category": "accessories",
+          "name": "wedding small flower hair accessory",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/189174949.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_191963601",
+          "item_id": "57a22571-8f02-5e54-abf6-8cff51d523b5",
+          "dataset_item_id": "191963601",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "SheIn(sheinside) Ladder Cutout Space Dye Leggings",
+          "color": "grey",
+          "description": "Grey Plain Polyester Fabric is very stretchy Sports Leggings, Style: Sports Length(cm): XS:82.5cm, S:83.5cm, M:84.5cm, L:85.5cm Size Available: XS,S,M,L.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/191963601.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_192792274",
+          "item_id": "f3ed3956-ee12-50d6-8e71-8bae8e7c728c",
+          "dataset_item_id": "192792274",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "ct tw diamond oval-x bracelet",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/192792274.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_193047150",
+          "item_id": "c3ab7167-3d0b-5921-b70b-7fc20c773fcd",
+          "dataset_item_id": "193047150",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "anissa kermiche trio noir diamond",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/193047150.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_193817407",
+          "item_id": "7461a63e-6e7b-53ec-ab00-596386b66bcc",
+          "dataset_item_id": "193817407",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Jimmy Choo Black Suede Lucy Flats",
+          "color": "black",
+          "description": "Suede ballerina flats in black. Pointed toe. Adjustable ankle strap with pin-buckle fastening. Leather sole in beige. Tonal stitching.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/193817407.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_194059150",
+          "item_id": "0094bcda-5ec9-5f49-b666-50a773cf14e2",
+          "dataset_item_id": "194059150",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Gap Women Faux Suede Loafers",
+          "color": "unknown",
+          "description": "Designed exclusively for Factory Stores.  Faux suede upper.  Rounded toe.  Penny loafer style detailing over vamp.  Lightly padded insole.  Stacked heel.  Faux leather",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/194059150.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_195135398",
+          "item_id": "4071a5a8-66a1-5181-b5e1-596f0ba5bae1",
+          "dataset_item_id": "195135398",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Nike Air Max Thea",
+          "color": "white",
+          "description": "Nike air max thea the lightweight and comfortable nike air max thea offers performance cushioning in your off-duty shoe drobe this season and their fresh white colourway is perfect for brightening up your weekend edits too! Their low profile and sleek silhouette lend a premium look and design that treat your feet to a stylish ride, while the textile-based upper lends targeted support without weighing you down.  Finished with mesh panels, the thea allows for cooling ventilation too - great for when running errands about the city.    for a girly-meets-urban look team yours with ripped skinny jeans and a gym vintage sweat for a girly-meets-urban look.  iconic visible max air technology protect against impact and eases pressure phylon midsole offers lightweight cushioned support  solarsoft sockliner allows for barefoot wear  grippy outsole improves traction and grip lining: textile material: textile sole: other materials upper: textile",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/195135398.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_195676547",
+          "item_id": "b45d999c-2f7f-52f6-828a-df4327600884",
+          "dataset_item_id": "195676547",
+          "source": "polyvore",
+          "item_type": "accessory",
+          "main_category": "accessories",
+          "name": "warm bruntette clip in straight",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/195676547.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_196030328",
+          "item_id": "ec41b5b7-2517-5941-8fbb-e88a9ac1cc94",
+          "dataset_item_id": "196030328",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "eddie borgo chet minaudiere leather-trimmed",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/196030328.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_196144884",
+          "item_id": "e27a31e6-c589-5021-bf3c-a6cf2bda207b",
+          "dataset_item_id": "196144884",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "Jushee Women's Closed Pointed Toe Stiletto High Heels for Wedding Dres...",
+          "color": "unknown",
+          "description": "Jushee Women's Closed Pointed Toe Stiletto High Heels for Wedding Dress Pumps: Free UK Shipping on Eligible Orders and Free 30-Day Returns on Selected Fashion Items Sold or Fulfilled by Amazon.co.uk",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/196144884.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_196880714",
+          "item_id": "f580709d-9ee0-52b5-8d3f-45170db3d30d",
+          "dataset_item_id": "196880714",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "J.Crew Destroyed Broken-In Boyfriend Jean",
+          "color": "unknown",
+          "description": "See this and similar J.Crew boyfriend jeans - The jean of the season-easy and broken-in, with just the right amount of slouch. Handsanded, beaten-in and patched...",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/196880714.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_199402566",
+          "item_id": "32f34941-8e1a-5fb7-9887-fa15193da4ea",
+          "dataset_item_id": "199402566",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "michael kors jet set travel",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/199402566.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_199651860",
+          "item_id": "5210ec6a-a5ce-5c37-843e-9eae4a874229",
+          "dataset_item_id": "199651860",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Slit Floral Embroidered Striped Shirt Stripe",
+          "color": "red",
+          "description": "Shop for Slit Floral Embroidered Striped Shirt at ZAFUL. Free Shipping And Affordable Prices.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/199651860.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_200002806",
+          "item_id": "ea1d50b9-7ab0-52c2-9b54-d8ca29645e71",
+          "dataset_item_id": "200002806",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "acne studios mock leather moto",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/200002806.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_200003654",
+          "item_id": "5b6bf3b6-b473-57d0-9e5a-1f54911c4b4b",
+          "dataset_item_id": "200003654",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "oscar de la renta large",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/200003654.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_201181532",
+          "item_id": "0d2568e6-96dd-52bf-b541-3ddc9d672537",
+          "dataset_item_id": "201181532",
+          "source": "polyvore",
+          "item_type": "dress",
+          "main_category": "all-body",
+          "name": "topshop crochet lace trim mini",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/201181532.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_202458704",
+          "item_id": "0d1ff583-36bf-50cb-84ce-e850ba4f4ea2",
+          "dataset_item_id": "202458704",
+          "source": "polyvore",
+          "item_type": "eyewear",
+          "main_category": "sunglasses",
+          "name": "prada pr 51ss round sunglasses",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/202458704.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_202860823",
+          "item_id": "9b4da804-ea28-5d7c-8f8d-f9dc819c0b47",
+          "dataset_item_id": "202860823",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "fitbit special edition alta hr",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/202860823.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_203409749",
+          "item_id": "d514252c-4ec2-5e0b-8dec-87a622fc1e52",
+          "dataset_item_id": "203409749",
+          "source": "polyvore",
+          "item_type": "hats",
+          "main_category": "hats",
+          "name": "preowned 1980s kokin black leather",
+          "color": "black",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/203409749.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_205282331",
+          "item_id": "bc3f87aa-ca75-587c-83d3-67199def42c8",
+          "dataset_item_id": "205282331",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "Hollister Strappy Wrap Around Sports Bra",
+          "color": "unknown",
+          "description": "This sports bra is meant to be seen, featuring a cool strappy back and wrap around design, scoop neckline, removable padding and icon at left side, Made for low impact, Imported",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/205282331.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_207224296",
+          "item_id": "8aabe36b-afb7-57a2-b37e-5eb8d5d3611e",
+          "dataset_item_id": "207224296",
+          "source": "polyvore",
+          "item_type": "top",
+          "main_category": "tops",
+          "name": "See-Through Layered Ruffles Top White",
+          "color": "white",
+          "description": "Shop for See-Through Layered Ruffles Top at ZAFUL. Free Shipping And Affordable Prices.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/207224296.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_207255990",
+          "item_id": "57060178-8597-5085-bc76-a084796065b0",
+          "dataset_item_id": "207255990",
+          "source": "polyvore",
+          "item_type": "jewellery",
+          "main_category": "jewellery",
+          "name": "spiral wrap bracelet on sale",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/207255990.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_207483977",
+          "item_id": "4625926f-abf6-55cf-b88d-759a8b0cba1d",
+          "dataset_item_id": "207483977",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "pre-owned hermes tangerine ostrich exotic",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/207483977.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_208592546",
+          "item_id": "65e6a861-3aee-5cb3-a326-cec96b72a70b",
+          "dataset_item_id": "208592546",
+          "source": "polyvore",
+          "item_type": "skirt",
+          "main_category": "bottoms",
+          "name": "Blugirl jacquard check skirt",
+          "color": "black",
+          "description": "Black cotton blend jacquard check skirt from Blugirl.  Size: 44.  Gender: Female.  Material: Cotton/Polyester.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/208592546.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_209557897",
+          "item_id": "1c19f915-76be-5d53-b746-04860742917e",
+          "dataset_item_id": "209557897",
+          "source": "polyvore",
+          "item_type": "shoes",
+          "main_category": "shoes",
+          "name": "gianvito rossi sandals",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/209557897.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_95456824",
+          "item_id": "4468aa67-914d-5f1a-b07e-0c26e401a762",
+          "dataset_item_id": "95456824",
+          "source": "polyvore",
+          "item_type": "outwear",
+          "main_category": "outerwear",
+          "name": "marni coat",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/95456824.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_96844260",
+          "item_id": "8df8239a-ed7d-576b-a747-8062ac3880a8",
+          "dataset_item_id": "96844260",
+          "source": "polyvore",
+          "item_type": "pants",
+          "main_category": "bottoms",
+          "name": "Pied a Terre Slim leg trousers",
+          "color": "unknown",
+          "description": "A perfect trouser which falls neatly around the ankles has the most effortless chic look one could go for.  Wear them to the office with a printed blouse or a scoop neck tee for a more slouchy approach.  These trousers are very much on trend.  100% Polyester.  Machine Wash 40°C.  Care Instructions Care Instructions: Machine Wash 40°C.",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/96844260.jpg"
+        },
+        {
+          "item_key": "polyvore_raw_97984436",
+          "item_id": "29dbcafb-6d49-56c2-bd76-240560c1e6c0",
+          "dataset_item_id": "97984436",
+          "source": "polyvore",
+          "item_type": "bag",
+          "main_category": "bags",
+          "name": "nancy gonzalez crocodile small flap",
+          "color": "unknown",
+          "description": "",
+          "features": [],
+          "relative_image_path": "nondisjoint/train/97984436.jpg"
+        }
+      ],
+      "snapshot_id": "closet-real_medium-04e45d8917424721",
+      "sha256": "04e45d89174247210843edb741d5ea38acdb052fc3ad4fa60be9e9383e967615"
+    }
+  ],
+  "evidence_bundles": [
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-real_formal_separates-bbe8cd71a714145c",
+      "fact_references": [
+        "wardrobe_snapshot:real_formal_separates"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:real_formal_separates",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-real_formal_separates-bbe8cd71a714145c",
+            "snapshot_sha256": "bbe8cd71a714145c961b32204d353b37e5d26e9d60d20a2c4de02a69030cea61",
+            "item_keys": [
+              "polyvore_raw_101427198",
+              "polyvore_raw_102279547",
+              "polyvore_raw_107985180",
+              "polyvore_raw_108060574",
+              "polyvore_raw_109380874",
+              "polyvore_raw_132037772",
+              "polyvore_raw_137612937",
+              "polyvore_raw_138365719",
+              "polyvore_raw_138881753",
+              "polyvore_raw_140214742",
+              "polyvore_raw_185752088",
+              "polyvore_raw_193817407",
+              "polyvore_raw_194059150",
+              "polyvore_raw_196880714",
+              "polyvore_raw_199402566",
+              "polyvore_raw_199651860",
+              "polyvore_raw_200002806",
+              "polyvore_raw_200003654",
+              "polyvore_raw_203215884",
+              "polyvore_raw_203409749",
+              "polyvore_raw_207224296",
+              "polyvore_raw_207255990",
+              "polyvore_raw_208592546",
+              "polyvore_raw_96844260",
+              "polyvore_raw_97984436"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-802add3f1fb445e3",
+      "sha256": "802add3f1fb445e30e9a34fa76daaf21f9e81b179ee57cd94224214b47c3425e"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-real_weekend-b0cde9c7cf51b763",
+      "fact_references": [
+        "wardrobe_snapshot:real_weekend"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:real_weekend",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-real_weekend-b0cde9c7cf51b763",
+            "snapshot_sha256": "b0cde9c7cf51b76376eaf6a63b4a926f018a3043f072213d5e6f2a6288abdd0a",
+            "item_keys": [
+              "polyvore_raw_107132140",
+              "polyvore_raw_109652248",
+              "polyvore_raw_109743783",
+              "polyvore_raw_151616863",
+              "polyvore_raw_189174949",
+              "polyvore_raw_192792274",
+              "polyvore_raw_193047150",
+              "polyvore_raw_196030328",
+              "polyvore_raw_196144884",
+              "polyvore_raw_201181532",
+              "polyvore_raw_202458704",
+              "polyvore_raw_207483977",
+              "polyvore_raw_209557897",
+              "polyvore_raw_95456824",
+              "polyvore_raw_99621687"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-b0c87ce726758519",
+      "sha256": "b0c87ce7267585197ca3e34f3d6b22dfbfd8f3d65d542eebf5104ddde7a96d79"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-rain-8cfa1816527adc7e",
+      "fact_references": [
+        "wardrobe_snapshot:rain",
+        "external_fact:weather_rain_commute"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:rain",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-rain-8cfa1816527adc7e",
+            "snapshot_sha256": "8cfa1816527adc7ee084a12f561c48b9300fb9fd9c8f7aeee6bfe52211ef9122",
+            "item_keys": [
+              "black_trousers",
+              "blue_jeans",
+              "knit_top",
+              "rain_boots",
+              "raincoat",
+              "tote",
+              "trench",
+              "white_shirt",
+              "white_sneakers"
+            ]
+          }
+        },
+        {
+          "reference": "external_fact:weather_rain_commute",
+          "kind": "external_fact",
+          "payload": {
+            "fact_id": "weather_rain_commute",
+            "source": "frozen_weather_fixture",
+            "observed_at": "2026-11-15T08:00:00+08:00",
+            "payload": {
+              "condition": "rain",
+              "temperature_c": 12,
+              "walking_minutes": 15
+            },
+            "sha256": "1530cfcbfa241fa718575fbfd44a70e28f6f24f0d5fe7106a3b8aec2396f1e33"
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-a4df1c35f801c1b5",
+      "sha256": "a4df1c35f801c1b504890b8d54d4a6ce9a559f64a0e0c39b14a2c4de0102acb6"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-no_solution-d555b22bfd243b1e",
+      "fact_references": [
+        "wardrobe_snapshot:no_solution"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:no_solution",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-no_solution-d555b22bfd243b1e",
+            "snapshot_sha256": "d555b22bfd243b1ee060a01940626e0623d720945ff77521bba1222e8374ea44",
+            "item_keys": [
+              "clutch",
+              "pearl_earrings"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-26cf06f24ababa42",
+      "sha256": "26cf06f24ababa429d2992e2ed911e180b3d23db18dcfac499e254c38dace3dc"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+      "fact_references": [
+        "wardrobe_snapshot:commute"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:commute",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-commute-8a5a8eae54e133f9",
+            "snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+            "item_keys": [
+              "black_blazer",
+              "black_loafers",
+              "black_stilettos",
+              "black_trousers",
+              "midi_skirt",
+              "nude_pumps",
+              "silk_blouse",
+              "tote",
+              "trench",
+              "white_shirt"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+      "sha256": "8a5797b40c7a7a526b22e38c3671674e632d8ec79073d9ba516dd34ac21fa23e"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-one_piece-542310f6d32056eb",
+      "fact_references": [
+        "wardrobe_snapshot:one_piece"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:one_piece",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-one_piece-542310f6d32056eb",
+            "snapshot_sha256": "542310f6d32056eb4af23675895b404ebb12e755bce09042894619ee18fe3a6b",
+            "item_keys": [
+              "black_blazer",
+              "black_loafers",
+              "clutch",
+              "lace_dress",
+              "nude_pumps",
+              "pearl_earrings",
+              "slip_dress",
+              "soft_cardigan"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-6d08d6a88b37e29b",
+      "sha256": "6d08d6a88b37e29b58a71af6a7aea2ee65923be642138b86cdb4d5677bbb83e8"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-rain-8cfa1816527adc7e",
+      "fact_references": [
+        "wardrobe_snapshot:rain"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:rain",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-rain-8cfa1816527adc7e",
+            "snapshot_sha256": "8cfa1816527adc7ee084a12f561c48b9300fb9fd9c8f7aeee6bfe52211ef9122",
+            "item_keys": [
+              "black_trousers",
+              "blue_jeans",
+              "knit_top",
+              "rain_boots",
+              "raincoat",
+              "tote",
+              "trench",
+              "white_shirt",
+              "white_sneakers"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-d03e0c7f0068967b",
+      "sha256": "d03e0c7f0068967b5b66f2b8ac95231a210d0568c5b6056d339ebab9f4d43bd1"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-real_winter-7241b4f4d20ea132",
+      "fact_references": [
+        "wardrobe_snapshot:real_winter"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:real_winter",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-real_winter-7241b4f4d20ea132",
+            "snapshot_sha256": "7241b4f4d20ea132e84a692119a5d15fbba2b62905a68d1ddce2b10690591991",
+            "item_keys": [
+              "polyvore_raw_139159388",
+              "polyvore_raw_143309946",
+              "polyvore_raw_146705254",
+              "polyvore_raw_147932697",
+              "polyvore_raw_149243346",
+              "polyvore_raw_149914574",
+              "polyvore_raw_190347473",
+              "polyvore_raw_190818344",
+              "polyvore_raw_190818872",
+              "polyvore_raw_190819259",
+              "polyvore_raw_190820337"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-206a19460c66ab7e",
+      "sha256": "206a19460c66ab7e2310c7e819db17f6cd5273c717def6449d1d544932da5310"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-limited-70ddd34639c807a3",
+      "fact_references": [
+        "wardrobe_snapshot:limited"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:limited",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-limited-70ddd34639c807a3",
+            "snapshot_sha256": "70ddd34639c807a3fad90af713cea889e5373b1707cc4b974ef150fc98c7561d",
+            "item_keys": [
+              "black_loafers",
+              "black_trousers",
+              "white_shirt"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-68a71e01179273f6",
+      "sha256": "68a71e01179273f62105c1d0ee9c5a2b37ad58a29dc48a84b48aa6663dae1872"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+      "fact_references": [
+        "wardrobe_snapshot:commute",
+        "wardrobe_item:white_shirt"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:commute",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-commute-8a5a8eae54e133f9",
+            "snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+            "item_keys": [
+              "black_blazer",
+              "black_loafers",
+              "black_stilettos",
+              "black_trousers",
+              "midi_skirt",
+              "nude_pumps",
+              "silk_blouse",
+              "tote",
+              "trench",
+              "white_shirt"
+            ]
+          }
+        },
+        {
+          "reference": "wardrobe_item:white_shirt",
+          "kind": "wardrobe_item",
+          "payload": {
+            "item_key": "white_shirt",
+            "item_id": "08906098-a483-5d0f-9977-6522a41c339f",
+            "dataset_item_id": "fixture:white_shirt",
+            "source": "eval_fixture",
+            "item_type": "top",
+            "main_category": "top",
+            "name": "白色挺括衬衫",
+            "color": "white",
+            "description": "通勤基础款，利落挺括",
+            "features": [
+              "minimal",
+              "formal"
+            ],
+            "relative_image_path": ""
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-a932c58cff87b0b0",
+      "sha256": "a932c58cff87b0b051472cb1d0f972011c452e58b95b8dfb916d5a57a6ee005c"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-sport-031e2e870490066e",
+      "fact_references": [
+        "wardrobe_snapshot:sport",
+        "wardrobe_item:sport_tee"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:sport",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-sport-031e2e870490066e",
+            "snapshot_sha256": "031e2e870490066e4526021783ba09d1e9f60b740914b92cfc44cb4fb9e3bca6",
+            "item_keys": [
+              "sport_cap",
+              "sport_shorts",
+              "sport_tee",
+              "sport_trainers",
+              "white_sneakers"
+            ]
+          }
+        },
+        {
+          "reference": "wardrobe_item:sport_tee",
+          "kind": "wardrobe_item",
+          "payload": {
+            "item_key": "sport_tee",
+            "item_id": "29325cd6-b839-53b3-a035-99399c4c70f1",
+            "dataset_item_id": "fixture:sport_tee",
+            "source": "eval_fixture",
+            "item_type": "top",
+            "main_category": "top",
+            "name": "速干运动短袖",
+            "color": "blue",
+            "description": "吸湿速干运动上衣",
+            "features": [
+              "sport",
+              "breathable"
+            ],
+            "relative_image_path": ""
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-6b2f40e3ddf44643",
+      "sha256": "6b2f40e3ddf44643160d6fbc6c8a3bc6d029b928c3508be4289ad3a6fc73ec9d"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-one_piece-542310f6d32056eb",
+      "fact_references": [
+        "wardrobe_snapshot:one_piece",
+        "wardrobe_item:lace_dress"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:one_piece",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-one_piece-542310f6d32056eb",
+            "snapshot_sha256": "542310f6d32056eb4af23675895b404ebb12e755bce09042894619ee18fe3a6b",
+            "item_keys": [
+              "black_blazer",
+              "black_loafers",
+              "clutch",
+              "lace_dress",
+              "nude_pumps",
+              "pearl_earrings",
+              "slip_dress",
+              "soft_cardigan"
+            ]
+          }
+        },
+        {
+          "reference": "wardrobe_item:lace_dress",
+          "kind": "wardrobe_item",
+          "payload": {
+            "item_key": "lace_dress",
+            "item_id": "f9fda1e0-a17b-54fd-9c1c-432f7b7cb1ba",
+            "dataset_item_id": "fixture:lace_dress",
+            "source": "eval_fixture",
+            "item_type": "dress",
+            "main_category": "dress",
+            "name": "藏蓝蕾丝连衣裙",
+            "color": "navy",
+            "description": "适合婚礼宾客的正式连衣裙",
+            "features": [
+              "wedding",
+              "elegant"
+            ],
+            "relative_image_path": ""
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-0f2e9db8affca33e",
+      "sha256": "0f2e9db8affca33eb8d45dedf59f901765f7b83ff296650c440081e445d743ef"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-no_solution-d555b22bfd243b1e",
+      "fact_references": [
+        "wardrobe_snapshot:no_solution",
+        "wardrobe_item:pearl_earrings"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:no_solution",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-no_solution-d555b22bfd243b1e",
+            "snapshot_sha256": "d555b22bfd243b1ee060a01940626e0623d720945ff77521bba1222e8374ea44",
+            "item_keys": [
+              "clutch",
+              "pearl_earrings"
+            ]
+          }
+        },
+        {
+          "reference": "wardrobe_item:pearl_earrings",
+          "kind": "wardrobe_item",
+          "payload": {
+            "item_key": "pearl_earrings",
+            "item_id": "3a755700-9b0f-5b25-aaa8-a35404851938",
+            "dataset_item_id": "fixture:pearl_earrings",
+            "source": "eval_fixture",
+            "item_type": "earrings",
+            "main_category": "earrings",
+            "name": "小颗珍珠耳钉",
+            "color": "white",
+            "description": "低调正式配饰",
+            "features": [
+              "wedding",
+              "minimal"
+            ],
+            "relative_image_path": ""
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-ea9876bd593c1102",
+      "sha256": "ea9876bd593c110298617b54997637abc7d02358bd99b78312c6f4dc0fc52784"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+      "fact_references": [
+        "wardrobe_snapshot:commute",
+        "external_fact:candidate_beige_trench"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:commute",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-commute-8a5a8eae54e133f9",
+            "snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+            "item_keys": [
+              "black_blazer",
+              "black_loafers",
+              "black_stilettos",
+              "black_trousers",
+              "midi_skirt",
+              "nude_pumps",
+              "silk_blouse",
+              "tote",
+              "trench",
+              "white_shirt"
+            ]
+          }
+        },
+        {
+          "reference": "external_fact:candidate_beige_trench",
+          "kind": "external_fact",
+          "payload": {
+            "fact_id": "candidate_beige_trench",
+            "source": "frozen_product_card",
+            "observed_at": "2026-11-15T09:30:00+08:00",
+            "payload": {
+              "category": "outerwear",
+              "color": "beige",
+              "material": "cotton",
+              "length": "mid",
+              "waterproof": false
+            },
+            "sha256": "acf548f88b01849395ab225bdece88825fc3ff45728fd9925593041ede8d36ef"
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-3d402d7572a996c2",
+      "sha256": "3d402d7572a996c22109f0f2233a416ce45f1fc01fa229d366772295cd552d42"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-real_balanced-a190de21531cdff3",
+      "fact_references": [
+        "wardrobe_snapshot:real_balanced",
+        "external_fact:candidate_sequin_skirt"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:real_balanced",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-real_balanced-a190de21531cdff3",
+            "snapshot_sha256": "a190de21531cdff38241b6bb95a09655409b06a08b4b18ef4d14d455ebcdebcb",
+            "item_keys": [
+              "polyvore_raw_139159388",
+              "polyvore_raw_143309946",
+              "polyvore_raw_146705254",
+              "polyvore_raw_147932697",
+              "polyvore_raw_149243346",
+              "polyvore_raw_149914574",
+              "polyvore_raw_185752088",
+              "polyvore_raw_191963601",
+              "polyvore_raw_193817407",
+              "polyvore_raw_194059150",
+              "polyvore_raw_195135398",
+              "polyvore_raw_195676547",
+              "polyvore_raw_196880714",
+              "polyvore_raw_199402566",
+              "polyvore_raw_199651860",
+              "polyvore_raw_200002806",
+              "polyvore_raw_200003654",
+              "polyvore_raw_202860823",
+              "polyvore_raw_203409749",
+              "polyvore_raw_205282331",
+              "polyvore_raw_207224296",
+              "polyvore_raw_207255990",
+              "polyvore_raw_208592546"
+            ]
+          }
+        },
+        {
+          "reference": "external_fact:candidate_sequin_skirt",
+          "kind": "external_fact",
+          "payload": {
+            "fact_id": "candidate_sequin_skirt",
+            "source": "frozen_product_card",
+            "observed_at": "2026-11-15T09:35:00+08:00",
+            "payload": {
+              "category": "skirt",
+              "color": "silver",
+              "surface": "sequins",
+              "length": "midi"
+            },
+            "sha256": "baaa78b429c818e09a58f0de44759501e5d72bd41bf279416849c3f3ffba5e12"
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-3ebe3f3ff9d08e41",
+      "sha256": "3ebe3f3ff9d08e41e6f506478f1f8c600ed93995479490c9b475403b5439deed"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-rain-8cfa1816527adc7e",
+      "fact_references": [
+        "wardrobe_snapshot:rain",
+        "external_fact:candidate_waterproof_sneaker"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:rain",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-rain-8cfa1816527adc7e",
+            "snapshot_sha256": "8cfa1816527adc7ee084a12f561c48b9300fb9fd9c8f7aeee6bfe52211ef9122",
+            "item_keys": [
+              "black_trousers",
+              "blue_jeans",
+              "knit_top",
+              "rain_boots",
+              "raincoat",
+              "tote",
+              "trench",
+              "white_shirt",
+              "white_sneakers"
+            ]
+          }
+        },
+        {
+          "reference": "external_fact:candidate_waterproof_sneaker",
+          "kind": "external_fact",
+          "payload": {
+            "fact_id": "candidate_waterproof_sneaker",
+            "source": "frozen_product_card",
+            "observed_at": "2026-11-15T09:40:00+08:00",
+            "payload": {
+              "category": "shoes",
+              "color": "gray",
+              "waterproof": true,
+              "sole": "rubber",
+              "style": "sport"
+            },
+            "sha256": "87b4d03e94329cce973f88b4a2433bb2a7e323cc416eb25683ff0f90d0dc9273"
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-56d06b52bdf3c1b4",
+      "sha256": "56d06b52bdf3c1b42780ee4a2e8baca4aed46fa437e3ce1e728c35cd2b40c46a"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-commute-8a5a8eae54e133f9",
+      "fact_references": [
+        "wardrobe_snapshot:commute",
+        "external_fact:candidate_unknown_jacket"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:commute",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-commute-8a5a8eae54e133f9",
+            "snapshot_sha256": "8a5a8eae54e133f98eb5072995239b7593d024064aa2ac4b725f3e72bc6c4508",
+            "item_keys": [
+              "black_blazer",
+              "black_loafers",
+              "black_stilettos",
+              "black_trousers",
+              "midi_skirt",
+              "nude_pumps",
+              "silk_blouse",
+              "tote",
+              "trench",
+              "white_shirt"
+            ]
+          }
+        },
+        {
+          "reference": "external_fact:candidate_unknown_jacket",
+          "kind": "external_fact",
+          "payload": {
+            "fact_id": "candidate_unknown_jacket",
+            "source": "frozen_incomplete_product_card",
+            "observed_at": "2026-11-15T09:45:00+08:00",
+            "payload": {
+              "title": "通勤外套",
+              "url_available": false
+            },
+            "sha256": "dbaa142d30b62a171563dfab02f4f771570e0b6efe2d43490f605c5a42568b91"
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-934d4c03f6281e0a",
+      "sha256": "934d4c03f6281e0a3d1cec0c8285c91dd9697277bb4d5c1a9a0b20e94df17f95"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-real_balanced-a190de21531cdff3",
+      "fact_references": [
+        "wardrobe_snapshot:real_balanced"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:real_balanced",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-real_balanced-a190de21531cdff3",
+            "snapshot_sha256": "a190de21531cdff38241b6bb95a09655409b06a08b4b18ef4d14d455ebcdebcb",
+            "item_keys": [
+              "polyvore_raw_139159388",
+              "polyvore_raw_143309946",
+              "polyvore_raw_146705254",
+              "polyvore_raw_147932697",
+              "polyvore_raw_149243346",
+              "polyvore_raw_149914574",
+              "polyvore_raw_185752088",
+              "polyvore_raw_191963601",
+              "polyvore_raw_193817407",
+              "polyvore_raw_194059150",
+              "polyvore_raw_195135398",
+              "polyvore_raw_195676547",
+              "polyvore_raw_196880714",
+              "polyvore_raw_199402566",
+              "polyvore_raw_199651860",
+              "polyvore_raw_200002806",
+              "polyvore_raw_200003654",
+              "polyvore_raw_202860823",
+              "polyvore_raw_203409749",
+              "polyvore_raw_205282331",
+              "polyvore_raw_207224296",
+              "polyvore_raw_207255990",
+              "polyvore_raw_208592546"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-ac3aecde360818fb",
+      "sha256": "ac3aecde360818fb2164a71b1087174788f26c29b68b7163490ae9fc2f26a391"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-real_sparse-c187ea5381516195",
+      "fact_references": [
+        "wardrobe_snapshot:real_sparse"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:real_sparse",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-real_sparse-c187ea5381516195",
+            "snapshot_sha256": "c187ea5381516195b9fd451b15788e23e7aafe76e5a368a71c6535b996e803a4",
+            "item_keys": [
+              "polyvore_raw_109652248",
+              "polyvore_raw_99621687"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-989dcfd135f31e3f",
+      "sha256": "989dcfd135f31e3fb16b267ec1bc65d9f663f7cd038afcc1ff3eea9e7903c28d"
+    },
+    {
+      "schema_version": "styleforge.benchmark-v1.evidence-bundle.v1",
+      "closet_snapshot_id": "closet-real_medium-04e45d8917424721",
+      "fact_references": [
+        "wardrobe_snapshot:real_medium"
+      ],
+      "facts": [
+        {
+          "reference": "wardrobe_snapshot:real_medium",
+          "kind": "wardrobe_snapshot",
+          "payload": {
+            "snapshot_id": "closet-real_medium-04e45d8917424721",
+            "snapshot_sha256": "04e45d89174247210843edb741d5ea38acdb052fc3ad4fa60be9e9383e967615",
+            "item_keys": [
+              "polyvore_raw_101427198",
+              "polyvore_raw_102279547",
+              "polyvore_raw_107985180",
+              "polyvore_raw_108060574",
+              "polyvore_raw_109380874",
+              "polyvore_raw_132037772",
+              "polyvore_raw_137612937",
+              "polyvore_raw_138365719",
+              "polyvore_raw_138881753",
+              "polyvore_raw_139159388",
+              "polyvore_raw_140214742",
+              "polyvore_raw_143309946",
+              "polyvore_raw_146705254",
+              "polyvore_raw_147932697",
+              "polyvore_raw_149243346",
+              "polyvore_raw_149914574",
+              "polyvore_raw_151616863",
+              "polyvore_raw_185752088",
+              "polyvore_raw_189174949",
+              "polyvore_raw_191963601",
+              "polyvore_raw_192792274",
+              "polyvore_raw_193047150",
+              "polyvore_raw_193817407",
+              "polyvore_raw_194059150",
+              "polyvore_raw_195135398",
+              "polyvore_raw_195676547",
+              "polyvore_raw_196030328",
+              "polyvore_raw_196144884",
+              "polyvore_raw_196880714",
+              "polyvore_raw_199402566",
+              "polyvore_raw_199651860",
+              "polyvore_raw_200002806",
+              "polyvore_raw_200003654",
+              "polyvore_raw_201181532",
+              "polyvore_raw_202458704",
+              "polyvore_raw_202860823",
+              "polyvore_raw_203409749",
+              "polyvore_raw_205282331",
+              "polyvore_raw_207224296",
+              "polyvore_raw_207255990",
+              "polyvore_raw_207483977",
+              "polyvore_raw_208592546",
+              "polyvore_raw_209557897",
+              "polyvore_raw_95456824",
+              "polyvore_raw_96844260",
+              "polyvore_raw_97984436"
+            ]
+          }
+        }
+      ],
+      "evidence_bundle_id": "evidence-a5d2c361e52bc531",
+      "sha256": "a5d2c361e52bc53141f1c8fff8fb1ea8a3a6dc6a7f39b7d2ff88a3972468af14"
+    }
+  ],
+  "state_fixtures": [
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-R01",
+        "active_task_type": "outfit_recommend"
+      },
+      "sha256": "1a5a2e3a04d6655782da4bbfb4fafc959d0578c8ceeb0f73fa6b68f8e39e37de"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-R02",
+        "active_task_type": "outfit_recommend"
+      },
+      "sha256": "1e52a07f0a20eb63bb58120affca1d90f5a152dac8cc1182684cd4b08d81bca8"
+    },
+    {
+      "fixture_id": "resume_after_evidence",
+      "semantic_checkpoint": "evidence_bundle_persisted",
+      "state": {
+        "session_constraints": {
+          "restored_from_checkpoint": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [
+          "evidence_bundle"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-R03",
+        "active_task_type": "outfit_recommend"
+      },
+      "sha256": "f5ad9260f7da3c8ac86d71f61fb5f06b7b993e2ca0bd932bb83739c0a45a9430"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-R04",
+        "active_task_type": "outfit_recommend"
+      },
+      "sha256": "3321c2dae3c885e5cdc526b4d74b82e876237d359f9139af1483c5cc5810879e"
+    },
+    {
+      "fixture_id": "existing_result_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {
+          "preserve_unmentioned_slots": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": "current_outfit",
+        "task_artifacts": [
+          "current_outfit"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-M01",
+        "active_task_type": "outfit_modify"
+      },
+      "sha256": "c20db039a8b851b1ca185043ade66874d087f97b421660eecc2667176b1567c9"
+    },
+    {
+      "fixture_id": "existing_result_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {
+          "preserve_unmentioned_slots": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": "current_outfit",
+        "task_artifacts": [
+          "current_outfit"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-M02",
+        "active_task_type": "outfit_modify"
+      },
+      "sha256": "a6bd9d7f095346a008bb5335999c555139354a286356fcbd74c70db036c2cfcb"
+    },
+    {
+      "fixture_id": "resume_after_partial_result",
+      "semantic_checkpoint": "partial_business_result_persisted",
+      "state": {
+        "session_constraints": {
+          "restored_from_checkpoint": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": "partial_result",
+        "task_artifacts": [
+          "evidence_bundle",
+          "partial_result"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-M03",
+        "active_task_type": "outfit_modify"
+      },
+      "sha256": "d7cdaae06092a9c1747d4c2ff04ea3f1d598259ff5a7d7d59d2bc01a71c80061"
+    },
+    {
+      "fixture_id": "existing_result_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {
+          "preserve_unmentioned_slots": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": "current_outfit",
+        "task_artifacts": [
+          "current_outfit"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-M04",
+        "active_task_type": "outfit_modify"
+      },
+      "sha256": "0c7fbf163c5c09d0a0ce9f49de0a1cfea49dc376fb67a5d2ace9802c5d9b3756"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-S01",
+        "active_task_type": "style_advice"
+      },
+      "sha256": "47e8557a1b8f832e88cedbdfe140e2a5579e1eb62e88d33cb5e9aa0951c5f1b2"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-S02",
+        "active_task_type": "style_advice"
+      },
+      "sha256": "2945f66eb87f0937ec25d397258d613177b4ed55ed7a97ed3d73d917f7bf5f7a"
+    },
+    {
+      "fixture_id": "resume_after_evidence",
+      "semantic_checkpoint": "evidence_bundle_persisted",
+      "state": {
+        "session_constraints": {
+          "restored_from_checkpoint": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [
+          "evidence_bundle"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-S03",
+        "active_task_type": "style_advice"
+      },
+      "sha256": "a3591f69a5241826b9e7c7f796f5437a8f367cfb4b101bcbd33b143e5d0f8557"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-S04",
+        "active_task_type": "style_advice"
+      },
+      "sha256": "edfdd4f006fa905df3ecbce774076a36c7a0e52080b7aea18d7e81d83725e1d9"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-I01",
+        "active_task_type": "item_advice"
+      },
+      "sha256": "653b9220dacdadf02175495ac6d11599dce049aabceac2b231fe9c63546f8655"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-I02",
+        "active_task_type": "item_advice"
+      },
+      "sha256": "bab38451950244414861bd911af2636b7c2ca6a3646cbd5ca2855990f021fc8a"
+    },
+    {
+      "fixture_id": "resume_after_partial_result",
+      "semantic_checkpoint": "partial_business_result_persisted",
+      "state": {
+        "session_constraints": {
+          "restored_from_checkpoint": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": "partial_result",
+        "task_artifacts": [
+          "evidence_bundle",
+          "partial_result"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-I03",
+        "active_task_type": "item_advice"
+      },
+      "sha256": "d1a7555eeffaa62a8ec23e4c76f0e5b187970f6783f3e676fe216759dce7b875"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-I04",
+        "active_task_type": "item_advice"
+      },
+      "sha256": "9492e837718b488ed3dc7e157c4b2a33d46be5ad7fedf7ae93c92c591552edcd"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-C01",
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "sha256": "0dbb45591d4153bdfd4262b16a6a91cba4a85a641cf4ed0a5515310481f46f6f"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-C02",
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "sha256": "8c09d9a412c27e771f56dbf318da3e15713db6e5ecc9c5188e0c6672916eadf7"
+    },
+    {
+      "fixture_id": "resume_after_evidence",
+      "semantic_checkpoint": "evidence_bundle_persisted",
+      "state": {
+        "session_constraints": {
+          "restored_from_checkpoint": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [
+          "evidence_bundle"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-C03",
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "sha256": "16cb463c941f5ef3d6336651ec863d4c711178e3abb934e5a1616bd1da816ba7"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-C04",
+        "active_task_type": "wardrobe_compatibility"
+      },
+      "sha256": "9dc61cfa9c39f664d28913a239676379877f2e957259bc2e7c32f067772ed3ba"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-G01",
+        "active_task_type": "wardrobe_gap"
+      },
+      "sha256": "a008c82e1a14208fb9c009c79158f3b0fbd3e445528240a601cb5f1a632a9d65"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-G02",
+        "active_task_type": "wardrobe_gap"
+      },
+      "sha256": "8950c54694bb7558f5e3a3f76d281bb50a0d956bc91eb843d7c78479525b8773"
+    },
+    {
+      "fixture_id": "resume_after_evidence",
+      "semantic_checkpoint": "evidence_bundle_persisted",
+      "state": {
+        "session_constraints": {
+          "restored_from_checkpoint": true
+        },
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [
+          "evidence_bundle"
+        ],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-G03",
+        "active_task_type": "wardrobe_gap"
+      },
+      "sha256": "3aca928e1acfd7e0ccba4e9a82bd697826b90a7cee17a9c69a16ccfb2271701a"
+    },
+    {
+      "fixture_id": "empty_session",
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": [],
+        "active_case_id": "PILOT-G04",
+        "active_task_type": "wardrobe_gap"
+      },
+      "sha256": "a24e5deca5a786e04ab7571ab802c8da0d878dc1277d66f2fda81aca3f94c021"
+    }
+  ],
+  "sha256": "3930a39f32d992db57021f93e61d10610934b0fea3b33ec405e614d53edce574"
+}

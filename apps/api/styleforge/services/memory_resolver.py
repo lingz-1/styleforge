@@ -42,16 +42,18 @@ AGENT_BUCKETS: dict[str, tuple[str, ...]] = {
     # PreferenceRetriever reuses this same resolver as its gate). "research" sees
     # no avoidances (it plans outfit context, not exclusions); the synthesizer
     # sees none at all (it only reorganizes existing evidence).
-    "coordinator": ("session_signals", "stable_preferences"),
     "research": ("stable_preferences", "contextual_preferences"),
     "stylist": MEMORY_PACK_KEYS,
+    "stylist_batch": MEMORY_PACK_KEYS,
+    "critic_batch": ("stable_preferences", "avoidances"),
+    "extension": MEMORY_PACK_KEYS,
     "research_synthesizer": (),
 }
 
 # Confidence bars: effective confidence must clear these to be injected.
 _SHORT_TERM_BAR = 0.25
 _STABLE_BAR = 0.6
-_AVOIDANCE_BARS = {AGENT_RETRIEVER: 0.3, AGENT_CRITIC: 0.5}
+_AVOIDANCE_BARS = {AGENT_RETRIEVER: 0.3, AGENT_CRITIC: 0.5, "critic_batch": 0.5}
 _BUCKET_LIMIT = 8
 
 
@@ -81,9 +83,9 @@ def _matches_contextual(
     formality = str(scope.get("formality") or "").lower()
     if formality:
         return formality in signature_text
-    # Ungated contextual preference: apply unless a signature exists that
-    # clearly targets a different context. Keep it simple — include it.
-    return True
+    # Contextual evidence without a verifiable context tag is ambiguous. It
+    # must not silently become a global preference.
+    return False
 
 
 def _bucket_rows(rows: list[dict[str, Any]], limit: int = _BUCKET_LIMIT) -> list[dict[str, Any]]:
@@ -127,17 +129,18 @@ def resolve(
         scope = item.get("scope") or {}
         lifecycle = item.get("lifecycle") or "short_term"
         polarity = item.get("polarity") or "positive"
+        is_contextual = scope.get("type") == "contextual"
+        if is_contextual and not _matches_contextual(scope, signature_text):
+            continue
         if polarity == "negative":
             if effective >= avoidances_bar:
                 buckets["avoidances"].append(item)
             continue
-        if scope.get("type") == "contextual":
+        if is_contextual:
             # Context-gate first: a scene preference must never leak into a
             # different scene's pack, whatever its lifecycle. A long-term scene
             # preference that matches here is also stable, so it additionally
             # lands in stable_preferences for the stable-only agents.
-            if not _matches_contextual(scope, signature_text):
-                continue
             buckets["contextual_preferences"].append(item)
             if lifecycle in ("long_term_candidate", "long_term") and effective >= _STABLE_BAR:
                 buckets["stable_preferences"].append(item)

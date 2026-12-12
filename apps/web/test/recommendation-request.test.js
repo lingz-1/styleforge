@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   formatElapsedDuration,
   requestedResultCount,
+  waitForPersistedTask,
 } from '../src/services/recommendation-request.js'
 
 test('defaults an unspecified recommendation request to three results', () => {
@@ -22,4 +23,29 @@ test('formats completed request duration for the chat result', () => {
   assert.equal(formatElapsedDuration(12_345), '12.3 秒')
   assert.equal(formatElapsedDuration(68_900), '1 分 8 秒')
   assert.equal(formatElapsedDuration(undefined), '')
+})
+
+test('recovers a timed-out task by idempotency key', async () => {
+  let calls = 0
+  const recovered = await waitForPersistedTask({
+    getTaskRequest: async (_userId, key) => {
+      assert.equal(key, 'request-1')
+      calls += 1
+      return {
+        data: calls === 1
+          ? { status: 'running' }
+          : { status: 'completed', response: { run_id: 'run-1', status: 'completed' } },
+      }
+    },
+    userId: 'u',
+    idempotencyKey: 'request-1',
+    intervalMs: 0,
+    timeoutMs: 1000,
+    sleepFn: async () => {},
+  })
+  assert.deepEqual(recovered, {
+    status: 'completed',
+    payload: { run_id: 'run-1', status: 'completed' },
+  })
+  assert.equal(calls, 2)
 })

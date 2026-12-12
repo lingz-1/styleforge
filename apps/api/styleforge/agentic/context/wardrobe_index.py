@@ -9,9 +9,9 @@ search_wardrobe"). This module replaces it with a ~300-500 char index:
     - counts per slot (categories) and top colours
     - a request-scoped "candidate pool" (per-slot counts the task can draw on)
 
-Concrete item ids are only ever retrieved via the ``search_wardrobe`` tool —
-consistent with the existing design rule "Prompt advertises capability, Tool
-fetches data".
+The index itself contains no ids. A separate bounded request-candidate slate
+may provide grounded ids in the prompt; ``search_wardrobe`` supplies any
+additional ids the task still needs.
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ def _candidate_pool(by_slot: dict[str, list[Any]], tokens: list[str]) -> dict[st
     When the request names a slot alias (外套/衬衫/连衣裙/鞋 …) the pool is
     those slots' counts; otherwise it falls back to the six largest slots as a
     "what is available" capability signal. The pool is a *count* hint only —
-    precise ids come from ``search_wardrobe``.
+    precise ids come from the bounded prefetch slate or ``search_wardrobe``.
     """
     wanted: set[str] = set()
     for token in tokens:

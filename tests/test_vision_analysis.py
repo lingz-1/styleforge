@@ -46,6 +46,19 @@ def test_map_ai_type_to_item_fields_aliases_and_free_text() -> None:
     assert map_ai_type_to_item_fields("unknown garment") == ("other", "")
 
 
+def test_free_text_mapping_respects_word_boundaries_and_outerwear_aliases() -> None:
+    assert map_ai_type_to_item_fields("fringed cape") == ("outwear", "")
+    assert map_ai_type_to_item_fields("poncho") == ("outwear", "")
+    assert map_ai_type_to_item_fields("swimsuit") == ("other", "")
+    assert map_ai_type_to_item_fields("landscape") == ("other", "")
+
+
+def test_serialization_preserves_raw_visual_type() -> None:
+    from styleforge.vision.clothing_analysis import attributes_to_dict
+    result = attributes_to_dict(ClothingAttributes(type="fringed cape"))
+    assert result["item_type"] == "outwear" and result["raw_vision_type"] == "fringed cape"
+
+
 def test_map_ai_type_to_item_fields_uses_ai_subtype_when_provided() -> None:
     assert map_ai_type_to_item_fields("shirt", "overshirt") == ("top", "overshirt")
     assert map_ai_type_to_item_fields("unknown", "hoodie") == ("top", "hoodie")

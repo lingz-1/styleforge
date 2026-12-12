@@ -113,6 +113,48 @@ def get_chat_session(
     return _row_to_session(row) if row is not None else None
 
 
+def get_chat_session_context(
+    connection: Connection,
+    user_id: str,
+    session_id: str,
+) -> dict[str, Any]:
+    """Return the durable thread context for one owned chat session."""
+    row = connection.execute(
+        "SELECT context_json FROM chat_sessions WHERE session_id = %s AND user_id = %s",
+        (session_id, user_id),
+    ).fetchone()
+    if row is None:
+        return {}
+    try:
+        value = json.loads(row["context_json"] or "{}")
+    except (TypeError, json.JSONDecodeError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def set_chat_session_context(
+    connection: Connection,
+    user_id: str,
+    session_id: str,
+    context: dict[str, Any],
+) -> bool:
+    """Persist the complete thread view so Redis remains an optional cache."""
+    cursor = connection.execute(
+        """
+        UPDATE chat_sessions
+        SET context_json = %s, updated_at = %s
+        WHERE session_id = %s AND user_id = %s
+        """,
+        (
+            json.dumps(context, ensure_ascii=False, sort_keys=True),
+            _now(),
+            session_id,
+            user_id,
+        ),
+    )
+    return cursor.rowcount > 0
+
+
 def rename_chat_session(
     connection: Connection,
     user_id: str,

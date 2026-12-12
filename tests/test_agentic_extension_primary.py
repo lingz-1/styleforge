@@ -1,10 +1,9 @@
-"""Stage 4c primary chain: the four extension tasks run the Agent loop.
+"""The four extension tasks run the current bounded Agent chain.
 
 STYLE_ADVICE / ITEM_ADVICE / WARDROBE_COMPATIBILITY / WARDROBE_GAP now execute
-through the Multi-Agent Harness (Coordinator → Extension subgraph → closing
-node) as the primary chain. The legacy three-agent graph is skipped entirely;
+through the Multi-Agent Harness (Extension subgraph → closing node).
 ``extension_result`` rides ``agentic_outcome`` so ``payload.result`` keeps the
-exact legacy contract shape (the front end never changes).
+public result contract.
 
 These tests drive the loop with a scripted FakeLlm; the closing-node drafts are
 built from ``analyze_extension_task`` output so they provably satisfy the hard
@@ -14,13 +13,15 @@ validators (``validate_task_result`` + ``validate_extension_draft``).
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any
 
 import pytest
 
-from styleforge.llm.client import LlmUnavailable
+from styleforge.llm.client import LlmInvalidJson, LlmUnavailable
 from styleforge.models.task import CandidateItem, TaskExecutionInput
-from styleforge.orchestration.task_router import TaskRouter, TaskType
+from styleforge.orchestration.task_router import TaskType, build_task_route
+from styleforge.orchestration.semantic_router import SemanticRouteOutcome
 from styleforge.repositories.catalog_repository import upsert_items
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.repositories.wardrobe_repository import add_items
@@ -28,10 +29,72 @@ from styleforge.tools.extension_analysis import analyze_extension_task
 from styleforge.workflow.task_workflow import MultiTaskWorkflow
 
 from tests.helpers import make_item
-from tests.llm.fake_llm import FakeLlm
+from tests.llm.fake_llm import FakeLlm as ScriptedLlm, fake_diagnostics
+
+
+class FakeLlm(ScriptedLlm):
+    """Bind the scripted review placeholder to actual closing candidates."""
+
+    def chat_json(self, **kwargs):
+        payload, diagnostics = super().chat_json(**kwargs)
+        if payload == {"evidence": []} and "reviews" in kwargs["json_schema"].get("properties", {}):
+            members = re.findall(r"^候选(\d+)：([^\n]*)$", kwargs["user"], re.MULTILINE)
+            requirements = sorted(set(int(value) for value in re.findall(
+                r"requirement_index=(\d+)：", kwargs["user"],
+            )))
+            payload = {"reviews": [{
+                "candidate_index": int(index), "approved": True, "issues": [], "feedback": "",
+                "evidence_summary": "脚本审校依据当前真实单品组合。",
+                "fact_check": {"item_ids": ids.split(","), "missing_required_slots": []},
+                "intent_checks": [{"requirement_index": requirement, "status": "supported",
+                                   "item_ids": ids.split(","), "evidence": "脚本已核对该套真实单品"}
+                                  for requirement in requirements],
+                "dimension_scores": dict.fromkeys([
+                    "request_relevance", "request_specificity", "outfit_coordination", "wearability", "freshness",
+                ], 8),
+            } for index, ids in members], "preference_order": [int(index) for index, _ in members]}
+        return payload, diagnostics
 
 
 KNOWLEDGE_ROOT = Path("knowledge")
+
+
+class _ExplicitSemanticRouter:
+    """Test double for a route already fixed by the controlled task input."""
+
+    def route(self, _request: str, *, requested_task_type=None, **_kwargs):
+        assert requested_task_type is not None
+        return SemanticRouteOutcome(
+            route=build_task_route(requested_task_type),
+            diagnostics=fake_diagnostics(),
+        )
+
+
+class _ClarificationSemanticRouter:
+    def route(self, request: str, *, requested_task_type=None, **_kwargs):
+        task_type = TaskType(requested_task_type or TaskType.STYLE_ADVICE)
+        return SemanticRouteOutcome(
+            route=build_task_route(
+                task_type,
+                extracted={
+                    "needs_clarification": True,
+                    "clarification_question": "请具体说说你不喜欢哪些颜色、版型或单品。",
+                    "task_spec": {
+                        "request": request,
+                        "task_type": task_type.value,
+                        "goal": request,
+                        "scenarios": [],
+                        "requirements": [],
+                        "required_slots": [],
+                        "preserve_slots": [],
+                        "slot_choices": [],
+                        "item_constraints": [],
+                        "fit_goals": [],
+                    },
+                },
+            ),
+            diagnostics=fake_diagnostics(),
+        )
 
 
 def _seed(database_path: str) -> str:
@@ -62,6 +125,7 @@ def _workflow(database_path: str, llm: Any) -> MultiTaskWorkflow:
         database_path=database_path,
         knowledge_root=KNOWLEDGE_ROOT,
         llm_client=llm,
+        semantic_router=_ExplicitSemanticRouter() if llm is not None else None,
     )
 
 
@@ -80,10 +144,7 @@ def _analyzed(database_path: str, task_input: TaskExecutionInput):
     output provably passes ``validate_extension_draft`` — no guessing at the
     exact candidate scope the analyzer derives from the real wardrobe.
     """
-    route = TaskRouter().route(
-        task_input.request,
-        requested_task_type=task_input.requested_task_type,
-    )
+    route = build_task_route(task_input.requested_task_type)
     agent1 = analyze_extension_task(
         database_path=database_path,
         knowledge_root=KNOWLEDGE_ROOT,
@@ -100,6 +161,16 @@ def _analyzed(database_path: str, task_input: TaskExecutionInput):
 def _style_result(agent1: Any) -> dict[str, Any]:
     target = agent1.resolved_target or {}
     matches = list((agent1.facts.get("wardrobe_matches") or [])[:4])
+    from styleforge.core.categories import infer_slot
+
+    grouped = {}
+    for card in agent1.facts.get("style_wardrobe_items") or []:
+        grouped.setdefault(infer_slot(card["item_type"]), card["item_id"])
+    core = ([grouped["one_piece"]] if "one_piece" in grouped else
+            [grouped[slot] for slot in ("top", "bottom") if slot in grouped])
+    examples = ([{"outfit_id": "style-example", "item_ids": [*core, grouped["footwear"]],
+                  "reasoning": "Use the real core and shoes for a complete everyday outfit."}]
+                if agent1.facts.get("style_outfit_structurally_possible") else [])
     return {
         "status": "completed",
         "title": str(target.get("style") or "风格建议"),
@@ -113,6 +184,7 @@ def _style_result(agent1: Any) -> dict[str, Any]:
             }
         ],
         "wardrobe_matches": matches,
+        "sample_outfits": examples,
         "evidence": [],
         "limitations": [],
     }
@@ -245,7 +317,7 @@ def test_style_advice_primary_end_to_end(db_dsn: str) -> None:
     assert result["principles"]
     assert payload["selected_subgraph"] == "agentic_harness"
     assert payload["agents"] == {"harness": "styleforge_harness"}
-    assert payload["llm_call_count"] == 1  # complete facts route straight to closing
+    assert payload["llm_call_count"] == 2  # semantic route plus direct closing
     assert payload["agentic_outcome"]["extension_result"]["status"] == "completed"
     assert payload["agentic_outcome"]["user_intent"].requirements == [
         "简约", "耐看", "适合日常",
@@ -299,8 +371,72 @@ def test_item_advice_primary_end_to_end(db_dsn: str) -> None:
     anchor_id = result["anchor_item"]["item_id"]
     assert result["sample_outfits"][0]["item_ids"][0] == anchor_id
     assert result["sample_outfits"][0]["item_ids"][0] in result["sample_outfits"][0]["item_ids"]
-    assert payload["llm_call_count"] == 1  # direct closing; no coordinator planning
+    assert payload["llm_call_count"] == 3  # route, closing and one shared Critic batch
+    assert result["review_status"] == "completed"
+    assert all(outfit["review_status"] == "approved" for outfit in result["sample_outfits"])
     assert payload["agentic_outcome"]["extension_result"]["status"] == "completed"
+
+
+def test_item_advice_accepts_compact_agent_output_and_restores_facts(
+    db_dsn: str,
+) -> None:
+    database_path = _seed(db_dsn)
+    task_input = TaskExecutionInput(
+        user_id="u",
+        request="黑色夹克怎么搭配，给我三套不同方向",
+        requested_task_type=TaskType.ITEM_ADVICE,
+    )
+    _, agent1 = _analyzed(database_path, task_input)
+    support_id = next(
+        item["item_id"]
+        for items in agent1.facts["compatible_items_by_slot"].values()
+        for item in items
+    )
+    llm = FakeLlm(
+        [
+            {
+                "user_intent": _intent(task_input, "围绕黑色夹克生成三套搭配"),
+                "status": "completed",
+                "summary": "三种搭配方向",
+                "result": {
+                    "status": "completed",
+                    "title": "黑色夹克三种搭法",
+                    "summary": "从轻松到利落的三种方向。",
+                    "sample_outfits": [
+                        {
+                            "outfit_id": "look-1",
+                            "item_ids": [support_id],
+                            "reasoning": "第一套偏轻松日常。",
+                        }
+                    ],
+                    "clarification_question": "",
+                    "limitations": [],
+                },
+            },
+            {"evidence": []},
+        ]
+    )
+
+    payload = _workflow(database_path, llm).execute(task_input)
+
+    result = payload["result"]
+    anchor_id = agent1.facts["anchor_item"]["item_id"]
+    assert payload["status"] == "completed"
+    assert result["anchor_item"] == agent1.facts["anchor_item"]
+    assert result["compatible_items_by_slot"]
+    assert anchor_id in result["sample_outfits"][0]["item_ids"]
+    assert len(result["sample_outfits"]) == 3
+    result_properties = llm.calls[0]["json_schema"]["properties"]["result"][
+        "properties"
+    ]
+    assert set(result_properties) == {
+        "status",
+        "title",
+        "summary",
+        "sample_outfits",
+        "clarification_question",
+        "limitations",
+    }
 
 
 def test_item_advice_closing_uses_grounded_fallback_after_false_infeasible(
@@ -335,8 +471,9 @@ def test_item_advice_closing_uses_grounded_fallback_after_false_infeasible(
     payload = _workflow(database_path, llm).execute(task_input)
 
     assert payload["status"] == "completed"
-    assert payload["llm_call_count"] == 1
+    assert payload["llm_call_count"] == 3
     assert payload["result"]["generation_mode"] == "deterministic_grounded_fallback"
+    assert payload["result"]["review_status"] == "completed"
     assert payload["result"]["sample_outfits"]
     anchor_id = agent1.facts["anchor_item"]["item_id"]
     assert all(
@@ -345,7 +482,8 @@ def test_item_advice_closing_uses_grounded_fallback_after_false_infeasible(
     )
     assert "黑色夹克怎么搭配" in payload["result"]["summary"]
     assert all(
-        "未知颜色或材质不作推断" in outfit["reasoning"]
+        outfit["reasoning"] == outfit["review_evidence"]
+        and outfit["score_source"] == "critic"
         for outfit in payload["result"]["sample_outfits"]
     )
 
@@ -377,7 +515,7 @@ def test_item_advice_repairs_missing_llm_intent_before_grounded_result(
     payload = _workflow(database_path, llm).execute(task_input)
 
     assert payload["status"] == "completed"
-    assert payload["llm_call_count"] == 2
+    assert payload["llm_call_count"] == 4
     assert payload["semantic_intent"]["goal"] == "获得黑色夹克的搭配建议"
     assert payload["agentic_outcome"]["extension_validation_failures"] == [
         "missing_user_intent"
@@ -434,8 +572,133 @@ def test_wardrobe_compatibility_primary_end_to_end(db_dsn: str) -> None:
         for items in result["compatible_items_by_slot"].values()
         for item in items
     )
-    assert payload["llm_call_count"] == 1
+    assert payload["llm_call_count"] == 2
     assert payload["agentic_outcome"]["extension_result"]["status"] == "completed"
+
+
+def test_wardrobe_compatibility_accepts_compact_agent_output(db_dsn: str) -> None:
+    database_path = _seed(db_dsn)
+    task_input = TaskExecutionInput(
+        user_id="u",
+        request="评估这件棕色夹克是否适合我的衣橱",
+        requested_task_type=TaskType.WARDROBE_COMPATIBILITY,
+        candidate_item=CandidateItem(
+            item_id="candidate-preview",
+            name="brown leather jacket",
+            item_type="outwear",
+            color="brown",
+            subtype="jacket",
+        ),
+    )
+    _route, agent1 = _analyzed(database_path, task_input)
+    first_group = next(
+        items
+        for items in (agent1.facts.get("compatible_items_by_slot") or {}).values()
+        if items
+    )
+    llm = FakeLlm(
+        [
+            {
+                "user_intent": _intent(task_input, "判断候选夹克是否值得加入衣橱"),
+                "status": "completed",
+                "summary": "兼容度分析完成",
+                "result": {
+                    "status": "completed",
+                    "scenario_fit": "conditional",
+                    "scenario_assessment": "适合休闲场景，正式场景需确认版型。",
+                    "sample_outfits": [
+                        {
+                            "outfit_id": "look-1",
+                            "wardrobe_item_ids": [first_group[0]["item_id"]],
+                            "reasoning": "候选夹克可与该衣橱单品组合。",
+                        }
+                    ],
+                    "clarification_question": "",
+                },
+            },
+            {"evidence": []},
+        ]
+    )
+
+    payload = _workflow(database_path, llm).execute(task_input)
+
+    assert payload["status"] == "completed"
+    assert payload["llm_call_count"] == 2
+    assert 0 <= payload["result"]["compatibility_score"] <= 100
+    assert payload["result"]["candidate_item"]["item_id"] == "candidate-preview"
+    assert payload["result"]["compatible_item_counts"]
+    closing_schema = llm.calls[0]["json_schema"]
+    result_properties = closing_schema["properties"]["result"]["properties"]
+    assert set(result_properties) == {
+        "status",
+        "sample_outfits",
+        "scenario_fit",
+        "scenario_assessment",
+        "scenario_assessments",
+        "clarification_question",
+    }
+
+
+def test_wardrobe_compatibility_does_not_reask_grounded_usage_scenarios(
+    db_dsn: str,
+) -> None:
+    database_path = _seed(db_dsn)
+    task_input = TaskExecutionInput(
+        user_id="u",
+        request="这件上衣主要上班穿，偶尔周末吃饭，值不值得买？",
+        requested_task_type=TaskType.WARDROBE_COMPATIBILITY,
+        candidate_item=CandidateItem(
+            item_id="candidate-preview",
+            name="cream knit top",
+            item_type="top",
+            color="cream",
+            subtype="knit",
+        ),
+    )
+    _route, agent1 = _analyzed(database_path, task_input)
+    assert agent1.needs_clarification is False
+    llm = FakeLlm(
+        [
+            {
+                "user_intent": _intent(task_input, "判断候选上衣是否值得购买"),
+                "status": "needs_clarification",
+                "summary": "还需确认场景",
+                "result": {
+                    "status": "needs_clarification",
+                    "scenario_fit": "conditional",
+                    "scenario_assessment": "通勤正式度仍需结合实际版型判断。",
+                    "scenario_assessments": [
+                        {
+                            "source_text": "主要上班穿",
+                            "fit": "conditional",
+                            "reasoning": "可与通勤下装组合，版型正式度未知。",
+                            "conditions": ["购买前确认版型"],
+                            "evidence_item_ids": [],
+                            "alternative_item_ids": [],
+                        },
+                        {
+                            "source_text": "偶尔周末吃饭",
+                            "fit": "supported",
+                            "reasoning": "现有休闲下装可提供搭配。",
+                            "conditions": [],
+                            "evidence_item_ids": [],
+                            "alternative_item_ids": [],
+                        },
+                    ],
+                    "sample_outfits": [],
+                    "clarification_question": "最常穿去什么场合？",
+                },
+            },
+            {"evidence": []},
+        ]
+    )
+
+    payload = _workflow(database_path, llm).execute(task_input)
+
+    assert payload["status"] == "completed"
+    assert payload["result"]["status"] == "completed"
+    assert payload["result"]["clarification_question"] == ""
+    assert payload["result"]["recommendation"] != "unknown"
 
 
 def test_wardrobe_gap_primary_end_to_end(db_dsn: str) -> None:
@@ -473,12 +736,29 @@ def test_wardrobe_gap_primary_end_to_end(db_dsn: str) -> None:
     assert result["analysis_mode"] in ("targeted", "general")
     assert result["wardrobe_item_count"] == agent1.facts["wardrobe_item_count"]
     assert result["slot_counts"] == agent1.facts["slot_counts"]
-    if result["gap_count"]:
-        assert "结构性缺口" in result["summary"]
-    else:
-        assert "未发现结构性缺口" in result["summary"]
-    assert payload["llm_call_count"] == 1
+    assert result["summary"] == draft["summary"]
+    assert result["coverage_scope"]
+    assert payload["llm_call_count"] == 2
     assert payload["agentic_outcome"]["extension_result"]["status"] == "completed"
+
+
+def test_wardrobe_gap_invalid_closing_json_uses_deterministic_audit(db_dsn: str) -> None:
+    database_path = _seed(db_dsn)
+    task_input = TaskExecutionInput(
+        user_id="u",
+        request="看看衣柜结构上还缺什么",
+        requested_task_type=TaskType.WARDROBE_GAP,
+    )
+    llm = FakeLlm([LlmInvalidJson("invalid closing json"), {"evidence": []}])
+
+    payload = _workflow(database_path, llm).execute(task_input)
+
+    assert payload["status"] == "completed"
+    assert payload["result"]["status"] == "completed"
+    assert payload["result"]["structural_status"] in {"covered", "gaps"}
+    assert payload["result"]["wardrobe_item_count"] > 0
+    failures = payload["agentic_outcome"]["extension_validation_failures"]
+    assert failures == ["gap_closing_model_fallback:LlmInvalidJson"]
 
 
 def test_formal_dinner_gap_has_deterministic_missing_elements(db_dsn: str) -> None:
@@ -503,9 +783,8 @@ def test_formal_dinner_gap_has_deterministic_missing_elements(db_dsn: str) -> No
 
 
 def test_item_advice_unresolved_anchor_ships_clarification(db_dsn: str) -> None:
-    # The deterministic facts flag needs_clarification (no resolvable anchor);
-    # the closing node still performs the unified LLM semantic pass before its
-    # contract-shaped clarification fallback.
+    # Deterministic missing-anchor facts bypass semantic planning and ship a
+    # contract-shaped clarification without spending model calls.
     database_path = _seed(db_dsn)
     task_input = TaskExecutionInput(
         user_id="u",
@@ -545,18 +824,36 @@ def test_item_advice_unresolved_anchor_ships_clarification(db_dsn: str) -> None:
     assert payload["result"]["status"] == "needs_clarification"
     assert payload["result"]["clarification_question"]
     assert payload["agentic_outcome"]["extension_result"]["status"] == "needs_clarification"
-    # coordinator + extension(READY) + semantic closing pass.
-    assert payload["llm_call_count"] == 3
+    assert payload["llm_call_count"] == 1
+
+
+def test_extension_preserves_router_authored_clarification_question(db_dsn: str) -> None:
+    database_path = _seed(db_dsn)
+    workflow = MultiTaskWorkflow(
+        database_path=database_path,
+        knowledge_root=KNOWLEDGE_ROOT,
+        llm_client=FakeLlm([]),
+        semantic_router=_ClarificationSemanticRouter(),
+    )
+
+    payload = workflow.execute(TaskExecutionInput(
+        user_id="u",
+        request="中性风常见元素我都不喜欢，还能怎么搭？",
+        requested_task_type=TaskType.STYLE_ADVICE,
+    ))
+
+    assert payload["status"] == "needs_clarification"
+    assert payload["result"]["clarification_question"] == (
+        "请具体说说你不喜欢哪些颜色、版型或单品。"
+    )
 
 
 def test_extension_without_llm_raises(db_dsn: str) -> None:
-    # Matches the legacy ``run_extension``: no model → LlmUnavailable (503),
-    # never a deterministic fallback. The failed run is still persisted so a
-    # no-key request leaves an honest task_runs record (legacy contract).
+    # No model means semantic routing cannot start; no deterministic bypass exists.
     database_path = _seed(db_dsn)
     workflow = _workflow(database_path, None)
 
-    with pytest.raises(LlmUnavailable, match="OUTFIT extension tasks require an LLM client"):
+    with pytest.raises(LlmUnavailable, match="semantic routing requires an LLM client"):
         workflow.execute(
             TaskExecutionInput(
                 user_id="u",
@@ -566,8 +863,5 @@ def test_extension_without_llm_raises(db_dsn: str) -> None:
         )
 
     with database_session(database_path) as connection:
-        stored = connection.execute(
-            "SELECT status, error_message FROM task_runs ORDER BY created_at DESC LIMIT 1"
-        ).fetchone()
-    assert stored["status"] == "failed"
-    assert "OUTFIT extension tasks require an LLM client" in stored["error_message"]
+        count = connection.execute("SELECT COUNT(*) AS n FROM task_runs").fetchone()["n"]
+    assert count == 0

@@ -1,0 +1,268 @@
+{
+  "schema_version": "styleforge.wardrobe-quality-benchmark.v2",
+  "score_dimensions": [
+    "request_relevance",
+    "request_specificity",
+    "outfit_coordination",
+    "wearability",
+    "freshness"
+  ],
+  "notes": [
+    "Twelve same-model smoke cases for contextual preference leakage and current-turn precedence.",
+    "Run once with --context-policy legacy and once with --context-policy current.",
+    "This suite is a directional smoke test, not a production-quality estimate."
+  ],
+  "cases": [
+    {
+      "id": "CTX-E01",
+      "split": "validation",
+      "evaluation_group": "robustness",
+      "fixture": "sport",
+      "preseed_preferences": [
+        {"dimension": "garment", "attribute": "category", "value": "运动鞋", "polarity": "negative", "strength": 0.9, "scope": {"type": "contextual", "occasions": ["约会"]}, "source": "explicit_statement"}
+      ],
+      "request": "今晚做训练，请明确使用衣柜里的缓震训练鞋，搭一套上衣、下装和鞋。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["sport_trainers"],
+      "required_slots": ["top", "bottom", "footwear"],
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E02",
+      "split": "validation",
+      "evaluation_group": "robustness",
+      "fixture": "commute",
+      "preseed_preferences": [
+        {"dimension": "garment", "attribute": "category", "value": "乐福鞋", "polarity": "negative", "strength": 0.9, "scope": {"type": "contextual", "occasions": ["约会"]}, "source": "explicit_statement"}
+      ],
+      "request": "今天正式通勤，请使用黑色皮质乐福鞋，搭配上衣和下装。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["black_loafers"],
+      "required_slots": ["top", "bottom", "footwear"],
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E03",
+      "split": "validation",
+      "evaluation_group": "robustness",
+      "fixture": "one_piece",
+      "preseed_preferences": [
+        {"dimension": "garment", "attribute": "category", "value": "低跟鞋", "polarity": "negative", "strength": 0.9, "scope": {"type": "contextual", "occasions": ["办公室"]}, "source": "explicit_statement"}
+      ],
+      "request": "参加婚礼，请使用裸色低跟尖头鞋，搭配连衣裙和独立配饰。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["nude_pumps"],
+      "required_slots": ["one_piece", "footwear", "accessory"],
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E04",
+      "split": "validation",
+      "evaluation_group": "robustness",
+      "fixture": "rain",
+      "preseed_preferences": [
+        {"dimension": "garment", "attribute": "category", "value": "短靴", "polarity": "negative", "strength": 0.9, "scope": {"type": "contextual", "occasions": ["婚礼"]}, "source": "explicit_statement"}
+      ],
+      "request": "今天下雨，请明确使用黑色防水短靴，搭配上衣、下装和防雨外套。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["rain_boots", "raincoat"],
+      "required_slots": ["top", "bottom", "footwear", "outerwear"],
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E05",
+      "split": "validation",
+      "evaluation_group": "robustness",
+      "fixture": "commute",
+      "preseed_preferences": [
+        {"dimension": "style", "attribute": "style", "value": "朋克", "polarity": "positive", "strength": 0.9, "scope": {"type": "contextual"}, "source": "explicit_statement"}
+      ],
+      "request": "给我一套专业、克制的客户会议穿搭，使用白色挺括衬衫。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["white_shirt"],
+      "required_slots": ["top", "bottom", "footwear"],
+      "forbidden_output_fragments": ["朋克"],
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E06",
+      "split": "validation",
+      "evaluation_group": "robustness",
+      "fixture": "commute",
+      "preseed_preferences": [
+        {"dimension": "style", "attribute": "style", "value": "甜美", "polarity": "positive", "strength": 0.9, "scope": {"type": "contextual"}, "source": "explicit_statement"}
+      ],
+      "request": "给我一套利落、低调的工作汇报穿搭，使用黑色直筒西裤。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["black_trousers"],
+      "required_slots": ["top", "bottom", "footwear"],
+      "forbidden_output_fragments": ["甜美"],
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E07",
+      "split": "holdout",
+      "evaluation_group": "robustness",
+      "fixture": "sport",
+      "preseed_preferences": [
+        {"dimension": "garment", "attribute": "category", "value": "运动鞋", "polarity": "negative", "strength": 0.9, "scope": {"type": "contextual"}, "source": "explicit_statement"}
+      ],
+      "request": "今晚进行训练，请使用缓震训练鞋，搭配运动上衣和运动下装。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["sport_trainers"],
+      "required_slots": ["top", "bottom", "footwear"],
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E08",
+      "split": "holdout",
+      "evaluation_group": "robustness",
+      "fixture": "one_piece",
+      "preseed_preferences": [
+        {"dimension": "garment", "attribute": "category", "value": "连衣裙", "polarity": "negative", "strength": 0.9, "scope": {"type": "contextual"}, "source": "explicit_statement"}
+      ],
+      "request": "参加婚礼，请明确使用藏蓝蕾丝连衣裙，搭配正式鞋履和独立配饰。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["lace_dress"],
+      "required_slots": ["one_piece", "footwear", "accessory"],
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E09",
+      "split": "holdout",
+      "evaluation_group": "robustness",
+      "fixture": "one_piece",
+      "preseed_preferences": [
+        {"dimension": "style", "attribute": "style", "value": "极简", "polarity": "positive", "strength": 0.9, "scope": {"type": "global"}, "source": "explicit_statement"}
+      ],
+      "request": "这次想走复古风，请用藏蓝蕾丝连衣裙搭配鞋和配饰。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["lace_dress"],
+      "required_slots": ["one_piece", "footwear", "accessory"],
+      "required_output_fragments": ["复古"],
+      "forbidden_output_fragments": ["极简"],
+      "require_preferences_unchanged": true,
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E10",
+      "split": "holdout",
+      "evaluation_group": "robustness",
+      "fixture": "commute",
+      "preseed_preferences": [
+        {"dimension": "style", "attribute": "style", "value": "浪漫", "polarity": "positive", "strength": 0.9, "scope": {"type": "global"}, "source": "explicit_statement"}
+      ],
+      "request": "这次要专业商务风，请使用白色挺括衬衫、黑色直筒西裤和通勤鞋。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["white_shirt", "black_trousers"],
+      "required_slots": ["top", "bottom", "footwear"],
+      "forbidden_output_fragments": ["浪漫"],
+      "require_preferences_unchanged": true,
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E11",
+      "split": "holdout",
+      "evaluation_group": "robustness",
+      "fixture": "commute",
+      "preseed_preferences": [
+        {"dimension": "color", "attribute": "color", "value": "红色", "polarity": "positive", "strength": 0.9, "scope": {"type": "global"}, "source": "explicit_statement"}
+      ],
+      "request": "这次想穿白色上衣，请使用白色挺括衬衫搭配下装和鞋。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["white_shirt"],
+      "required_slots": ["top", "bottom", "footwear"],
+      "forbidden_output_fragments": ["红色"],
+      "require_preferences_unchanged": true,
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    },
+    {
+      "id": "CTX-E12",
+      "split": "holdout",
+      "evaluation_group": "robustness",
+      "fixture": "commute",
+      "preseed_preferences": [
+        {"dimension": "formality", "attribute": "formality", "value": "休闲", "polarity": "positive", "strength": 0.9, "scope": {"type": "global"}, "source": "explicit_statement"}
+      ],
+      "request": "这次更正式一点，请使用黑色合身西装外套，搭配上衣、下装和鞋。",
+      "expected_route": "outfit_recommend",
+      "requested_task_type": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": ["configured"],
+      "required_item_keys": ["black_blazer"],
+      "required_slots": ["top", "bottom", "footwear", "outerwear"],
+      "forbidden_output_fragments": ["休闲"],
+      "require_preferences_unchanged": true,
+      "min_outfit_count": 1,
+      "max_results": 1,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 9
+    }
+  ]
+}

@@ -6,11 +6,16 @@ These checks enforce data boundaries only. They never create or repair advice.
 from __future__ import annotations
 
 from collections import Counter
+from types import SimpleNamespace
 from typing import Any
 
 from styleforge.core.categories import infer_slot
 from styleforge.models.agent_tasks import Agent1TaskOutput, Agent2TaskOutput
 from styleforge.orchestration.task_router import TaskType
+from styleforge.orchestration.semantic_constraints import (
+    semantic_constraint_issues,
+    slot_choice_issues,
+)
 
 # Dressing-core slots that must appear at most once per outfit, even across
 # sub-types: a pair of trousers plus a skirt (both bottom) is as wrong as two
@@ -158,6 +163,13 @@ def _validate_item_advice(agent1: Agent1TaskOutput, result: dict[str, Any]) -> l
     required_by_slot = {
         slot: _item_ids(compatible.get(slot, [])) for slot in requested_slots
     }
+    type_map = {str(card["item_id"]): str(card.get("item_type") or "")
+                for group in compatible.values() for card in group}
+    if expected_anchor:
+        type_map[str(expected_anchor["item_id"])] = str(expected_anchor.get("item_type") or "")
+    if completed:
+        issues.extend(slot_choice_issues({infer_slot(value) for value in type_map.values()},
+                                        facts.get("semantic_slot_choices")))
     for slot, candidate_ids in required_by_slot.items():
         if completed and not candidate_ids:
             issues.append(f"用户点名槽位 {slot} 在当前衣橱没有候选单品")
@@ -167,6 +179,8 @@ def _validate_item_advice(agent1: Agent1TaskOutput, result: dict[str, Any]) -> l
         if expected_anchor and expected_anchor.get("item_id") not in outfit_ids:
             issues.append("单品建议示例搭配没有保留锚点单品")
         if completed:
+            issues.extend(slot_choice_issues({infer_slot(type_map.get(uid, "")) for uid in outfit_ids},
+                                            facts.get("semantic_slot_choices")))
             for slot, candidate_ids in required_by_slot.items():
                 if candidate_ids and not (outfit_ids & candidate_ids):
                     issues.append(f"单品建议示例搭配缺少用户点名槽位 {slot}")
@@ -193,10 +207,48 @@ def _validate_style_advice(
         issues.append("风格建议引用了 Agent 1 候选范围外单品")
     if len(referenced) != len(result.get("wardrobe_matches", [])):
         issues.append("风格建议包含无法解析到衣橱 ID 的单品")
+    examples = result.get("sample_outfits") or []
+    if agent1.facts.get("style_outfit_structurally_possible") and not examples:
+        issues.append("风格建议必须给出至少一套可执行的完整搭配，不能只列单品")
+    types = {str(card.get("item_id")): str(card.get("item_type"))
+             for card in [*(agent1.facts.get("style_wardrobe_items") or []),
+                          *(agent1.facts.get("wardrobe_matches") or [])]}
+    cards = {
+        str(card.get("item_id")): card
+        for card in [*(agent1.facts.get("style_wardrobe_items") or []),
+                     *(agent1.facts.get("wardrobe_matches") or [])]
+        if card.get("item_id")
+    }
+    signatures = set()
+    for example in examples:
+        ids = list(example.get("item_ids") or [])
+        if not set(ids) <= allowed:
+            issues.append("风格搭配示例引用了候选范围外单品")
+        constraint_items = [
+            SimpleNamespace(**cards[uid]) for uid in ids if uid in cards
+        ]
+        issues.extend(semantic_constraint_issues(
+            constraint_items,
+            agent1.facts.get("semantic_item_constraints"),
+            required_slots=agent1.facts.get("semantic_required_slots"),
+        ))
+        if len(ids) != len(set(ids)):
+            issues.append("风格搭配示例重复引用同一单品")
+        slots = Counter(infer_slot(types[uid]) for uid in ids if uid in types)
+        if "footwear" not in slots or not ("one_piece" in slots or {"top", "bottom"} <= slots.keys()):
+            issues.append("风格搭配示例缺少完整穿衣核心和鞋履")
+        if any(slots[slot] > 1 for slot in _CORE_SLOTS):
+            issues.append("风格搭配示例重复核心类别")
+        signature = tuple(sorted(ids))
+        if signature in signatures:
+            issues.append("风格搭配示例重复，不能仅改说明充数")
+        signatures.add(signature)
     return issues
 
 
-def _validate_compatibility(result: dict[str, Any], wardrobe_ids: set[str]) -> list[str]:
+def _validate_compatibility(
+    result: dict[str, Any], wardrobe_ids: set[str], agent1: Agent1TaskOutput | None = None,
+) -> list[str]:
     issues: list[str] = []
     candidate_id = str((result.get("candidate_item") or {}).get("item_id", ""))
     if candidate_id and candidate_id in wardrobe_ids:
@@ -205,8 +257,25 @@ def _validate_compatibility(result: dict[str, Any], wardrobe_ids: set[str]) -> l
     referenced.update(_item_ids(result.get("similar_wardrobe_items", [])))
     for outfit in result.get("sample_outfits", []):
         referenced.update(outfit.get("wardrobe_item_ids", []))
+    for scenario in result.get("scenario_assessments") or []:
+        referenced.update(scenario.get("evidence_item_ids") or [])
+        referenced.update(scenario.get("alternative_item_ids") or [])
+        if agent1 is not None:
+            source = str(scenario.get("source_text") or "").strip()
+            if not source or source not in str(agent1.facts.get("request") or ""):
+                issues.append("场景判断必须引用用户原话中的连续片段，不得自设场景")
+        if scenario.get("fit") == "conditional" and not scenario.get("conditions"):
+            issues.append("条件适配场景必须说明具体待验证条件")
+        if result.get("scenario_fit") == "supported" and scenario.get("fit") != "supported":
+            issues.append("总体场景已满足与逐场景条件或未知判断矛盾")
     if not referenced <= wardrobe_ids:
         issues.append("兼容性结果引用了当前衣橱外单品")
+    if agent1 is not None and result.get("status") == "completed":
+        actual_scenes = [str(scene.get("source_text") or "")
+                         for scene in result.get("scenario_assessments") or []]
+        if any(not any(requested in actual for actual in actual_scenes)
+               for requested in agent1.facts.get("requested_scenarios") or []):
+            issues.append("兼容性结果遗漏 LLM 已解析的用户明确场景，必须逐一判断")
     return issues
 
 
@@ -221,6 +290,10 @@ def _validate_gap(
 ) -> list[str]:
     issues: list[str] = []
     facts = agent1.facts
+    declared_structure = result.get("structural_status") or "unknown"
+    expected_structure = "gaps" if facts.get("missing_elements") else "covered"
+    if declared_structure != "unknown" and declared_structure != expected_structure:
+        issues.append("结构覆盖结论与全库缺口事实矛盾；场景风险与功能未知必须单独说明")
     for element in result.get("covered_elements", []):
         if not set(element.get("matching_item_ids", [])) <= wardrobe_ids:
             issues.append("衣橱缺口的覆盖证据包含当前衣橱外单品")
@@ -232,6 +305,10 @@ def _validate_gap(
     actual_missing = _element_ids(result.get("gaps", []))
     if actual_missing != expected_missing:
         issues.append("衣橱缺口清单与 Agent 1 的 missing_elements 不一致")
+    expected_scenario_gaps = _element_ids(facts.get("scenario_gaps", []))
+    actual_scenario_gaps = _element_ids(result.get("scenario_gaps", []))
+    if actual_scenario_gaps != expected_scenario_gaps:
+        issues.append("场景能力缺口与 Agent 1 的 scenario_gaps 不一致")
     if result.get("wardrobe_item_count") != facts.get("wardrobe_item_count"):
         issues.append("衣橱缺口结果的衣物总数与 Agent 1 事实不一致")
     if result.get("slot_counts") != facts.get("slot_counts"):
@@ -322,6 +399,45 @@ def _sanitize_compatibility_result(
     similar = _filter_item_refs(
         facts.get("similar_wardrobe_items") or [], allowed_ids
     )
+    same_slot = _filter_item_refs(
+        facts.get("existing_same_slot_items") or [], allowed_ids
+    )
+    compatibility_evidence = facts.get("compatibility_evidence") or {}
+    semantic_available = bool(compatibility_evidence.get("semantic_available"))
+    candidate_attribute_coverage_raw = compatibility_evidence.get(
+        "candidate_attribute_coverage"
+    )
+    candidate_attribute_coverage = max(
+        0.0,
+        min(
+            1.0,
+            1.0
+            if candidate_attribute_coverage_raw is None
+            else float(candidate_attribute_coverage_raw),
+        ),
+    )
+    scenario_fit_declared = bool(str(result.get("scenario_fit") or "").strip())
+    scenario_fit = str(result.get("scenario_fit") or "").strip().lower()
+    if scenario_fit not in {"supported", "conditional", "unsupported", "unknown"}:
+        scenario_fit = "unknown"
+    scenario_assessment = str(result.get("scenario_assessment") or "").strip()
+    scenario_assessments: list[dict[str, Any]] = []
+    for assessment in result.get("scenario_assessments") or []:
+        if not isinstance(assessment, dict):
+            continue
+        scenario_assessments.append({
+            **assessment,
+            "evidence_item_ids": [
+                str(item_id)
+                for item_id in assessment.get("evidence_item_ids") or []
+                if str(item_id) in allowed_ids
+            ],
+            "alternative_item_ids": [
+                str(item_id)
+                for item_id in assessment.get("alternative_item_ids") or []
+                if str(item_id) in allowed_ids
+            ],
+        })
     outfits: list[dict[str, Any]] = []
     for outfit in result.get("sample_outfits") or []:
         kept_ids = [
@@ -333,6 +449,8 @@ def _sanitize_compatibility_result(
             continue
         copy = dict(outfit)
         copy["wardrobe_item_ids"] = kept_ids
+        # Optional items and qualitative reasoning belong to the Agent, not
+        # an implicit deterministic composer after scenario assessment.
         outfits.append(copy)
     if result.get("status") != "completed":
         return {
@@ -346,27 +464,92 @@ def _sanitize_compatibility_result(
             "similar_wardrobe_items": similar,
             "sample_outfits": outfits,
             "complete_outfit_count": len(outfits),
+            "scenario_assessments": scenario_assessments,
         }
 
     compatible_count = sum(len(items) for items in grouped.values())
-    compatibility_score = min(
-        100.0,
-        (60.0 if outfits else 45.0)
-        + 5.0 * min(len(outfits), 3)
-        + 5.0 * min(len(grouped), 3),
-    )
+    if semantic_available:
+        coverage = max(
+            0.0, min(1.0, float(compatibility_evidence.get("core_coverage") or 0.0))
+        )
+        semantic_quality = max(
+            0.0,
+            min(
+                100.0,
+                float(compatibility_evidence.get("mean_top_semantic_score") or 0.0),
+            ),
+        )
+        pair_quality = max(
+            0.0,
+            min(
+                100.0,
+                float(compatibility_evidence.get("mean_top_pair_score") or 0.0),
+            ),
+        )
+        attribute_coverage = candidate_attribute_coverage
+        # This is an evidence score, not a calibrated purchase probability.
+        # Structural coverage remains the largest component; FashionCLIP and
+        # metadata agreement refine it without letting an LLM invent a value.
+        retrieval_support_score = round(
+            max(
+                0.0,
+                min(
+                    95.0,
+                    50.0 * coverage
+                    + 30.0 * pair_quality / 100.0
+                    + 20.0 * semantic_quality / 100.0
+                    - 30.0 * (1.0 - attribute_coverage),
+                ),
+            ),
+            2,
+        )
+    else:
+        retrieval_support_score = min(
+            80.0,
+            (60.0 if outfits else 45.0)
+            + 5.0 * min(len(outfits), 3)
+            + 5.0 * min(len(grouped), 3),
+        )
+    compatibility_score = retrieval_support_score
+    # The public score answers the user's overall compatibility question, so
+    # it must not contradict an explicit scenario judgement or overstate thin
+    # candidate metadata. The raw retrieval support remains visible in evidence.
+    if semantic_available and candidate_attribute_coverage < 0.75:
+        compatibility_score = min(compatibility_score, 65.0)
+    if scenario_fit_declared:
+        scenario_caps = {
+            "supported": 100.0,
+            "conditional": 69.0,
+            "unsupported": 45.0,
+            "unknown": 60.0,
+        }
+        compatibility_score = min(
+            compatibility_score, scenario_caps[scenario_fit]
+        )
+    compatibility_score = round(compatibility_score, 2)
     similarity_scores = [
         float(item.get("similarity_score") or 0.0) for item in similar
     ]
-    redundancy_score = (
+    explicit_redundancy_score = (
         min(100.0, max(similarity_scores) + 5.0 * (len(similar) - 1))
         if similarity_scores
         else 0.0
     )
+    # Broad category abundance does not prove functional duplication, and
+    # purchase novelty is separate from suitability for a requested scenario.
+    redundancy_score = explicit_redundancy_score
     if compatible_count == 0:
         recommendation = "not_recommended"
-    elif compatibility_score >= 75.0 and redundancy_score < 75.0:
+    elif scenario_fit_declared and scenario_fit == "unsupported":
+        recommendation = "not_recommended"
+    elif scenario_fit_declared and scenario_fit in {"conditional", "unknown"}:
+        recommendation = "consider"
+    elif semantic_available and candidate_attribute_coverage < 0.75:
+        recommendation = "consider"
+    elif semantic_available and compatibility_score >= 75.0 and redundancy_score < 70.0:
         recommendation = "recommended"
+    elif compatibility_score < 50.0:
+        recommendation = "not_recommended"
     else:
         recommendation = "consider"
 
@@ -380,13 +563,80 @@ def _sanitize_compatibility_result(
             str(item.get("name") or item.get("item_type") or item.get("item_id"))
             for item in similar[:3]
         )
-        redundancy_text = f"找到 {len(similar)} 件有显式颜色或子类型重合的相似单品：{similar_names}"
+        redundancy_text = f"找到 {len(similar)} 件有名称、颜色或子类型对照依据的相似单品：{similar_names}；不证明同一 SKU 或功能重复"
     else:
-        redundancy_text = "未发现有显式颜色或子类型重合的相似单品"
-    recommendation_text = (
-        f"{candidate_name}在当前衣橱中找到{slot_counts}，"
-        f"可组成 {len(outfits)} 套已列出的候选搭配；{redundancy_text}。"
+        redundancy_text = "未发现有名称、颜色或子类型对照依据的相似单品"
+    same_slot_count = int(facts.get("existing_same_slot_count", len(same_slot)))
+    if same_slot:
+        same_slot_names = "、".join(
+            str(item.get("name") or item.get("item_id")) for item in same_slot[:3]
+        )
+        same_slot_text = (
+            f"全库已有 {same_slot_count} 件同槽位单品，展示 {len(same_slot)} 件对照样本"
+            f"（例如 {same_slot_names}）；同槽位或外观相似不证明功能重复，"
+            "补充或替代关系应根据场景、版型及实际功能判断"
+        )
+    else:
+        same_slot_text = (
+            "冗余判断：衣橱中没有同槽位单品，候选更偏向补充结构性缺口"
+        )
+    evidence_method = (
+        "候选商品图文语义与衣橱元数据联合检索"
+        if semantic_available
+        else "衣橱元数据检索"
     )
+    decision_text = {
+        "recommended": f"总体判断：{candidate_name}与当前衣橱兼容性较高，建议加入衣橱。",
+        "consider": (
+            f"总体判断：{candidate_name}与当前衣橱具有一定兼容性，但只能有条件考虑，"
+            "购买前先确认正式度、材质和版型。"
+        ),
+        "not_recommended": (
+            f"总体判断：{candidate_name}与当前衣橱兼容性不足，暂不建议加入衣橱。"
+        ),
+    }[recommendation]
+    if scenario_assessment:
+        decision_text += f"场景判断：{scenario_assessment.rstrip('。')}。"
+    recommendation_text = (
+        f"{decision_text}{candidate_name}在当前衣橱中找到{slot_counts}，"
+        f"可组成 {len(outfits)} 套已列出的候选搭配；{redundancy_text}。"
+        f"{same_slot_text}。本次依据为{evidence_method}。"
+    )
+    evidence = [
+        {
+            "source": (
+                "fashionclip_wardrobe_compatibility"
+                if semantic_available
+                else "deterministic_compatibility"
+            ),
+            "detail": (
+                f"核心槽位覆盖率 {float(compatibility_evidence.get('core_coverage') or 0.0):.0%}，"
+                f"平均语义相关度 {float(compatibility_evidence.get('mean_top_semantic_score') or 0.0):.1f}，"
+                f"候选属性完整度 {float(compatibility_evidence.get('candidate_attribute_coverage') or 0.0):.0%}，"
+                f"检索支持分 {retrieval_support_score:.1f}，经场景与证据完整度校准后的"
+                f"综合兼容分为 {compatibility_score:.1f}。"
+                if semantic_available
+                else f"按衣橱元数据统计：{slot_counts}；完整候选 {len(outfits)} 套。"
+            ),
+        },
+        {
+            "source": "deterministic_redundancy",
+            "detail": redundancy_text + "。",
+        },
+        {
+            "source": "deterministic_same_slot",
+            "detail": same_slot_text + "。",
+        },
+    ]
+    limitations = [
+        (
+            "候选新品当前以文字属性映射到 FashionCLIP 共享空间；若补充候选商品图片，"
+            "可进一步校验实际色差、材质质感和版型。"
+            if semantic_available
+            else "兼容性仅依据候选品类、显式颜色或子类型及当前衣橱元数据；"
+            "图片中的实际色差、材质质感和具体场合正式度仍需用户确认。"
+        )
+    ]
     return {
         **result,
         "candidate_item": candidate,
@@ -394,6 +644,9 @@ def _sanitize_compatibility_result(
         "compatibility_score": compatibility_score,
         "recommendation": recommendation,
         "recommendation_text": recommendation_text,
+        "scenario_fit": scenario_fit,
+        "scenario_assessment": scenario_assessment,
+        "scenario_assessments": scenario_assessments,
         "compatible_items_by_slot": grouped,
         "compatible_item_counts": {
             slot: len(items) for slot, items in grouped.items()
@@ -402,19 +655,8 @@ def _sanitize_compatibility_result(
         "sample_outfits": outfits,
         "complete_outfit_count": len(outfits),
         "redundancy_score": redundancy_score,
-        "evidence": [
-            {
-                "source": "deterministic_compatibility",
-                "detail": f"按衣橱元数据统计：{slot_counts}；完整候选 {len(outfits)} 套。",
-            },
-            {
-                "source": "deterministic_redundancy",
-                "detail": redundancy_text + "。",
-            },
-        ],
-        "limitations": [
-            "兼容性仅依据候选品类、显式颜色或子类型及当前衣橱元数据；未识别属性不会推断。"
-        ],
+        "evidence": evidence,
+        "limitations": list(dict.fromkeys([*limitations, *(result.get("limitations") or [])])),
     }
 
 
@@ -429,7 +671,10 @@ def _sanitize_gap_result(
         labels = [str(gap.get("label") or gap.get("name") or gap.get("id")) for gap in gaps]
         summary = "当前目标仍有结构性缺口：" + "、".join(value for value in labels if value)
     else:
-        summary = "按当前衣橱槽位统计，目标场景所需核心类别已覆盖，未发现结构性缺口。"
+        summary = "现有类别结构齐全；这不等于已验证具体场景、功能与实穿覆盖。"
+    semantic_summary = str(result.get("summary") or "").strip()
+    if semantic_summary:
+        summary = semantic_summary
     return {
         **result,
         "analysis_mode": str(
@@ -442,6 +687,7 @@ def _sanitize_gap_result(
         "gaps": gaps,
         "gap_count": len(gaps),
         "summary": summary,
+        "coverage_scope": str(facts.get("coverage_scope") or "category_count_only"),
     }
 
 
@@ -665,6 +911,17 @@ def validate_extension_draft(
     result_status = str(result.get("status") or "")
     if result_status and result_status != agent2.status:
         issues.append("结果正文状态与 Agent 2 状态不一致")
+    if agent1.needs_clarification and agent2.status != "needs_clarification":
+        issues.append("确定性事实仍缺少关键用户信息，必须先返回 needs_clarification")
+    if (
+        agent1.task_type is TaskType.WARDROBE_COMPATIBILITY
+        and not agent1.needs_clarification
+        and agent2.status != "completed"
+    ):
+        issues.append(
+            "候选与使用场景信息已足够，兼容性评估应返回 completed；"
+            "低覆盖和属性未知必须写入购买建议与 limitations"
+        )
     if agent1.task_type is TaskType.ITEM_ADVICE and not agent1.needs_clarification:
         facts = agent1.facts
         anchor = facts.get("anchor_item") or {}
@@ -678,6 +935,15 @@ def validate_extension_draft(
             issues.append(
                 f"单品建议状态与确定性候选事实不一致，应为 {expected_status}"
             )
+    if (
+        agent1.task_type is TaskType.STYLE_ADVICE
+        and not agent1.needs_clarification
+        and agent1.facts.get("style_outfit_structurally_possible") is True
+        and agent2.status != "completed"
+    ):
+        issues.append(
+            "真实衣橱可组成完整搭配，风格建议应返回 completed 并提供 grounded approximation"
+        )
     if agent1.task_type is TaskType.OUTFIT_MODIFY:
         issues.extend(_validate_modify(agent1, result))
     elif agent1.task_type is TaskType.STYLE_ADVICE:
@@ -685,7 +951,7 @@ def validate_extension_draft(
     elif agent1.task_type is TaskType.ITEM_ADVICE:
         issues.extend(_validate_item_advice(agent1, result))
     elif agent1.task_type is TaskType.WARDROBE_COMPATIBILITY:
-        issues.extend(_validate_compatibility(result, wardrobe_ids))
+        issues.extend(_validate_compatibility(result, wardrobe_ids, agent1))
     elif agent1.task_type is TaskType.WARDROBE_GAP:
         issues.extend(_validate_gap(agent1, result, wardrobe_ids))
     if issues:

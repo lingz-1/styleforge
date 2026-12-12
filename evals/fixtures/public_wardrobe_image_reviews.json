@@ -1,0 +1,420 @@
+{
+  "schema_version": "styleforge.public-wardrobe-image-reviews.v1",
+  "reviewed_at": "2026-10-03",
+  "policy": "Inspect all high-confidence outerwear role conflicts before evaluation; preserve original API attributes, no task scores or per-task membership.",
+  "items": {
+    "101968265": {
+      "reviewer": "assistant_direct_image_inspection",
+      "confirmed_source_type": "outwear",
+      "image_sha256": "0495ea9617ce95f5cc6bb68e8f7cdfafa0ee8b194a39b4d92ef6d667c51149e0",
+      "target_sha256": "b4765ab03ec83583e54342d64440583ad6f50c3d6c332b40f456f4c8dc85d01b",
+      "model": "gemini-2.5-flash",
+      "prompt_version": "clothing-analysis-77d279f1ea7de12c",
+      "original_attributes": {
+        "brand": "",
+        "collar": "none",
+        "colors": [
+          "white"
+        ],
+        "condition": "",
+        "confidence": 0.95,
+        "cultural_origin": [
+          "none"
+        ],
+        "description": "这是一件白色短款开襟上衣，带有宽袖设计。",
+        "features": [
+          "open front",
+          "wide sleeves"
+        ],
+        "fit": "loose",
+        "formality": "smart-casual",
+        "item_type": "top",
+        "length": "cropped",
+        "material": "",
+        "neckline": "v-neck",
+        "occasion": [
+          "daily",
+          "casual",
+          "party"
+        ],
+        "pattern": "solid",
+        "primary_color": "white",
+        "season": [
+          "all-season"
+        ],
+        "silhouette": "loose",
+        "sleeve_length": "short",
+        "style": [
+          "casual",
+          "modern"
+        ],
+        "subtype": ""
+      },
+      "reason": "图片为有领、前中开襟的宽袖短款外搭；源 blazer 的外层角色成立，模型描述正确但将其归为 top。"
+    },
+    "125107617": {
+      "reviewer": "assistant_direct_image_inspection",
+      "confirmed_source_type": "outwear",
+      "image_sha256": "6247a1af0c94b4a54e50050eddaf698c74ca94e80a4c2309dedd8d92d92e8f00",
+      "target_sha256": "aa23480a663b79109c3a1335b123ecdacbf972f269920ae1bd619c7e93751720",
+      "model": "gemini-2.5-flash",
+      "prompt_version": "clothing-analysis-77d279f1ea7de12c",
+      "original_attributes": {
+        "brand": "",
+        "collar": "none",
+        "colors": [
+          "tan",
+          "gray"
+        ],
+        "condition": "new",
+        "confidence": 1,
+        "cultural_origin": [
+          "none"
+        ],
+        "description": "米色披肩，带有深灰色条纹图案。",
+        "features": [
+          "stripes"
+        ],
+        "fit": "loose",
+        "formality": "casual",
+        "item_type": "accessory",
+        "length": "hip-length",
+        "material": "wool-blend",
+        "neckline": "none",
+        "occasion": [
+          "daily",
+          "casual",
+          "travel"
+        ],
+        "pattern": "striped",
+        "primary_color": "tan",
+        "season": [
+          "fall",
+          "winter"
+        ],
+        "silhouette": "draped",
+        "sleeve_length": "none",
+        "style": [
+          "casual",
+          "classic"
+        ],
+        "subtype": "shawl"
+      },
+      "reason": "图片为覆盖肩部及躯干的整件条纹斗篷，不是围巾；保留源外套角色，披肩与斗篷存在分类口径差异。"
+    },
+    "139278524": {
+      "reviewer": "assistant_direct_image_inspection",
+      "confirmed_source_type": "outwear",
+      "image_sha256": "01673b611af6dbe3019c35a6f54eb1c64b1af9d6298c4c437d0a22952b32a09a",
+      "target_sha256": "f67709b6c768907037b78e7d4835a33c564affd79012b89472d4c5303a111edc",
+      "model": "gemini-2.5-flash",
+      "prompt_version": "clothing-analysis-77d279f1ea7de12c",
+      "original_attributes": {
+        "brand": "",
+        "collar": "",
+        "colors": [
+          "brown"
+        ],
+        "condition": "new",
+        "confidence": 0.95,
+        "cultural_origin": [
+          "bohemian"
+        ],
+        "description": "这件棕色麂皮斗篷饰有流苏和激光切割图案。",
+        "features": [
+          "fringe",
+          "cut-outs"
+        ],
+        "fit": "loose",
+        "formality": "casual",
+        "item_type": "hats",
+        "length": "hip-length",
+        "material": "suede",
+        "neckline": "",
+        "occasion": [
+          "daily",
+          "casual",
+          "outdoor"
+        ],
+        "pattern": "graphic",
+        "primary_color": "brown",
+        "season": [
+          "fall",
+          "all-season"
+        ],
+        "silhouette": "loose",
+        "sleeve_length": "sleeveless",
+        "style": [
+          "bohemian",
+          "casual"
+        ],
+        "subtype": "cap"
+      },
+      "reason": "图片为肩身覆盖的棕色流苏斗篷，不是帽子；caption 与商品一致，cape 被旧 substring 映射错误匹配 cap。"
+    },
+    "147932697": {
+      "reviewer": "assistant_direct_image_inspection",
+      "confirmed_source_type": "outwear",
+      "image_sha256": "9081d3ed8461fefebacd11618f54db5dfb71300a6f34e7bffae354c6be6948b0",
+      "target_sha256": "cecb7916bfae1242a8e1a799958ae98b1213c1464471312d989fb1708bb257d0",
+      "model": "gemini-2.5-flash",
+      "prompt_version": "clothing-analysis-77d279f1ea7de12c",
+      "original_attributes": {
+        "brand": "",
+        "collar": "none",
+        "colors": [
+          "black",
+          "gray",
+          "beige",
+          "tan"
+        ],
+        "condition": "new",
+        "confidence": 0.98,
+        "cultural_origin": [
+          "none"
+        ],
+        "description": "这件披风采用几何图案设计，颜色为灰色、米色和黑色，边缘有缝线细节。",
+        "features": [
+          "stitched-edge"
+        ],
+        "fit": "loose",
+        "formality": "casual",
+        "item_type": "other",
+        "length": "hip-length",
+        "material": "wool-blend",
+        "neckline": "v-neck",
+        "occasion": [
+          "daily",
+          "casual",
+          "outdoor"
+        ],
+        "pattern": "geometric",
+        "primary_color": "gray",
+        "season": [
+          "fall",
+          "winter"
+        ],
+        "silhouette": "loose",
+        "sleeve_length": "sleeveless",
+        "style": [
+          "casual",
+          "classic"
+        ],
+        "subtype": ""
+      },
+      "reason": "图片为覆盖肩身的灰米黑几何斗篷，caption 与商品一致；原模型归一化 type=other 保留，外套角色经直接图片复核确认。"
+    },
+    "158107992": {
+      "reviewer": "assistant_direct_image_inspection",
+      "confirmed_source_type": "outwear",
+      "image_sha256": "1472f729cae711aa91fc3a60bd01482c006bdd4c59023d09ed99ba33bbc291e3",
+      "target_sha256": "13e716e3f8361ee94ff09592d0f66ceb802bed6c6560b48e60366aeeb1de66f1",
+      "model": "gemini-2.5-flash",
+      "prompt_version": "clothing-analysis-77d279f1ea7de12c",
+      "original_attributes": {
+        "brand": "",
+        "collar": "none",
+        "colors": [
+          "purple",
+          "green",
+          "yellow",
+          "blue",
+          "black",
+          "light-blue"
+        ],
+        "condition": "new",
+        "confidence": 0.95,
+        "cultural_origin": [
+          "none"
+        ],
+        "description": "一件带有复杂图案的紫色真丝欧根纱披风，V领，前系带，下摆有褶皱。",
+        "features": [
+          "open-front",
+          "tie-closure",
+          "sheer",
+          "gathered-hem"
+        ],
+        "fit": "loose",
+        "formality": "formal",
+        "item_type": "other",
+        "length": "knee-length",
+        "material": "silk",
+        "neckline": "v-neck",
+        "occasion": [
+          "party",
+          "ceremony",
+          "date-night"
+        ],
+        "pattern": "graphic",
+        "primary_color": "purple",
+        "season": [
+          "all-season"
+        ],
+        "silhouette": "A-line",
+        "sleeve_length": "full-length",
+        "style": [
+          "elegant",
+          "romantic"
+        ],
+        "subtype": "cape"
+      },
+      "reason": "图片为前系带、宽松覆盖肩身的印花披风；caption 正确，源外搭角色成立。"
+    },
+    "165628600": {
+      "reviewer": "assistant_direct_image_inspection",
+      "confirmed_source_type": "outwear",
+      "image_sha256": "870d6ae8d75769715b548540143bb275038e6ea4604216529c00063283bb58a8",
+      "target_sha256": "e99fcb4a43227c6078888b6ea732ad433aa2259138342fb4f9d7ff3cbf939ee7",
+      "model": "gemini-2.5-flash",
+      "prompt_version": "clothing-analysis-77d279f1ea7de12c",
+      "original_attributes": {
+        "brand": "",
+        "collar": "none",
+        "colors": [
+          "cream",
+          "black"
+        ],
+        "condition": "new",
+        "confidence": 1,
+        "cultural_origin": [
+          "bohemian"
+        ],
+        "description": "米色针织开衫，带有流苏和几何图案。",
+        "features": [
+          "fringe",
+          "pockets",
+          "geometric pattern"
+        ],
+        "fit": "relaxed",
+        "formality": "casual",
+        "item_type": "top",
+        "length": "hip-length",
+        "material": "knit",
+        "neckline": "",
+        "occasion": [
+          "daily",
+          "casual"
+        ],
+        "pattern": "geometric",
+        "primary_color": "cream",
+        "season": [
+          "fall",
+          "winter",
+          "spring"
+        ],
+        "silhouette": "loose",
+        "sleeve_length": "long",
+        "style": [
+          "casual",
+          "bohemian"
+        ],
+        "subtype": "knitwear"
+      },
+      "reason": "图片为前中开襟的宽松针织外搭；cardigan 与 top/outerwear 存在层位口径差异，保留源外搭角色。"
+    },
+    "183719854": {
+      "reviewer": "assistant_direct_image_inspection",
+      "confirmed_source_type": "outwear",
+      "image_sha256": "26d6ac96397315e1b379d6d3e33dfaa8224887f793cdf486a211a483337cde0c",
+      "target_sha256": "bb26728d2761b4d39758d07f3f21223a7bc40f13e890e0fa64e62a4d56cf5987",
+      "model": "gemini-2.5-flash",
+      "prompt_version": "clothing-analysis-77d279f1ea7de12c",
+      "original_attributes": {
+        "brand": "",
+        "collar": "hooded",
+        "colors": [
+          "tan",
+          "cream",
+          "pink"
+        ],
+        "condition": "new",
+        "confidence": 1,
+        "cultural_origin": [
+          "none"
+        ],
+        "description": "一件棕褐色连帽拉链夹克，带有抽绳和侧袋。",
+        "features": [
+          "hood",
+          "zipper",
+          "drawstrings",
+          "pockets"
+        ],
+        "fit": "regular",
+        "formality": "casual",
+        "item_type": "top",
+        "length": "hip-length",
+        "material": "knit",
+        "neckline": "high-neck",
+        "occasion": [
+          "daily",
+          "casual",
+          "outdoor"
+        ],
+        "pattern": "solid",
+        "primary_color": "tan",
+        "season": [
+          "fall",
+          "winter",
+          "spring"
+        ],
+        "silhouette": "straight",
+        "sleeve_length": "long",
+        "style": [
+          "casual",
+          "sporty"
+        ],
+        "subtype": "zip-up"
+      },
+      "reason": "图片为带帽、前中全拉链的夹克，属于可独立穿脱外搭；caption 夹克描述正确但归一化 top 不符。"
+    },
+    "184496615": {
+      "reviewer": "assistant_direct_image_inspection",
+      "confirmed_source_type": "outwear",
+      "image_sha256": "86fb92038e4f061aa223ad5a6a78a249b10157ec03a0bab322e94784e508186c",
+      "target_sha256": "18baf6943d99733af082eadf61da48416ec7d5165f0af331fc9b3a3feedc4074",
+      "model": "gemini-2.5-flash",
+      "prompt_version": "clothing-analysis-77d279f1ea7de12c",
+      "original_attributes": {
+        "brand": "",
+        "collar": "none",
+        "colors": [
+          "gray"
+        ],
+        "condition": "new",
+        "confidence": 0.95,
+        "cultural_origin": [
+          "none"
+        ],
+        "description": "这是一款灰色纯色羊毛披风，采用宽松的裹身设计。",
+        "features": [
+          "wrap"
+        ],
+        "fit": "loose",
+        "formality": "casual",
+        "item_type": "accessory",
+        "length": "hip-length",
+        "material": "wool",
+        "neckline": "v-neck",
+        "occasion": [
+          "daily",
+          "casual",
+          "travel"
+        ],
+        "pattern": "solid",
+        "primary_color": "gray",
+        "season": [
+          "fall",
+          "winter"
+        ],
+        "silhouette": "loose",
+        "sleeve_length": "sleeveless",
+        "style": [
+          "casual",
+          "minimalist"
+        ],
+        "subtype": "poncho"
+      },
+      "reason": "图片为肩身覆盖、宽松裹身的灰色斗篷，而非围巾；保留源外套角色，原视觉 accessory 仍记录。"
+    }
+  }
+}

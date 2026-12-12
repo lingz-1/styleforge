@@ -66,6 +66,7 @@ class StyleAdviceResult(ExtensionResultModel):
     summary: str = Field(min_length=1)
     principles: list[dict[str, Any]] = Field(default_factory=list)
     wardrobe_matches: list[dict[str, Any]] = Field(default_factory=list)
+    sample_outfits: list[OutfitReference] = Field(default_factory=list, max_length=3)
     evidence: list[dict[str, Any]] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
 
@@ -74,6 +75,16 @@ class StyleAdviceResult(ExtensionResultModel):
         if self.status == "completed" and not self.principles:
             raise ValueError("completed style advice requires at least one principle")
         return self
+
+
+class ItemAdviceOutfitReference(OutfitReference):
+    score: float | None = Field(default=None, ge=0, le=100)
+    score_source: Literal["critic", "stylist", "unscored"] = "unscored"
+    review_status: Literal["approved", "rejected", "unreviewed"] = "unreviewed"
+    dimension_scores: dict[str, int] = Field(default_factory=dict)
+    review_feedback: str = ""
+    review_assessment: dict[str, Any] = Field(default_factory=dict)
+    review_evidence: str = ""
 
 
 class ItemAdviceResult(ExtensionResultModel):
@@ -86,7 +97,8 @@ class ItemAdviceResult(ExtensionResultModel):
     compatible_items_by_slot: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
     wardrobe_matches: list[dict[str, Any]] = Field(default_factory=list)
     wardrobe_matches_by_slot: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
-    sample_outfits: list[OutfitReference] = Field(default_factory=list)
+    sample_outfits: list[ItemAdviceOutfitReference] = Field(default_factory=list)
+    review_status: Literal["not_requested", "completed", "partial", "unavailable"] = "not_requested"
     evidence: list[dict[str, Any]] = Field(default_factory=list)
     clarification_question: str = ""
     limitations: list[str] = Field(default_factory=list)
@@ -114,6 +126,15 @@ class ItemAdviceResult(ExtensionResultModel):
         return self
 
 
+class CompatibilityScenario(ExtensionResultModel):
+    source_text: str = Field(min_length=1, max_length=100)
+    fit: Literal["supported", "conditional", "unsupported", "unknown"]
+    reasoning: str = Field(min_length=1, max_length=240)
+    conditions: list[str] = Field(default_factory=list, max_length=4)
+    evidence_item_ids: list[str] = Field(default_factory=list, max_length=8)
+    alternative_item_ids: list[str] = Field(default_factory=list, max_length=8)
+
+
 class WardrobeCompatibilityResult(ExtensionResultModel):
     status: TaskStatus
     candidate_item: dict[str, Any]
@@ -121,6 +142,11 @@ class WardrobeCompatibilityResult(ExtensionResultModel):
     compatibility_score: float = Field(ge=0, le=100)
     recommendation: Literal["recommended", "consider", "not_recommended", "unknown"]
     recommendation_text: str
+    scenario_fit: Literal["supported", "conditional", "unsupported", "unknown"] = (
+        "unknown"
+    )
+    scenario_assessment: str = ""
+    scenario_assessments: list[CompatibilityScenario] = Field(default_factory=list, max_length=6)
     compatible_item_counts: dict[str, int] = Field(default_factory=dict)
     compatible_items_by_slot: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
     complete_outfit_count: int = Field(ge=0)
@@ -154,6 +180,11 @@ class WardrobeGapResult(ExtensionResultModel):
     summary: str = Field(min_length=1)
     evidence: list[dict[str, Any]] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
+    scenario_assessment: str = ""
+    scenario_gaps: list[dict[str, Any]] = Field(default_factory=list)
+    unknown_requirements: list[str] = Field(default_factory=list)
+    actionable_suggestions: list[str] = Field(default_factory=list)
+    structural_status: Literal["covered", "gaps", "unknown"] = "unknown"
 
     @model_validator(mode="after")
     def _validate_gap_count(self) -> "WardrobeGapResult":

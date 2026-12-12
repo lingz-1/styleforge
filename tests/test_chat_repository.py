@@ -5,9 +5,11 @@ from styleforge.repositories.chat_repository import (
     create_chat_session,
     delete_chat_session,
     get_chat_session,
+    get_chat_session_context,
     list_chat_sessions,
     list_messages,
     rename_chat_session,
+    set_chat_session_context,
 )
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.services.chat_service import get_session_outfit_context
@@ -124,3 +126,27 @@ def test_get_session_outfit_context_ignores_empty_turns(db_dsn: str) -> None:
         )
         context = get_session_outfit_context(connection, "u", session_id)
     assert context == {"current_outfit_id": "", "current_item_ids": []}
+
+
+def test_thread_context_survives_without_redis(db_dsn: str) -> None:
+    initialize_database(db_dsn)
+    durable = {
+        "current_outfit_id": "look-1",
+        "current_item_ids": ["top-1", "bottom-1", "shoe-1"],
+        "thread_preferences": {
+            "preferences": [{"attribute": "color", "value": "black"}],
+        },
+        "thread_grounding": {"pending_field": "destination_city"},
+    }
+    with database_session(db_dsn) as connection:
+        session = create_chat_session(connection, user_id="u")
+        assert set_chat_session_context(
+            connection, "u", session["session_id"], durable
+        )
+        assert get_chat_session_context(
+            connection, "u", session["session_id"]
+        ) == durable
+        restored = get_session_outfit_context(
+            connection, "u", session["session_id"], redis=None
+        )
+    assert restored == durable

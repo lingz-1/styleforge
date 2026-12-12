@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from styleforge.core.categories import infer_slot
 from styleforge.core.schemas import CatalogItem, EmbeddingStatus, ImageStatus
+from styleforge.services.catalog_attributes import effective_catalog_facts
 
 
 def add_items(
@@ -62,25 +63,37 @@ def list_items(connection: Connection, user_id: str) -> list[CatalogItem]:
         """,
         (user_id,),
     )
-    return [
-        CatalogItem(
+    items: list[CatalogItem] = []
+    for row in rows:
+        features = tuple(json.loads(row["features_json"] or "[]"))
+        facts = effective_catalog_facts(
+            color=row["color"],
+            features=features,
+            attributes_json=row["attributes_json"],
+        )
+        items.append(CatalogItem(
             item_id=row["item_id"],
             source=row["source"],
             gender=row["gender"],
             item_type=row["item_type"],
             main_category=row["main_category"],
             name=row["name"],
-            color=row["color"],
+            color=facts.color,
             description=row["description"],
-            features=tuple(json.loads(row["features_json"])),
+            features=facts.features,
             image_filename=row["image_filename"],
             relative_image_path=row["relative_image_path"],
             image_status=ImageStatus(row["image_status"]),
             embedding_status=EmbeddingStatus(row["embedding_status"]),
             raw_json_hash=row["raw_json_hash"],
-        )
-        for row in rows
-    ]
+            dataset_item_id=row["dataset_item_id"],
+            attributes=facts.attributes,
+            color_source=facts.color_source,
+            attribute_confidence=facts.confidence,
+            feature_sources=facts.feature_sources,
+            visual_description=facts.visual_description,
+        ))
+    return items
 
 
 def choose_demo_items(

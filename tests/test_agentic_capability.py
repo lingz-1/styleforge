@@ -2,7 +2,7 @@
 
 Covers the frozen #12 API separation (registered_for_agent stable set /
 runtime_available capability filter / check_precondition temporary state),
-the 8 local tools' catalog isolation, and the ToolRuntime gate chain
+    the local tools' catalog isolation, and the ToolRuntime gate chain
 (schema validate → PreToolUse → precondition → handler → PostToolUse/
 OnToolError → normalized ToolCallResult) with stateful write-backs.
 """
@@ -31,7 +31,6 @@ from styleforge.agentic.runtime.tool_runtime import (
     ToolRuntime,
 )
 from styleforge.agentic.tools.local_tools import (
-    AGENT_COORDINATOR,
     AGENT_RESEARCH,
     AGENT_STYLIST,
     CAP_KNOWLEDGE,
@@ -61,7 +60,6 @@ def test_registered_for_agent_isolation_and_deterministic_order() -> None:
 
     stylist = [t.name for t in registry.registered_for_agent(AGENT_STYLIST)]
     research = [t.name for t in registry.registered_for_agent(AGENT_RESEARCH)]
-    coordinator = [t.name for t in registry.registered_for_agent(AGENT_COORDINATOR)]
 
     # Stylist sees the wardrobe + knowledge tools, in registration order.
     assert stylist == [
@@ -73,11 +71,10 @@ def test_registered_for_agent_isolation_and_deterministic_order() -> None:
         "load_skill",
         "modify_outfit",
     ]
-    # Research never sees wardrobe editing; coordinator is a manager-agent.
+    # Research never sees wardrobe editing.
     assert research == ["search_web", "get_weather", "search_knowledge", "load_skill"]
     assert "modify_outfit" not in research
     assert "inspect_outfit" not in research
-    assert coordinator == ["update_plan"]
 
     # Deterministic ordering across calls — stable prefix fingerprint needs it.
     assert [t.name for t in registry.registered_for_agent(AGENT_STYLIST)] == stylist
@@ -158,7 +155,6 @@ def test_check_precondition_modify_outfit_requires_working_draft() -> None:
     assert registry.check_precondition("modify_outfit", {"working_draft": object()}) is None
     # Stateless tools never carry a precondition.
     assert registry.check_precondition("search_wardrobe", {}) is None
-    assert registry.check_precondition("update_plan", {}) is None
 
 
 # ── ToolRuntime gate chain ─────────────────────────────────────────────────
@@ -166,8 +162,11 @@ def test_check_precondition_modify_outfit_requires_working_draft() -> None:
 def _environment() -> Environment:
     items = [
         make_item("top-1", "top", "白衬衫", "white"),
+        make_item("top-2", "top", "蓝衬衫", "blue"),
         make_item("bottom-1", "pants", "黑西裤", "black"),
+        make_item("bottom-2", "jeans", "深色牛仔裤", "blue"),
         make_item("shoes-1", "shoes", "黑皮鞋", "black"),
+        make_item("shoes-2", "shoes", "白色运动鞋", "white"),
     ]
     return Environment(connection=None, wardrobe_items=items, facts=EnvironmentFacts())
 
@@ -202,6 +201,141 @@ def test_execute_modify_outfit_roundtrips_working_draft() -> None:
     new_draft = result.state_updates["working_draft"]
     assert new_draft is not draft
     assert new_draft.outfit.item_ids == ["top-1"]
+
+
+def test_fast_modify_normalizes_add_on_single_slot_to_replace() -> None:
+    runtime, _, _ = _setup()
+    env = _environment()
+    top = env._snapshot_for("top-1")
+    assert top is not None
+    draft = Draft(
+        outfit=OutfitSnapshot(outfit_id="draft", item_ids=["top-1"], items=[top]),
+        layers={"top-1": None},
+    )
+    result = runtime.execute(
+        "modify_outfit",
+        {
+            "intent": {"message": "把上衣换成蓝色"},
+            "plan": {"ops": [{"action": "add", "item_id": "top-2"}]},
+        },
+        state={
+            "working_draft": draft,
+            "auto_submit_after_modify": True,
+            "request": "把上衣换成蓝色",
+        },
+    )
+
+    assert result.status == STATUS_OK
+    assert result.state_updates["working_draft"].outfit.item_ids == ["top-2"]
+    assert "add 归一化为 replace" in result.observation
+
+
+def test_fast_modify_drops_stale_operation_outside_latest_target_slot() -> None:
+    runtime, _, _ = _setup()
+    env = _environment()
+    items = [env._snapshot_for(item_id) for item_id in ("bottom-1", "shoes-1")]
+    assert all(item is not None for item in items)
+    draft = Draft(
+        outfit=OutfitSnapshot(
+            outfit_id="draft",
+            item_ids=["bottom-1", "shoes-1"],
+            items=items,
+        ),
+        layers={"bottom-1": None, "shoes-1": None},
+    )
+    result = runtime.execute(
+        "modify_outfit",
+        {
+            "intent": {"message": "把裤子换掉，鞋别动"},
+            "plan": {"ops": [
+                {
+                    "action": "replace",
+                    "item_id": "shoes-1",
+                    "replacement_item_id": "shoes-2",
+                },
+                {
+                    "action": "replace",
+                    "item_id": "bottom-1",
+                    "replacement_item_id": "bottom-2",
+                },
+            ]},
+        },
+        state={
+            "working_draft": draft,
+            "auto_submit_after_modify": True,
+            "request": "把裤子换掉，鞋别动",
+        },
+    )
+
+    assert result.status == STATUS_OK
+    assert result.state_updates["working_draft"].outfit.item_ids == ["bottom-2", "shoes-1"]
+    assert "忽略非本轮目标槽位操作：footwear" in result.observation
+
+
+def test_fast_modify_replayed_replace_is_idempotent() -> None:
+    runtime, _, _ = _setup()
+    env = _environment()
+    bottom = env._snapshot_for("bottom-2")
+    assert bottom is not None
+    draft = Draft(
+        outfit=OutfitSnapshot(outfit_id="draft", item_ids=["bottom-2"], items=[bottom]),
+        layers={"bottom-2": None},
+    )
+    result = runtime.execute(
+        "modify_outfit",
+        {
+            "intent": {"message": "把裤子换掉"},
+            "plan": {"ops": [{
+                "action": "replace",
+                "item_id": "bottom-1",
+                "replacement_item_id": "bottom-2",
+            }]},
+        },
+        state={
+            "working_draft": draft,
+            "auto_submit_after_modify": True,
+            "request": "把裤子换掉",
+        },
+    )
+
+    assert result.status == STATUS_OK
+    assert result.state_updates["working_draft"].outfit.item_ids == ["bottom-2"]
+    assert "跳过已应用的 replace" in result.observation
+
+
+def test_fast_modify_rebinds_replace_from_wrong_slot_to_target_slot() -> None:
+    runtime, _, _ = _setup()
+    env = _environment()
+    items = [env._snapshot_for(item_id) for item_id in ("top-1", "shoes-1")]
+    assert all(item is not None for item in items)
+    draft = Draft(
+        outfit=OutfitSnapshot(
+            outfit_id="draft",
+            item_ids=["top-1", "shoes-1"],
+            items=items,
+        ),
+        layers={"top-1": None, "shoes-1": None},
+    )
+    result = runtime.execute(
+        "modify_outfit",
+        {
+            "intent": {"message": "把上衣换成蓝色"},
+            "plan": {"ops": [{
+                "action": "replace",
+                "item_id": "shoes-1",
+                "replacement_item_id": "top-2",
+            }]},
+        },
+        state={
+            "working_draft": draft,
+            "auto_submit_after_modify": True,
+            "request": "把上衣换成蓝色",
+        },
+    )
+
+    assert result.status == STATUS_OK
+    assert result.state_updates["working_draft"].outfit.item_ids == ["top-2", "shoes-1"]
+    assert "错误或过期的 top 目标重绑定" in result.observation
 
 
 def test_execute_modify_outfit_precondition_failed_when_no_draft() -> None:
@@ -280,25 +414,3 @@ def test_hook_failure_recorded_never_fatal() -> None:
     assert result.status == STATUS_OK
     assert len(hooks.errors) == 1
     assert hooks.errors[0][0] == PRE_TOOL_USE
-
-
-def test_execute_update_plan_writes_state() -> None:
-    runtime, _, _ = _setup()
-    result = runtime.execute(
-        "update_plan",
-        {
-            "plan": {
-                "objective": "看音乐剧",
-                "missing_information": ["时间"],
-                "next_steps": ["查天气"],
-                "completed_steps": [],
-                "remaining_steps": ["搭配"],
-            }
-        },
-        state={},
-    )
-
-    assert result.status == STATUS_OK
-    plan = result.state_updates["plan"]
-    assert plan.objective == "看音乐剧"
-    assert plan.next_steps == ["查天气"]

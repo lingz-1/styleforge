@@ -48,8 +48,11 @@ _CITY_ALIASES = (
 )
 _CITY_ALIASES_KEYS = sorted(_CITY_ALIASES, key=len, reverse=True)
 
-# fallback destination pattern when no curated city matched: 去/到/前往/飞往 X
-_DESTINATION_RE = re.compile(r"(?:去|到|前往|飞往|回)([一-龥]{2,4})(?![一-龥])")
+# Fallback destination pattern when no curated city matched.  Bare ``到`` is
+# intentionally excluded because temporal phrases such as ``从早到晚活动``
+# otherwise become a fabricated destination (``晚活动``).  Known cities are
+# still matched by the curated table above, including in ``到上海``.
+_DESTINATION_RE = re.compile(r"(?:去|前往|飞往|回)([一-龥]{2,4})(?![一-龥])")
 
 # event nouns that mark an activity (观看《风声》)
 _EVENT_WORDS = (
@@ -129,7 +132,7 @@ def pending_field_for_question(question: str) -> PENDING_FIELD | None:
 
 
 def _extract_destination_city(request: str) -> str | None:
-    """'去上海看音乐剧' → '上海'. Curated city names first, then a 去/到 pattern.
+    """'去上海看音乐剧' → '上海'. Curated city names first, then a travel pattern.
 
     The fallback must never treat an event noun as a place: "去婚礼的" is an
     activity, not a destination, so a "婚礼"/"演出"-bearing match yields None
@@ -302,6 +305,12 @@ _SENSITIVE_EVENT_WORDS = (
     "展会", "会议", "婚礼", "晚宴", "聚会", "出差", "旅游", "旅行",
     "海边", "度假", "露营",
 )
+_GENERIC_TRAVEL_WORDS = ("出差", "旅游", "旅行", "海边", "度假", "露营")
+_GENERIC_THREAD_ACTIVITIES = frozenset(
+    f"参加{word}" for word in _GENERIC_OCCASION_WORDS
+)
+
+
 def _decision_sensitive(
     request: str,
     thread_grounding: dict[str, Any] | None,
@@ -314,21 +323,32 @@ def _decision_sensitive(
     """
     text = (request or "").strip()
     specific_events = tuple(
-        word for word in _SENSITIVE_EVENT_WORDS if word not in _GENERIC_OCCASION_WORDS
+        word
+        for word in _SENSITIVE_EVENT_WORDS
+        if word not in _GENERIC_OCCASION_WORDS + _GENERIC_TRAVEL_WORDS
     )
     if any(word in text for word in specific_events):
         return True
+    if any(word in text for word in _GENERIC_TRAVEL_WORDS):
+        date_expression, _ = _extract_date_expression(text)
+        if _extract_destination_city(text) or date_expression:
+            return True
     # An unclassified Latin destination/event token (for example a misspelled
     # venue name) needs search-before-ask. Treating it as ordinary styling
     # intent makes the outfit agent silently guess what the user meant.
     if unknown_latin_travel_target(text):
         return True
-    if any(word in text for word in _GENERIC_OCCASION_WORDS) and any(
-        action in text for action in _EVENT_ACTION_WORDS
-    ):
-        return True
+    if any(word in text for word in _GENERIC_OCCASION_WORDS):
+        date_expression, _ = _extract_date_expression(text)
+        if _extract_destination_city(text) or date_expression:
+            return True
     if thread_grounding and thread_grounding.get("activity"):
-        return True
+        # The API updates thread grounding with the current turn before this
+        # resolver runs.  A generic occasion such as ``参加会议`` therefore
+        # must not become a fake named event whose date/location can be found
+        # on the web.  Only a specific persisted activity (for example
+        # ``观看《风声》``) keeps the cross-turn search-before-ask state alive.
+        return str(thread_grounding["activity"]) not in _GENERIC_THREAD_ACTIVITIES
     return False
 
 

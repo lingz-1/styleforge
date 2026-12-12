@@ -174,24 +174,6 @@ def build_input_sets() -> list[dict]:
             ],
         })
 
-    tr_path = CASES_DIR / "task_routing.json"
-    if tr_path.is_file():
-        tr = json.loads(tr_path.read_text(encoding="utf-8"))
-        sets.append({
-            "type": "routing",
-            "title": "任务路由分类用例",
-            "source": "task_routing.json",
-            "count": len(tr),
-            "items": [
-                {
-                    "id": row.get("id", ""),
-                    "request": row.get("request", ""),
-                    "expected": _TASK_TYPE_ZH.get(row.get("expected_task_type", ""), row.get("expected_task_type", "")),
-                }
-                for row in tr
-            ],
-        })
-
     mem_path = CASES_DIR / "memory_extraction.json"
     if mem_path.is_file():
         mem = json.loads(mem_path.read_text(encoding="utf-8"))

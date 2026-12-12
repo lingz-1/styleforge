@@ -132,14 +132,6 @@
 - **判定方法**：路由为负反馈/调整类，识别 `衬衫` 为待调整目标。见
   `docs/TESTING_AND_EVALUATION.md §6`。
 
-### 用例十七：路由分类准确性（批量评估）
-- **输入**：`evals/cases/task_routing.json`（60 条，六类各 10 条）
-- **动作**：批量运行路由评估
-- **测试范围**：Task Router 整体与逐类准确率
-- **判定方法**：`evaluate_task_routing` 输出准确率 ≥ 基线（2026-08-12 基线 100%）；
-  门禁 `tests/test_task_routing_eval.py` 锁 60 例计数与逐类 100%。见
-  `docs/TESTING_AND_EVALUATION.md §6`。
-
 ---
 
 ## 四、多轮对话

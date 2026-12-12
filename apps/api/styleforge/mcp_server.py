@@ -95,6 +95,7 @@ class ExecuteTaskInput(_StrictInput):
     selected_item_id: str = Field(default="", max_length=128)
     candidate_item: CandidateItem | None = None
     session_id: str = Field(default="", max_length=128)
+    idempotency_key: str = Field(default="", max_length=128)
 
     def to_domain(self) -> TaskExecutionInput:
         return TaskExecutionInput(
@@ -109,6 +110,7 @@ class ExecuteTaskInput(_StrictInput):
             selected_item_id=self.selected_item_id,
             candidate_item=self.candidate_item,
             session_id=self.session_id,
+            idempotency_key=self.idempotency_key,
         )
 
 
@@ -338,13 +340,15 @@ def build_styleforge_mcp() -> FastMCP:
         selected_item_id: Annotated[str, Field(max_length=128)] = "",
         candidate_item: CandidateItem | None = None,
         session_id: Annotated[str, Field(max_length=128)] = "",
+        idempotency_key: Annotated[str, Field(max_length=128)] = "",
     ) -> dict[str, Any]:
         """Execute one of StyleForge's six routed multi-Agent styling tasks.
 
         The call may use DeepSeek, Time/Fetch MCP, wardrobe RAG and preference
-        memory. It persists a task run and may extract preference evidence, so
-        it is not idempotent. Use ``task_type`` only when the caller knows the
-        exact route; otherwise the deterministic router chooses it.
+        memory. It persists a task run and may extract preference evidence.
+        Supply ``idempotency_key`` when a caller may retry the request. Use
+        ``task_type`` only when the caller intentionally overrides LLM routing;
+        otherwise the production semantic router chooses it.
         """
         params = ExecuteTaskInput(
             user_id=user_id,
@@ -358,11 +362,15 @@ def build_styleforge_mcp() -> FastMCP:
             selected_item_id=selected_item_id,
             candidate_item=candidate_item,
             session_id=session_id,
+            idempotency_key=idempotency_key,
         )
-        from styleforge.api import get_multi_task_workflow
+        from styleforge.api import execute_task as execute_api_task
 
         try:
-            return get_multi_task_workflow().execute(params.to_domain())
+            # Reuse the complete HTTP business path: session ownership/context,
+            # chat persistence, thread views, interaction events and uniform
+            # task journaling must not diverge between MCP and Web callers.
+            return execute_api_task(params.to_domain())
         except Exception as error:
             raise ValueError(
                 f"StyleForge task failed ({type(error).__name__}); inspect API health and retry."

@@ -16,8 +16,11 @@ from styleforge.repositories.database import (
     initialize_database,
 )
 from styleforge.repositories.task_run_repository import (
+    fail_stale_task_runs,
+    find_task_run_by_idempotency,
     finish_task_run,
     get_task_run,
+    save_task_response,
     start_task_run,
 )
 
@@ -126,7 +129,7 @@ def test_schema_contains_personal_wardrobe_import_tables(db_dsn: str) -> None:
     }.issubset(personal_item_columns)
 
 
-def test_schema_v14_contains_chat_memory_tasks_and_recognition_batches(
+def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
     db_dsn: str,
 ) -> None:
     initialize_database(db_dsn)
@@ -150,7 +153,7 @@ def test_schema_v14_contains_chat_memory_tasks_and_recognition_batches(
             db_dsn, "personal_item_embeddings"
         )
 
-    assert SCHEMA_VERSION == 14
+    assert SCHEMA_VERSION == 16
     assert {"chat_sessions", "chat_messages"}.issubset(tables)
     # The retired user_memories table is gone, replaced by the evidence + model pair.
     assert "user_memories" not in tables
@@ -176,6 +179,7 @@ def test_schema_v14_contains_chat_memory_tasks_and_recognition_batches(
     assert "diagnostics_json" in task_run_columns
     assert {"idx_catalog_dataset_item"}.issubset(indexes)
     assert {"recognition_batches", "recognition_batch_items"}.issubset(tables)
+    assert "catalog_vision_analyses" in tables
     assert {
         "status",
         "total",
@@ -195,6 +199,7 @@ def test_schema_v14_contains_chat_memory_tasks_and_recognition_batches(
         "idx_recognition_batches_user_updated",
         "idx_recognition_batches_status",
         "idx_recognition_batch_items_status",
+        "idx_catalog_vision_status",
     }.issubset(indexes)
     assert "input_fingerprint" in personal_embedding_columns
 
@@ -226,6 +231,55 @@ def test_task_run_round_trips_diagnostics(db_dsn: str) -> None:
         "calls": 1,
         "modes": ["hybrid"],
     }
+
+
+def test_task_run_idempotency_response_round_trip(db_dsn: str) -> None:
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as connection:
+        run_id = start_task_run(
+            connection,
+            user_id="u",
+            task_type=TaskType.STYLE_ADVICE,
+            request="解释层次感",
+            idempotency_key="request-1",
+        )
+        finish_task_run(
+            connection,
+            run_id=run_id,
+            status="completed",
+            context_pack={},
+            result={"status": "completed"},
+        )
+        save_task_response(
+            connection,
+            run_id=run_id,
+            response={"run_id": run_id, "status": "completed"},
+        )
+    with database_session(db_dsn) as connection:
+        stored = find_task_run_by_idempotency(
+            connection, user_id="u", idempotency_key="request-1"
+        )
+    assert stored is not None
+    assert stored["response"] == {"run_id": run_id, "status": "completed"}
+
+
+def test_stale_task_run_is_failed_on_recovery(db_dsn: str) -> None:
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as connection:
+        run_id = start_task_run(
+            connection,
+            user_id="u",
+            task_type=TaskType.OUTFIT_RECOMMEND,
+            request="推荐一套",
+        )
+        connection.execute(
+            "UPDATE task_runs SET created_at = %s WHERE run_id = %s",
+            ("2020-01-01T00:00:00+00:00", run_id),
+        )
+        assert fail_stale_task_runs(connection, older_than_seconds=1) == 1
+        stored = get_task_run(connection, user_id="u", run_id=run_id)
+    assert stored is not None
+    assert stored["status"] == "failed"
 
 
 def test_initialize_database_is_idempotent(db_dsn: str) -> None:

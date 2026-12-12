@@ -10,6 +10,7 @@ from styleforge.core.categories import infer_slot
 from styleforge.core.garment_attributes import SUBTYPE_RULES, item_matches_subtype
 from styleforge.core.schemas import CatalogItem, EmbeddingStatus, ImageStatus
 from styleforge.models.task import CandidateItem
+from styleforge.services.item_evidence import feature_sources
 
 
 NEUTRAL_COLOR_TERMS = (
@@ -142,6 +143,12 @@ def item_summary(item: CatalogItem) -> dict[str, Any]:
         "slot": infer_slot(item.item_type),
         "color": item.color,
         "description": item.description,
+        "visual_description": item.visual_description,
+        "visual_description_source": "image_inference_not_functional_proof",
+        "features": list(item.features),
+        "feature_sources": feature_sources(item),
+        "color_source": item.color_source,
+        "attribute_confidence": item.attribute_confidence,
         "subtypes": matching_subtypes(item),
         "image_status": item.image_status.value,
         "image_url": f"/items/{item.item_id}/image",

@@ -4,7 +4,7 @@
 Verifies the frozen Memory read-chain contracts (原则 b):
 
   - render order = read-chain priority: short_term → contextual → stable →
-    avoidances, capped per layer (total top_k = 8).
+    avoidances, with a small role-specific total cap.
   - per-agent differentiation via AGENT_BUCKETS (research has no avoidances,
     critic sees only stable + avoidances, an unknown agent → []).
   - relevance ranking (a preference whose terms appear in the request first).
@@ -19,10 +19,12 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from styleforge.agentic.context.assembler import ContextAssembler
 from styleforge.agentic.context.memory_context import PreferenceRetriever
 from styleforge.agentic.context.prompt_assembler import PromptAssembler, _format_memories
+from styleforge.agentic.harness import StyleForgeHarness
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
 from styleforge.agentic.tools.local_tools import (
     AGENT_CRITIC,
@@ -69,7 +71,10 @@ def test_stylist_renders_all_four_layers_in_read_chain_order() -> None:
             last_observed_at="2026-08-18T00:00:00+00:00",
         ),
     ]
-    out = _retriever().retrieve("stylist", {"request": "帮我在婚礼上穿什么", "raw_preferences": raw})
+    out = _retriever().retrieve(
+        "stylist",
+        {"request": "婚礼想穿休闲黑色，但不要运动鞋", "raw_preferences": raw},
+    )
     assert out  # every layer present
     indexes = {
         layer: [i for i, item in enumerate(out) if item["layer"] == layer][0]
@@ -88,7 +93,7 @@ def test_stylist_renders_all_four_layers_in_read_chain_order() -> None:
     )
 
 
-def test_stable_layer_capped_and_total_top_k() -> None:
+def test_stylist_uses_small_role_specific_total_cap() -> None:
     stable_six = [_pref(value=f"v{i}", confidence=0.9) for i in range(6)]
     raw = stable_six + [
         _pref(lifecycle="short_term", confidence=0.5, value="s1"),
@@ -100,11 +105,45 @@ def test_stable_layer_capped_and_total_top_k() -> None:
         _pref(polarity="negative", confidence=0.8, value="a3"),
     ]
     out = _retriever().retrieve("stylist", {"request": "", "raw_preferences": raw})
-    assert len(out) == 8  # total top_k cap
+    assert len(out) == 4
     stable = [item for item in out if item["layer"] == "stable_preferences"]
-    assert len(stable) == 4  # per-layer cap
+    assert len(stable) == 1
     short = [item for item in out if item["layer"] == "short_term_preferences"]
     assert len(short) == 3
+
+
+def test_contextual_long_term_preference_is_not_duplicated_across_layers() -> None:
+    raw = [_pref(
+        preference_id="pref-1",
+        scope={"type": "contextual", "occasions": ["婚礼"]},
+        lifecycle="long_term",
+        dimension="style",
+        value="正式",
+    )]
+    out = _retriever().retrieve(
+        "stylist", {"request": "婚礼怎么穿", "raw_preferences": raw}
+    )
+    assert len(out) == 1
+    assert out[0]["layer"] == "contextual_preferences"
+
+
+def test_current_thread_attribute_suppresses_profile_memory() -> None:
+    raw = [
+        _pref(attribute="color", dimension="color", value="黑色"),
+        _pref(attribute="style", dimension="style", value="简约"),
+    ]
+    state = {
+        "request": "这次想穿白色",
+        "raw_preferences": raw,
+        "thread_context": {
+            "thread_preferences": {
+                "preferences": [{"attribute": "color", "value": "white"}],
+            },
+        },
+    }
+    out = _retriever().retrieve("stylist", state)
+    assert all(item.get("attribute") != "color" for item in out)
+    assert any(item.get("attribute") == "style" for item in out)
 
 
 # ── agent differentiation ───────────────────────────────────────────────────
@@ -154,6 +193,19 @@ def test_request_matching_preference_ranks_first() -> None:
     assert stable[0]["value"] == "黑色"  # request mentions 黑色 → relevance 1.0
 
 
+def test_unrelated_short_term_signal_is_not_injected() -> None:
+    raw = [_pref(
+        lifecycle="short_term",
+        confidence=0.9,
+        dimension="style",
+        value="甜美",
+    )]
+    out = _retriever().retrieve(
+        "stylist", {"request": "给我一套正式商务面试穿搭", "raw_preferences": raw}
+    )
+    assert out == []
+
+
 # ── iron rules (read-chain only) ────────────────────────────────────────────
 
 def test_thread_preferences_never_in_retriever_output() -> None:
@@ -192,6 +244,36 @@ def test_assembler_retriever_wins_over_recalled_memories() -> None:
     assert len(context.memories) == 1
     assert context.memories[0]["layer"] == "stable_preferences"
     assert context.memories[0]["value"] == "黑色"
+
+
+def test_assembler_derives_each_agents_memory_from_raw_snapshot() -> None:
+    state = {
+        "request": "通勤搭配",
+        "raw_preferences": [
+            _pref(attribute="style", dimension="style", value="简约"),
+            _pref(
+                attribute="item_type",
+                dimension="item_type",
+                polarity="negative",
+                value="运动鞋",
+            ),
+        ],
+        "task_preferences": [{"value": "stylist-only-snapshot"}],
+    }
+    assembler = ContextAssembler(memory_retriever=_retriever())
+    research = assembler.assemble("research", state)
+    critic = assembler.assemble("critic", state)
+
+    assert all(item["value"] != "stylist-only-snapshot" for item in research.memories)
+    assert all(item["layer"] != "avoidances" for item in research.memories)
+    assert any(item["layer"] == "avoidances" for item in critic.memories)
+
+
+def test_harness_does_not_freeze_raw_preferences_as_stylist_snapshot() -> None:
+    harness = StyleForgeHarness.__new__(StyleForgeHarness)
+    harness.environment = SimpleNamespace(skills_root=None)
+    prepared = harness._prepare_state({"raw_preferences": [_pref(value="黑色")]})
+    assert "task_preferences" not in prepared
 
 
 def test_assembler_without_retriever_uses_recalled_memories() -> None:

@@ -94,7 +94,7 @@ with sync_playwright() as playwright:
     page.wait_for_load_state("networkidle")
     prompt = page.locator("textarea")
     prompt.fill("推荐一套演唱会穿搭")
-    page.get_by_role("button", name="让三位 Agent 处理").click()
+    page.get_by_role("button", name="让 Agent 工作流处理").click()
     page.get_by_text("连接已超时，但任务仍在后台执行，正在恢复结果").wait_for(
         timeout=5000
     )

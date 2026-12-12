@@ -18,6 +18,7 @@ from evals.polyvore_benchmark import (
     RandomBaseline,
     binary_metrics,
     evaluate_fitb,
+    evaluate_full_gallery_cir,
     roc_auc,
     sample_compatibility_cases,
     select_accuracy_threshold,
@@ -142,6 +143,17 @@ def test_adapter_full_reference_audit_has_zero_missing(tmp_path: Path) -> None:
     }
 
 
+def test_adapter_loads_unique_stable_gallery(tmp_path: Path) -> None:
+    dataset = PolyvoreDataset(_build_dataset(tmp_path / "polyvore"), "disjoint")
+
+    gallery = dataset.load_gallery_items("test")
+
+    assert len(gallery) == 12
+    assert [item.embedding_key for item in gallery] == sorted(
+        item.embedding_key for item in gallery
+    )
+
+
 def test_adapter_rejects_unknown_token_when_materialized(tmp_path: Path) -> None:
     root = _build_dataset(tmp_path / "polyvore")
     path = root / "disjoint" / "compatibility_test.txt"
@@ -256,6 +268,41 @@ def test_fashionclip_baseline_scores_compatibility_and_fitb() -> None:
 
     assert model.score_fitb(fitb)[1] > model.score_fitb(fitb)[0]
     assert model.score_items((top, bottom, good)) > model.score_items((top, bottom, bad))
+
+
+def test_full_gallery_cir_reports_exact_single_relevant_metrics() -> None:
+    top = _item("set_1", "tops", "11", "top")
+    bottom = _item("set_2", "bottoms", "21", "bottom")
+    good = _item("set_3", "shoes", "31", "good")
+    bad = _item("other_3", "shoes", "31", "bad")
+    case = FitbCase(
+        case_id="fitb",
+        question_tokens=(top.token, bottom.token),
+        answer_tokens=(bad.token, good.token),
+        blank_position=3,
+        correct_index=1,
+        question_items=(top, bottom),
+        answer_items=(bad, good),
+    )
+    embeddings = {
+        "top": np.asarray([1.0, 0.0], dtype=np.float32),
+        "bottom": np.asarray([0.8, 0.2], dtype=np.float32),
+        "good": np.asarray([0.9, 0.1], dtype=np.float32),
+        "bad": np.asarray([-1.0, 0.0], dtype=np.float32),
+    }
+
+    result = evaluate_full_gallery_cir(
+        (case,),
+        (good, bad),
+        embeddings,
+        ks=(1, 10, 30),
+        query_batch_size=1,
+    )
+
+    assert result["ndcg_at_10"] == 1.0
+    assert result["mrr"] == 1.0
+    assert result["recall_at_k"] == {"1": 1.0, "10": 1.0, "30": 1.0}
+    assert result["candidate_pool"]["gallery_item_count"] == 2
 
 
 def test_random_fitb_is_reproducible_and_reports_mrr() -> None:

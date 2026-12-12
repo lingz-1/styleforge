@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator
@@ -227,7 +228,7 @@ def refine_item_type(semantic_category: str, text: str) -> str:
     base = semantic_to_item_type(semantic_category)
     lowered = (text or "").lower()
     for keyword, refined in _REFINE_RULES.get(semantic_category.strip().lower(), ()):
-        if keyword in lowered:
+        if re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", lowered):
             if refined not in ALLOWED_ITEM_TYPES:
                 raise ValueError(f"refined item_type {refined!r} is not allowed")
             if infer_slot(refined) != infer_slot(base):

@@ -1,0 +1,412 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "styleforge.benchmark-v1.case.schema.json",
+  "title": "StyleForge Benchmark v1 case",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "case_id",
+    "dataset_stage",
+    "task_type",
+    "split",
+    "interaction_type",
+    "dialogue_pattern",
+    "complexity",
+    "scenario_family_id",
+    "scenario",
+    "conversation",
+    "output_contract",
+    "execution_input",
+    "environment",
+    "tool_policy",
+    "user_simulator",
+    "oracle",
+    "evaluation",
+    "provenance",
+    "review_status"
+  ],
+  "properties": {
+    "case_id": {"type": "string", "pattern": "^[A-Z0-9][A-Z0-9_-]{4,63}$"},
+    "dataset_stage": {"enum": ["pilot", "formal"]},
+    "task_type": {
+      "enum": [
+        "outfit_recommend",
+        "outfit_modify",
+        "style_advice",
+        "item_advice",
+        "wardrobe_compatibility",
+        "wardrobe_gap"
+      ]
+    },
+    "split": {"enum": ["development", "calibration_selection", "locked_test"]},
+    "interaction_type": {"enum": ["single_turn", "multi_turn", "business_resume", "edge_case"]},
+    "dialogue_pattern": {"type": "string", "minLength": 1},
+    "complexity": {"enum": ["simple", "medium", "hard"]},
+    "scenario_family_id": {"type": "string", "minLength": 1},
+    "contrast_pair_id": {"type": ["string", "null"]},
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goal", "preconditions", "required_state", "hidden_intent", "fact_references"],
+      "properties": {
+        "goal": {"type": "string", "minLength": 1},
+        "preconditions": {"type": "array", "items": {"type": "string"}},
+        "required_state": {"type": "array", "items": {"type": "string"}},
+        "hidden_intent": {"type": ["string", "null"], "minLength": 1},
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reference_datetime", "timezone", "event_datetime", "time_expression", "location", "activity", "context_fixture_id"],
+          "properties": {
+            "reference_datetime": {"type": "string", "format": "date-time"},
+            "timezone": {"type": "string", "minLength": 1},
+            "event_datetime": {"type": "string", "format": "date-time"},
+            "time_expression": {"type": "string", "minLength": 1},
+            "location": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["country", "city", "venue"],
+              "properties": {
+                "country": {"type": "string", "minLength": 1},
+                "city": {"type": "string", "minLength": 1},
+                "venue": {"type": "string", "minLength": 1}
+              }
+            },
+            "activity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "kind"],
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "kind": {"type": "string", "minLength": 1}
+              }
+            },
+            "context_fixture_id": {"type": "string", "minLength": 1}
+          }
+        },
+        "fact_references": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^(wardrobe_item|wardrobe_snapshot|external_fact):[A-Za-z0-9_.-]+$"}
+        }
+      }
+    },
+    "conversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["initial_user_message", "prior_turns", "interrupt_after_semantic_checkpoint", "resume_user_message"],
+      "properties": {
+        "dialogue_mode": {
+          "enum": ["single_turn", "static_mid_session", "dynamic_continuous", "business_resume"]
+        },
+        "initial_user_message": {"type": "string", "minLength": 1},
+        "prior_turns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "content"],
+            "properties": {
+              "role": {"enum": ["user", "assistant"]},
+              "content": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "interrupt_after_semantic_checkpoint": {
+          "type": ["string", "null"],
+          "enum": [
+            null,
+            "task_and_constraints_persisted",
+            "evidence_bundle_persisted",
+            "partial_business_result_persisted",
+            "awaiting_user_confirmation"
+          ]
+        },
+        "resume_user_message": {"type": ["string", "null"], "minLength": 1}
+      }
+    },
+    "output_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["output_kind", "required_candidate_count", "three_outfit_metrics_applicable"],
+      "properties": {
+        "output_kind": {
+          "enum": [
+            "outfit_candidates",
+            "modified_outfit",
+            "style_advice",
+            "compatibility_assessment",
+            "gap_analysis"
+          ]
+        },
+        "required_candidate_count": {"type": ["integer", "null"], "minimum": 1, "maximum": 3},
+        "three_outfit_metrics_applicable": {"type": "boolean"}
+      }
+    },
+    "execution_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "current_outfit_id",
+        "current_item_keys",
+        "target_slot",
+        "anchor_item_key",
+        "candidate_fact_reference",
+        "max_results"
+      ],
+      "properties": {
+        "current_outfit_id": {"type": ["string", "null"], "minLength": 1},
+        "current_item_keys": {"type": "array", "uniqueItems": true, "maxItems": 12, "items": {"type": "string", "minLength": 1}},
+        "target_slot": {"type": ["string", "null"], "minLength": 1},
+        "anchor_item_key": {"type": ["string", "null"], "minLength": 1},
+        "candidate_fact_reference": {"type": ["string", "null"], "pattern": "^external_fact:[A-Za-z0-9_.-]+$"},
+        "max_results": {"type": "integer", "minimum": 1, "maximum": 3}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "closet_snapshot_id",
+        "closet_snapshot_sha256",
+        "evidence_bundle_id",
+        "evidence_bundle_sha256",
+        "tool_environment_id",
+        "initial_state_fixture_id",
+        "initial_state_fixture_sha256"
+      ],
+      "properties": {
+        "closet_snapshot_id": {"type": "string", "minLength": 1},
+        "closet_snapshot_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "evidence_bundle_id": {"type": "string", "minLength": 1},
+        "evidence_bundle_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "tool_environment_id": {"type": "string", "minLength": 1},
+        "initial_state_fixture_id": {"type": "string", "minLength": 1},
+        "initial_state_fixture_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "tool_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_operations",
+        "allowed_capabilities",
+        "forbidden_capabilities",
+        "max_tool_calls",
+        "side_effect_policy"
+      ],
+      "properties": {
+        "required_operations": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "allowed_capabilities": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "forbidden_capabilities": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "max_tool_calls": {"type": "integer", "minimum": 0, "maximum": 30},
+        "side_effect_policy": {"enum": ["read_only", "idempotent_only", "declared_writes"]}
+      }
+    },
+    "user_simulator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user_goal",
+        "known_facts",
+        "disclosure_policy",
+        "state_transition_rules",
+        "event_triggers",
+        "termination_rules",
+        "max_turns",
+        "random_seed"
+      ],
+      "properties": {
+        "user_goal": {"type": "string", "minLength": 1},
+        "known_facts": {"type": "array", "items": {"type": "string"}},
+        "disclosure_policy": {"type": "object"},
+        "state_transition_rules": {"type": "array", "items": {"type": "object"}},
+        "scripted_transitions": {"type": "array", "items": {"type": "object"}},
+        "event_triggers": {"type": "array", "items": {"type": "object"}},
+        "termination_rules": {"type": "array", "minItems": 1, "items": {"type": "object"}},
+        "max_turns": {"type": "integer", "minimum": 1, "maximum": 8},
+        "random_seed": {"type": "integer", "minimum": 0}
+      }
+    },
+    "oracle": {"$ref": "oracle_schema.json"},
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hard_constraints", "task_quality_metrics", "state_consistency", "tool_cost", "latency"],
+      "properties": {
+        "hard_constraints": {"type": "boolean"},
+        "task_quality_metrics": {"type": "array", "items": {"type": "string"}},
+        "state_consistency": {"type": "boolean"},
+        "tool_cost": {"type": "boolean"},
+        "latency": {"type": "boolean"}
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generator_version", "fact_binder_version", "validator_version", "created_at", "source_type"],
+      "properties": {
+        "generator_version": {"type": "string", "minLength": 1},
+        "fact_binder_version": {"type": "string", "minLength": 1},
+        "validator_version": {"type": "string", "minLength": 1},
+        "created_at": {"type": "string", "format": "date-time"},
+        "source_type": {"enum": ["public_dataset", "manual", "historical_badcase", "adversarial"]},
+        "source_refs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "review_status": {"enum": ["draft", "program_validated", "human_approved", "rejected"]}
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "output_contract": {
+            "properties": {"three_outfit_metrics_applicable": {"const": true}},
+            "required": ["three_outfit_metrics_applicable"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "task_type": {"enum": ["outfit_recommend", "item_advice"]},
+          "output_contract": {
+            "properties": {
+              "output_kind": {"const": "outfit_candidates"},
+              "required_candidate_count": {"const": 3}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"task_type": {"const": "outfit_recommend"}}},
+      "then": {
+        "properties": {
+          "output_contract": {
+            "properties": {
+              "output_kind": {"const": "outfit_candidates"},
+              "required_candidate_count": {"const": 3},
+              "three_outfit_metrics_applicable": {"const": true}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"task_type": {"const": "item_advice"}}},
+      "then": {
+        "properties": {
+          "output_contract": {
+            "properties": {"output_kind": {"const": "outfit_candidates"}}
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "task_type": {"const": "item_advice"},
+          "output_contract": {
+            "properties": {"required_candidate_count": {"const": 3}},
+            "required": ["required_candidate_count"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "output_contract": {
+            "properties": {"three_outfit_metrics_applicable": {"const": true}}
+          }
+        }
+      },
+      "else": {
+        "if": {"properties": {"task_type": {"const": "item_advice"}}},
+        "then": {
+          "properties": {
+            "output_contract": {
+              "properties": {"three_outfit_metrics_applicable": {"const": false}}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"task_type": {"const": "outfit_modify"}}},
+      "then": {
+        "properties": {
+          "output_contract": {
+            "properties": {
+              "output_kind": {"const": "modified_outfit"},
+              "required_candidate_count": {"type": "null"},
+              "three_outfit_metrics_applicable": {"const": false}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"task_type": {"const": "style_advice"}}},
+      "then": {
+        "properties": {
+          "output_contract": {
+            "properties": {
+              "output_kind": {"const": "style_advice"},
+              "required_candidate_count": {"type": "null"},
+              "three_outfit_metrics_applicable": {"const": false}
+            }
+          },
+          "oracle": {
+            "required": ["style_grounding"],
+            "properties": {
+              "style_grounding": {"type": "object"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"task_type": {"const": "wardrobe_compatibility"}}},
+      "then": {
+        "properties": {
+          "output_contract": {
+            "properties": {
+              "output_kind": {"const": "compatibility_assessment"},
+              "required_candidate_count": {"type": "null"},
+              "three_outfit_metrics_applicable": {"const": false}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"task_type": {"const": "wardrobe_gap"}}},
+      "then": {
+        "properties": {
+          "output_contract": {
+            "properties": {
+              "output_kind": {"const": "gap_analysis"},
+              "required_candidate_count": {"type": "null"},
+              "three_outfit_metrics_applicable": {"const": false}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"interaction_type": {"const": "business_resume"}}},
+      "then": {
+        "properties": {
+          "conversation": {
+            "properties": {
+              "interrupt_after_semantic_checkpoint": {"type": "string"},
+              "resume_user_message": {"type": "string"}
+            }
+          },
+          "oracle": {
+            "required": ["recovery"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -19,16 +19,23 @@ EXPECTED_FIXTURES = {
     "limited",
     "no_solution",
     "one_piece",
+    "p_outfit_all",
     "polyvore_one_piece",
     "rain",
     "real_balanced",
     "real_formal_separates",
+    "real_formal_support_v1_1",
+    "real_large",
+    "real_medium",
     "real_one_piece",
+    "real_public",
+    "real_rain",
     "real_sparse",
     "real_sport_casual",
     "real_weekend",
     "real_winter",
     "sport",
+    "sport_v1_1",
 }
 
 
@@ -88,6 +95,14 @@ def test_profiles_lock_the_intended_quality_scenarios() -> None:
         for item in formal.items
     )
 
+    formal_support = load_fixture("real_formal_support_v1_1")
+    support_shoe = next(
+        item for item in formal_support.items if item.dataset_item_id == "195135398"
+    )
+    assert "performance cushioning" in support_shoe.description.lower()
+    assert "cushioned support" in support_shoe.description.lower()
+    assert "traction and grip" in support_shoe.description.lower()
+
     one_piece_real = load_fixture("real_one_piece")
     assert any(
         item.dataset_item_id == "194059150"
@@ -114,6 +129,7 @@ def test_profiles_lock_the_intended_quality_scenarios() -> None:
     for fixture_name in (
         "real_balanced",
         "real_formal_separates",
+        "real_formal_support_v1_1",
         "real_one_piece",
         "real_sparse",
         "real_sport_casual",

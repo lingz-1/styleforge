@@ -4,6 +4,10 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 
 artifacts/
 /data/
@@ -36,3 +40,9 @@ apps/web/dist/
 Garments2Look.pdf
 style-guide/
 download-hf.py
+
+# Retired pilot builders kept only in local workspaces
+/evals/benchmark_v1/pilot/build_pilot.py
+/evals/benchmark_v1/pilot_v1_1/build_pilot_v1_1.py
+/evals/benchmark_v1/formal_natural_v2/build_execution_states.py
+/evals/benchmark_v1/formal_natural_v2/build_natural_pilot.py

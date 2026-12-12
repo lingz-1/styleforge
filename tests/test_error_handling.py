@@ -79,7 +79,7 @@ def test_unexpected_http_error_hides_internal_exception(db_dsn: str, monkeypatch
     def explode():
         raise RuntimeError("secret database detail")
 
-    monkeypatch.setattr(api, "get_task_graph", explode)
+    monkeypatch.setattr(api, "get_multi_task_workflow", explode)
     with TestClient(api.app, raise_server_exceptions=False) as client:
         response = client.post(
             "/tasks/route",

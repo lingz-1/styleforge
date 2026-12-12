@@ -1,0 +1,99 @@
+{
+  "schema_version": "styleforge.benchmark-v1.task-taxonomy.v1",
+  "benchmark_version": "1.0",
+  "total_cases": 240,
+  "complexity_distribution": {
+    "simple": 72,
+    "medium": 108,
+    "hard": 60
+  },
+  "common_metrics": [
+    "strict_task_success",
+    "hard_violation_rate",
+    "route_status_accuracy",
+    "state_consistency",
+    "recovery_success",
+    "cost_per_success"
+  ],
+  "tasks": {
+    "outfit_recommend": {
+      "display_name": "搭配推荐",
+      "case_count": 60,
+      "primary_capabilities": ["scenario_fit", "outfit_completeness", "quality", "diversity"],
+      "quality_metrics": [
+        "three_outfit_coverage",
+        "candidate_success_at_3",
+        "slate_success_at_3",
+        "mean_at_3",
+        "diversity_at_3"
+      ],
+      "three_outfit_metrics": "required"
+    },
+    "outfit_modify": {
+      "display_name": "搭配修改",
+      "case_count": 50,
+      "primary_capabilities": ["context_inheritance", "partial_edit", "locked_state_preservation"],
+      "quality_metrics": [
+        "target_slot_success",
+        "non_target_preservation",
+        "minimal_edit_rate",
+        "revised_outfit_quality"
+      ],
+      "three_outfit_metrics": "not_applicable"
+    },
+    "style_advice": {
+      "display_name": "风格建议",
+      "case_count": 35,
+      "primary_capabilities": ["style_knowledge_retrieval", "style_distinction", "personalization", "grounding", "actionability"],
+      "quality_metrics": [
+        "style_knowledge_recall",
+        "style_attribute_coverage",
+        "style_prohibition_violation_rate",
+        "style_distinctiveness",
+        "wardrobe_applicability",
+        "evidence_coverage",
+        "generic_advice_rate"
+      ],
+      "three_outfit_metrics": "not_applicable"
+    },
+    "item_advice": {
+      "display_name": "单品造型",
+      "case_count": 35,
+      "primary_capabilities": ["anchor_preservation", "outfit_completion", "quality"],
+      "quality_metrics": [
+        "anchor_preservation",
+        "complete_outfit_coverage",
+        "candidate_success_at_3",
+        "slate_success_at_3",
+        "mean_at_3",
+        "diversity_at_3"
+      ],
+      "three_outfit_metrics": "only_when_required_output_count_is_3"
+    },
+    "wardrobe_compatibility": {
+      "display_name": "购前兼容性评估",
+      "case_count": 30,
+      "primary_capabilities": ["scenario_fit", "evidence_grounding", "redundancy_detection"],
+      "quality_metrics": [
+        "scenario_fit_accuracy",
+        "evidence_coverage",
+        "redundancy_calibration",
+        "candidate_non_persistence"
+      ],
+      "three_outfit_metrics": "not_applicable"
+    },
+    "wardrobe_gap": {
+      "display_name": "衣橱缺口分析",
+      "case_count": 30,
+      "primary_capabilities": ["global_inventory_reasoning", "gap_truthfulness", "priority"],
+      "quality_metrics": [
+        "gap_precision",
+        "gap_recall",
+        "false_gap_rate",
+        "priority_accuracy",
+        "unknown_evidence_honesty"
+      ],
+      "three_outfit_metrics": "not_applicable"
+    }
+  }
+}

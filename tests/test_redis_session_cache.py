@@ -55,6 +55,9 @@ class _FakeCursor:
     def fetchall(self):
         return self._rows
 
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
 
 class FakeConnection:
     """DB stand-in for ``active_outfit_messages``; records whether SQL ran."""
@@ -65,6 +68,8 @@ class FakeConnection:
 
     def execute(self, sql, params=None):
         self.executed = True
+        if "context_json" in sql:
+            return _FakeCursor([])
         return _FakeCursor(self._rows)
 
 

@@ -3,7 +3,7 @@
 Chain: schema validate → PreToolUse hook → precondition (Layer 3) → handler →
 PostToolUse / OnToolError → normalized ToolCallResult.
 
-The runtime generalises the legacy ``ToolRegistry.invoke`` (pydantic
+The runtime centralizes tool invocation (pydantic
 ``model_validate`` → handler) into the full harness chain. It never makes
 business decisions: whether a tool call is *legal* for the current agent turn
 (0 vs 1 call, which control signal) is the AgentRuntime's decision contract;

@@ -276,6 +276,19 @@ class PolyvoreDataset:
             for case in cases
         )
 
+    def load_gallery_items(self, split: str) -> tuple[BenchmarkItem, ...]:
+        """Return the split's unique image-backed items in stable order."""
+        split = _require_split(split)
+        if not self.supports_item_mapping:
+            raise PolyvoreContractError(
+                f"{self.variant} cannot resolve a complementary-item gallery"
+            )
+        unique: dict[str, BenchmarkItem] = {}
+        for token in self.load_token_map(split):
+            item = self.resolve_item(split, token)
+            unique.setdefault(item.embedding_key, item)
+        return tuple(unique[key] for key in sorted(unique))
+
     def audit_references(
         self,
         split: str,
@@ -681,6 +694,131 @@ def evaluate_fitb(
         "scoring_seconds": elapsed,
         "scoring_ms_per_case": elapsed * 1000 / len(cases),
     }
+
+
+def evaluate_full_gallery_cir(
+    cases: Sequence[FitbCase],
+    gallery_items: Sequence[BenchmarkItem],
+    embeddings: Mapping[str, Any],
+    *,
+    ks: Sequence[int] = (10, 30, 50),
+    query_batch_size: int = 256,
+) -> dict[str, Any]:
+    """Evaluate single-relevant-item CIR against a category-matched gallery.
+
+    Each official FITB question is treated as an incomplete outfit. The
+    correct FITB answer is the sole relevant item, and it is ranked against all
+    unique items of the same semantic category in the selected test split.
+    """
+    import numpy as np
+
+    if not cases or not gallery_items:
+        raise ValueError("CIR cases and gallery must not be empty")
+    normalized_ks = tuple(sorted(set(int(value) for value in ks)))
+    if not normalized_ks or normalized_ks[0] < 1:
+        raise ValueError("CIR cutoffs must be positive")
+    if query_batch_size < 1:
+        raise ValueError("query_batch_size must be positive")
+
+    gallery_by_category: dict[str, list[BenchmarkItem]] = defaultdict(list)
+    for item in gallery_items:
+        gallery_by_category[item.semantic_category].append(item)
+    cases_by_category: dict[str, list[FitbCase]] = defaultdict(list)
+    for case in cases:
+        if not case.question_items or not case.answer_items:
+            raise ValueError("CIR requires resolved FITB items")
+        cases_by_category[case.correct_category].append(case)
+
+    started = time.perf_counter()
+    ranks: list[int] = []
+    category_ranks: dict[str, list[int]] = defaultdict(list)
+    candidate_counts: list[int] = []
+    for category, category_cases in sorted(cases_by_category.items()):
+        candidates = gallery_by_category.get(category, [])
+        if not candidates:
+            raise ValueError(f"CIR gallery has no candidates for category {category!r}")
+        candidate_keys = [item.embedding_key for item in candidates]
+        candidate_index = {key: index for index, key in enumerate(candidate_keys)}
+        candidate_matrix = np.stack(
+            [np.asarray(embeddings[key], dtype=np.float32) for key in candidate_keys]
+        )
+        for start in range(0, len(category_cases), query_batch_size):
+            batch = category_cases[start : start + query_batch_size]
+            query_matrix = np.stack(
+                [
+                    np.stack(
+                        [
+                            np.asarray(embeddings[item.embedding_key], dtype=np.float32)
+                            for item in case.question_items
+                        ]
+                    ).mean(axis=0)
+                    for case in batch
+                ]
+            )
+            score_matrix = query_matrix @ candidate_matrix.T
+            for row_index, case in enumerate(batch):
+                correct = case.answer_items[case.correct_index]
+                try:
+                    correct_index = candidate_index[correct.embedding_key]
+                except KeyError as exc:
+                    raise ValueError(
+                        f"Correct CIR item {correct.embedding_key!r} is absent from gallery"
+                    ) from exc
+                scores = score_matrix[row_index]
+                for context_item in case.question_items:
+                    excluded = candidate_index.get(context_item.embedding_key)
+                    if excluded is not None and excluded != correct_index:
+                        scores[excluded] = -np.inf
+                correct_score = scores[correct_index]
+                greater = int(np.count_nonzero(scores > correct_score))
+                tied_before = int(
+                    sum(
+                        score == correct_score and key < correct.embedding_key
+                        for key, score in zip(candidate_keys, scores)
+                    )
+                )
+                rank = int(1 + greater + tied_before)
+                ranks.append(rank)
+                category_ranks[category].append(rank)
+                candidate_counts.append(len(candidates))
+
+    elapsed = time.perf_counter() - started
+
+    def summarize(values: Sequence[int]) -> dict[str, Any]:
+        total = len(values)
+        return {
+            "case_count": total,
+            "ndcg_at_10": statistics.fmean(
+                1 / math.log2(rank + 1) if rank <= 10 else 0.0 for rank in values
+            ),
+            "mrr": statistics.fmean(1 / rank for rank in values),
+            "recall_at_k": {
+                str(k): sum(rank <= k for rank in values) / total for k in normalized_ks
+            },
+            "median_rank": statistics.median(values),
+        }
+
+    candidate_counts_sorted = sorted(candidate_counts)
+    result = summarize(ranks)
+    result.update(
+        {
+            "candidate_pool": {
+                "gallery_item_count": len(gallery_items),
+                "category_count": len(gallery_by_category),
+                "min": candidate_counts_sorted[0],
+                "median": statistics.median(candidate_counts_sorted),
+                "max": candidate_counts_sorted[-1],
+                "mean": statistics.fmean(candidate_counts_sorted),
+            },
+            "by_missing_semantic_category": {
+                category: summarize(values)
+                for category, values in sorted(category_ranks.items())
+            },
+            "scoring_seconds": elapsed,
+            "scoring_ms_per_case": elapsed * 1000 / len(ranks),
+        }
+    )
+    return result
 
 
 class RandomBaseline:

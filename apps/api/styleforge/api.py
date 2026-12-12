@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import asyncio
 import json
 import logging
 from time import perf_counter
@@ -19,6 +20,7 @@ import psycopg
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -37,6 +39,7 @@ from styleforge.llm.client import (
     LlmSchemaViolation,
     LlmUnavailable,
     llm_client_from_settings,
+    llm_request_deadline,
 )
 from styleforge.llm.extension_prompts import EXTENSION_PROMPT_VERSION
 from styleforge.integrations.embeddings.text_embedder import TextEmbedder
@@ -45,7 +48,8 @@ from styleforge.integrations.mcp.telemetry import mcp_runtime
 from styleforge.integrations.mcp.weather import build_mcp_weather_provider
 from styleforge.mcp_server import build_styleforge_mcp, server_status as mcp_server_status
 from styleforge.models.task import TaskExecutionInput
-from styleforge.orchestration.graph import MultiTaskGraph
+from styleforge.models.task_session import bind_task_session, reduce_task_session
+from styleforge.orchestration.semantic_router import LlmTaskRouter
 from styleforge.orchestration.task_router import TaskType
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.tools.weather.schemas import (
@@ -75,9 +79,11 @@ from styleforge.repositories.chat_repository import (
     create_chat_session,
     delete_chat_session,
     get_chat_session,
+    get_chat_session_context,
     list_chat_sessions,
     list_messages,
     rename_chat_session,
+    set_chat_session_context,
 )
 from styleforge.repositories.interaction_event_repository import record_event
 from styleforge.repositories.saved_outfit_repository import (
@@ -95,10 +101,16 @@ from styleforge.repositories.preference_model_repository import (
 from styleforge.repositories.personal_embedding_repository import (
     list_retryable_personal_item_ids,
 )
+from styleforge.services.catalog_attributes import effective_catalog_facts
 from styleforge.services.memory_aggregator import apply_evidence
 from styleforge.services.memory_consolidation import consolidate_session
 from styleforge.services.memory_evidence import behavior_evidence_from_event
-from styleforge.repositories.task_run_repository import get_task_run
+from styleforge.repositories.task_run_repository import (
+    fail_stale_task_runs,
+    find_task_run_by_idempotency,
+    get_task_run,
+    save_task_response,
+)
 from styleforge.core.redis import (
     delete_session_outfit_cache,
     get_session_outfit_cache,
@@ -159,6 +171,8 @@ class TaskRoutingRequest(BaseModel):
     request: str = Field(min_length=1, max_length=2000)
     current_outfit_id: str = Field(default="", max_length=128)
     has_candidate_item: bool = False
+    has_anchor_item: bool = False
+    has_current_items: bool = False
     task_type: TaskType | None = None
 
 
@@ -335,6 +349,12 @@ async def _app_lifespan(_app: FastAPI):
     async with AsyncExitStack() as stack:
         await stack.enter_async_context(_styleforge_mcp.session_manager.run())
         if settings.database_dsn not in _recovered_database_dsns:
+            with database_session(settings.database_dsn) as connection:
+                recovered_task_count = fail_stale_task_runs(connection)
+            if recovered_task_count:
+                logger.warning(
+                    "stale_task_runs_failed count=%s", recovered_task_count
+                )
             resume_incomplete_batches(
                 vision_client=vision_client_from_settings(settings),
                 database_path=settings.database_dsn,
@@ -342,6 +362,15 @@ async def _app_lifespan(_app: FastAPI):
                 model_dir=settings.artifact_root / "models",
             )
             _recovered_database_dsns.add(settings.database_dsn)
+        if settings.preload_fashionclip:
+            warmup = await asyncio.to_thread(_wardrobe_retriever.warmup)
+            if warmup.get("ready"):
+                logger.info("fashionclip_warmup_complete duration_ms=%s", warmup["warmup_ms"])
+            else:
+                logger.warning(
+                    "fashionclip_warmup_degraded errors=%s",
+                    warmup.get("warmup_errors") or [warmup.get("last_error")],
+                )
         yield
 
 
@@ -421,6 +450,16 @@ async def request_context_middleware(request: Request, call_next):
 
 @app.exception_handler(StyleForgeError)
 async def styleforge_error_handler(request: Request, error: StyleForgeError) -> JSONResponse:
+    details = dict(error.details)
+    observed_usage = getattr(error.__cause__, "llm_usage", None)
+    if isinstance(observed_usage, dict):
+        # Public errors expose aggregate costs only, never prompts, model
+        # responses, validation inputs, trace examples, or provider secrets.
+        counts = {key: value for key in ("logical_calls", "provider_attempts", "provider_retries",
+                                         "prompt_tokens", "completion_tokens", "total_tokens", "latency_ms")
+                  if isinstance(value := observed_usage.get(key), (int, float)) and not isinstance(value, bool)}
+        counts["provider_diagnostics_complete"] = observed_usage.get("provider_diagnostics_complete") is True
+        details["llm_usage"] = {"foreground": counts}
     if error.status_code >= 500:
         logger.warning(
             "request_failed request_id=%s code=%s path=%s status=%s",
@@ -436,7 +475,7 @@ async def styleforge_error_handler(request: Request, error: StyleForgeError) -> 
         code=error.code,
         message=error.message,
         retryable=error.retryable,
-        details=error.details,
+        details=details,
     )
 
 
@@ -572,11 +611,6 @@ async def unexpected_error_handler(request: Request, error: Exception) -> JSONRe
     )
 
 
-@lru_cache(maxsize=1)
-def get_task_graph() -> MultiTaskGraph:
-    return MultiTaskGraph()
-
-
 _knowledge_chroma: dict[str, Any] = {}
 
 
@@ -614,10 +648,12 @@ def get_multi_task_workflow() -> MultiTaskWorkflow:
     chroma = _ensure_knowledge_chroma()
     if chroma is not None:
         _wardrobe_retriever.attach_text_embedder(chroma[1])
+    llm = llm_client_from_settings(settings)
+    vision = vision_client_from_settings(settings)
     return MultiTaskWorkflow(
         database_path=settings.database_dsn,
         knowledge_root=settings.knowledge_root,
-        llm_client=llm_client_from_settings(settings),
+        llm_client=llm,
         chroma_store=chroma[0] if chroma else None,
         text_embedder=chroma[1] if chroma else None,
         wardrobe_retriever=_wardrobe_retriever,
@@ -638,10 +674,20 @@ def get_multi_task_workflow() -> MultiTaskWorkflow:
         # profile pins the user's location) mirrors the legacy weather gate.
         default_location=settings.weather_default_location,
         defer_memory_extraction=True,
+        semantic_router=LlmTaskRouter(llm) if llm is not None else None,
+
+        vision_client=vision,
+        image_root=settings.image_root,
+        artifact_root=settings.artifact_root,
+        agent_model_call_limit=settings.agent_model_call_limit,
+        agent_time_budget_seconds=settings.agent_time_budget_seconds,
+        agent_model_call_timeout_seconds=settings.agent_model_call_timeout_seconds,
     )
 
 
 def _catalog_row_to_dict(row) -> dict[str, Any]:
+    facts = effective_catalog_facts(color=row["color"], features=json.loads(row["features_json"] or "[]"),
+                                    attributes_json=row["attributes_json"])
     return {
         "item_id": row["item_id"],
         "source": row["source"],
@@ -649,12 +695,18 @@ def _catalog_row_to_dict(row) -> dict[str, Any]:
         "item_type": row["item_type"],
         "main_category": row["main_category"],
         "name": row["name"],
-        "color": row["color"],
+        "color": facts.color,
+        "color_source": facts.color_source,
+        "attribute_confidence": facts.confidence,
         "description": row["description"],
+        "visual_description": facts.visual_description,
+        "visual_description_source": "image_inference_not_functional_proof",
+        "features": list(facts.features),
+        "feature_sources": facts.feature_sources,
         "relative_image_path": row["relative_image_path"],
         "image_status": row["image_status"],
         "embedding_status": row["embedding_status"],
-        "attributes": json.loads(row["attributes_json"] or "{}"),
+        "attributes": facts.attributes,
         "image_url": f"/items/{row['item_id']}/image",
     }
 
@@ -1106,17 +1158,48 @@ def delete_user_chat_session(
 
 @app.post("/tasks/route")
 def route_task(request: TaskRoutingRequest) -> dict[str, Any]:
-    """Classify one request without executing its v3.3 task subgraph."""
+    """Classify one request with the same LLM semantic router used in production."""
     try:
-        return get_task_graph().route(
-            user_id=request.user_id,
-            request=request.request,
-            current_outfit_id=request.current_outfit_id,
-            has_candidate_item=request.has_candidate_item,
-            requested_task_type=request.task_type,
-        )
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        workflow = get_multi_task_workflow()
+        router = workflow.semantic_router
+        if router is None:
+            raise LlmUnavailable("semantic task routing requires an LLM client")
+        with llm_request_deadline(workflow.agent_model_call_timeout_seconds):
+            outcome = router.route(
+                request=request.request,
+                current_outfit_id=request.current_outfit_id,
+                has_candidate_item=request.has_candidate_item,
+                has_anchor_item=request.has_anchor_item,
+                has_current_items=request.has_current_items,
+                requested_task_type=request.task_type,
+                max_calls=workflow.agent_model_call_limit,
+            )
+        return {
+            "user_id": request.user_id,
+            "request": request.request,
+            "task_type": outcome.route.task_type.value,
+            "selected_subgraph": outcome.route.subgraph,
+            "status": "routed",
+            "route": outcome.route.to_dict(),
+            "required_capabilities": list(outcome.route.required_capabilities),
+            "extracted": dict(outcome.route.extracted),
+            "llm_call_count": int(outcome.llm_usage.get("logical_calls") or 1),
+            "llm_usage": {"foreground": outcome.llm_usage},
+        }
+    except LlmUnavailable as error:
+        raise StyleForgeError(
+            code=ErrorCode.LLM_UNAVAILABLE,
+            status_code=503,
+            message=str(error),
+            retryable=True,
+        ) from error
+    except (LlmInvalidJson, LlmSchemaViolation, ValueError) as error:
+        raise StyleForgeError(
+            code=ErrorCode.UPSTREAM_INVALID_RESPONSE,
+            status_code=502,
+            message="模型语义解析未通过结构校验，请重试",
+            retryable=True,
+        ) from error
 
 
 def _resolve_session_turn(request: TaskExecutionInput) -> dict[str, Any] | None:
@@ -1171,6 +1254,13 @@ def _update_thread_views(
         ),
     }
     if request.session_id:
+        with database_session(settings.database_dsn) as connection:
+            set_chat_session_context(
+                connection,
+                request.user_id,
+                request.session_id,
+                updated,
+            )
         set_session_outfit_cache(
             _redis_client, request.session_id, updated, settings.redis_ttl
         )
@@ -1185,7 +1275,24 @@ def _append_chat_success(
     if not request.session_id:
         return ""
     with database_session(settings.database_dsn) as connection:
-        outfit_context = outfit_context_from_payload(payload)
+        produced_context = outfit_context_from_payload(payload)
+        durable = get_chat_session_context(
+            connection, request.user_id, request.session_id
+        )
+        outfit_context = (
+            {**durable, **produced_context}
+            if produced_context.get("current_item_ids")
+            else {**produced_context, **durable}
+        )
+        outfit_context = bind_task_session(
+            outfit_context,
+            reduce_task_session(
+                outfit_context,
+                payload,
+                request=request.request,
+                fallback_max_results=request.max_results,
+            ),
+        )
         message_id = append_message(
             connection,
             session_id=request.session_id,
@@ -1207,6 +1314,13 @@ def _append_chat_success(
         for key in ("thread_preferences", "thread_grounding"):
             if key in cached:
                 outfit_context[key] = cached[key]
+    with database_session(settings.database_dsn) as connection:
+        set_chat_session_context(
+            connection,
+            request.user_id,
+            request.session_id,
+            outfit_context,
+        )
     cache_session_outfit(_redis_client, request.session_id, outfit_context, settings.redis_ttl)
     return message_id
 
@@ -1238,10 +1352,20 @@ def _persist_clarification_pending_field(
         return
     cached = get_session_outfit_cache(_redis_client, request.session_id)
     if not isinstance(cached, dict):
-        cached = {}
+        with database_session(settings.database_dsn) as connection:
+            cached = get_chat_session_context(
+                connection, request.user_id, request.session_id
+            )
     current_grounding = dict(cached.get("thread_grounding") or {})
     current_grounding["pending_field"] = grounding["pending_field"]
     cached["thread_grounding"] = current_grounding
+    with database_session(settings.database_dsn) as connection:
+        set_chat_session_context(
+            connection,
+            request.user_id,
+            request.session_id,
+            cached,
+        )
     set_session_outfit_cache(_redis_client, request.session_id, cached, settings.redis_ttl)
 
 
@@ -1305,6 +1429,51 @@ def _record_task_event(request: TaskExecutionInput, payload: dict[str, Any]) -> 
 @app.post("/tasks/execute")
 def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
     """Route and execute one complete StyleForge task subgraph."""
+    if request.idempotency_key:
+        with database_session(settings.database_dsn) as connection:
+            existing = find_task_run_by_idempotency(
+                connection,
+                user_id=request.user_id,
+                idempotency_key=request.idempotency_key,
+            )
+        if existing is not None:
+            if existing["request"] != request.request:
+                raise StyleForgeError(
+                    code=ErrorCode.CONFLICT,
+                    status_code=409,
+                    message="同一幂等键不能用于不同请求",
+                )
+            if isinstance(existing.get("response"), dict):
+                return existing["response"]
+            if existing.get("status") in {
+                "completed",
+                "infeasible",
+                "needs_clarification",
+            }:
+                return {
+                    "run_id": existing["run_id"],
+                    "user_id": existing["user_id"],
+                    "request": existing["request"],
+                    "task_type": existing["task_type"],
+                    "status": existing["status"],
+                    "context_pack": existing["context_pack"],
+                    "result": existing["result"],
+                    "diagnostics": existing["diagnostics"],
+                    "image_endpoint_template": "/items/{item_id}/image",
+                    "recovered_from_task_run": True,
+                    "session_id": request.session_id,
+                    "message_id": "",
+                }
+            raise StyleForgeError(
+                code=ErrorCode.CONFLICT,
+                status_code=409,
+                message="相同任务仍在执行或上次执行未产生可恢复响应",
+                retryable=existing.get("status") == "running",
+                details={
+                    "run_id": existing["run_id"],
+                    "status": existing["status"],
+                },
+            )
     session_context = _resolve_session_turn(request)
     # H3a-2: update thread-scoped views the moment the user message is accepted
     # (缺口 5) — a NEED_USER / failed turn must never drop "这次不要红色".
@@ -1333,11 +1502,17 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
             retryable=True,
         ) from error
     except ValueError as error:
-        _append_chat_failure(request, str(error))
+        logger.exception(
+            "task_validation_failed error_type=%s message=%r",
+            type(error).__name__,
+            str(error),
+        )
+        message = "任务语义或结果结构校验失败，请重试" if hasattr(error, "llm_usage") else str(error)
+        _append_chat_failure(request, message)
         raise StyleForgeError(
             code=ErrorCode.VALIDATION_ERROR,
             status_code=422,
-            message=str(error),
+            message=message,
         ) from error
     except Exception as error:
         message = "任务执行失败，请使用请求编号排查"
@@ -1360,6 +1535,12 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
     _record_task_event(request, payload)
     payload["session_id"] = request.session_id
     payload["message_id"] = message_id
+    with database_session(settings.database_dsn) as connection:
+        save_task_response(
+            connection,
+            run_id=str(payload.get("run_id") or ""),
+            response=jsonable_encoder(payload),
+        )
     return payload
 
 
@@ -1421,6 +1602,20 @@ def read_task_run(user_id: str, run_id: str) -> dict[str, Any]:
         payload = get_task_run(connection, user_id=user_id, run_id=run_id)
     if payload is None:
         raise HTTPException(status_code=404, detail="Task run not found")
+    return payload
+
+
+@app.get("/task-requests/{user_id}/{idempotency_key}")
+def read_task_request(user_id: str, idempotency_key: str) -> dict[str, Any]:
+    """Resolve a timed-out client request without submitting it again."""
+    with database_session(settings.database_dsn) as connection:
+        payload = find_task_run_by_idempotency(
+            connection,
+            user_id=user_id,
+            idempotency_key=idempotency_key,
+        )
+    if payload is None:
+        raise HTTPException(status_code=404, detail="Task request not found")
     return payload
 
 

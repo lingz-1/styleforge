@@ -26,7 +26,6 @@ from typing import Any, Callable, Iterator, Type
 from pydantic import BaseModel, ValidationError
 
 from styleforge.agentic.agentic_contract import (
-    CoordinatorDecision,
     ExtensionDecision,
     ResearchDecision,
     StylistDecision,
@@ -42,11 +41,20 @@ from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
 from styleforge.agentic.runtime.tool_runtime import ToolRuntime
 from styleforge.common.errors import ErrorCode
 from styleforge.common.observability import observability
-from styleforge.llm.client import LlmUnavailable, ToolDefinition, ToolUseBlock
+from styleforge.llm.client import (
+    LlmUnavailable,
+    ToolDefinition,
+    ToolUseBlock,
+    llm_request_deadline,
+)
 
 
 class ContextLimitError(RuntimeError):
     """The ContextGuard refused the model call (CONTEXT_LIMIT) — never faked."""
+
+
+class AgentBudgetExceeded(LlmUnavailable):
+    """A request-local Agent call or elapsed-time budget was exhausted."""
 
 
 _ACTIVE_LLM_AGENT: ContextVar[str] = ContextVar("styleforge_active_llm_agent", default="unknown")
@@ -67,10 +75,12 @@ class _CountingLlm:
         inner: Any,
         begin: Callable[[str, str], None],
         finish: Callable[[str, str, float, Any | None, Exception | None], None],
+        timeout_for_call: Callable[[], float | None],
     ) -> None:
         self._inner = inner
         self._begin = begin
         self._finish = finish
+        self._timeout_for_call = timeout_for_call
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._inner, name)
@@ -88,7 +98,8 @@ class _CountingLlm:
         self._begin(operation, agent)
         started_at = perf_counter()
         try:
-            outcome = callback(*args, **kwargs)
+            with llm_request_deadline(self._timeout_for_call()):
+                outcome = callback(*args, **kwargs)
         except Exception as error:
             duration_ms = (perf_counter() - started_at) * 1000.0
             self._finish(operation, agent, duration_ms, None, error)
@@ -140,11 +151,14 @@ class AgentCallResult:
 
 # control → (min, max) native tool calls required (frozen decision contracts).
 # ``max=None`` = unbounded: a provider may emit several parallel tool calls in
-# one response, and Research/Stylist CONTINUE executes them all in order. The
-# Coordinator has no ``control`` field — its three modes are handled by
-# ``_expected_tool_count`` (need_user → 0, need_plan_update → 1, handoff → 0).
+# one response, and Research/Stylist CONTINUE executes them all in order.
 _TOOL_COUNT_RULES: dict[str, dict[str, tuple[int, int | None]]] = {
     "stylist": {"CONTINUE": (1, None), "CANDIDATE_READY": (0, 0), "NEED_USER": (0, 0)},
+    "stylist_batch": {
+        "CONTINUE": (1, None),
+        "CANDIDATE_READY": (0, 0),
+        "NEED_USER": (0, 0),
+    },
     "research": {"CONTINUE": (1, None), "RESEARCH_COMPLETE": (0, 0), "NEED_USER": (0, 0)},
     "extension": {"CONTINUE": (1, None), "READY": (0, 0), "NEED_USER": (0, 0)},
 }
@@ -153,11 +167,8 @@ _TOOL_COUNT_RULES: dict[str, dict[str, tuple[int, int | None]]] = {
 def _expected_tool_count(agent: str, decision: BaseModel) -> tuple[int, int | None] | None:
     """The frozen control/tool contract per agent decision.
 
-    ``None`` = no contract for this agent (no tool-count check). Coordinator
-    decisions are mode-based, not control-based (frozen #16/#14).
+    ``None`` = no contract for this agent (no tool-count check).
     """
-    if agent == "coordinator":
-        return (1, 1) if getattr(decision, "need_plan_update", False) else (0, 0)
     return _TOOL_COUNT_RULES.get(agent, {}).get(getattr(decision, "control", None))
 
 
@@ -174,16 +185,54 @@ class AgentRuntime:
         guard: ContextGuard | None = None,
         agent_instruction_versions: dict[str, str] | None = None,
         memory_retriever: Any | None = None,
+        max_model_calls: int | None = None,
+        max_elapsed_seconds: float | None = None,
+        max_single_model_call_seconds: float | None = None,
     ) -> None:
         # Every chat_tools / chat_json call (incl. Critic + Evidence Synthesizer,
         # which reach ``self.llm`` directly) bumps this counter.
         self.model_calls = 0
         self.provider_attempts = 0
         self.provider_retries = 0
+        self.provider_diagnostics_complete = True
         self.llm_latency_ms = 0.0
+        self.llm_latency_ms_by_agent: dict[str, float] = {}
+        self.llm_call_timings: list[dict[str, Any]] = []
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
         self.llm_calls_by_agent: dict[str, int] = {}
         self.llm_calls_by_method: dict[str, int] = {}
-        self.llm = _CountingLlm(llm, self._begin_model_call, self._finish_model_call)
+        self.tool_calls = 0
+        self.successful_tool_calls = 0
+        self.failed_tool_calls = 0
+        self.tool_calls_by_name: dict[str, int] = {}
+        self.tool_call_trace: list[dict[str, Any]] = []
+        self.protocol_errors = 0
+        self.retryable_protocol_errors = 0
+        self.protocol_errors_by_agent: dict[str, int] = {}
+        self.protocol_errors_by_code: dict[str, int] = {}
+        self.protocol_error_examples: list[dict[str, Any]] = []
+        self.max_model_calls = (
+            max(1, int(max_model_calls)) if max_model_calls is not None else None
+        )
+        self.max_elapsed_seconds = (
+            max(0.1, float(max_elapsed_seconds))
+            if max_elapsed_seconds is not None
+            else None
+        )
+        self.max_single_model_call_seconds = (
+            max(0.05, float(max_single_model_call_seconds))
+            if max_single_model_call_seconds is not None
+            else None
+        )
+        self.started_at = perf_counter()
+        self.budget_exhausted_reason = ""
+        self.llm = _CountingLlm(
+            llm,
+            self._begin_model_call,
+            self._finish_model_call,
+            self._model_call_timeout_seconds,
+        )
         self.registry = registry
         self.runtime_capabilities = runtime_capabilities
         self.hooks = hooks
@@ -197,6 +246,20 @@ class AgentRuntime:
         self.tool_runtime = ToolRuntime(registry, hooks)
 
     def _begin_model_call(self, method: str, agent: str) -> None:
+        elapsed_seconds = perf_counter() - self.started_at
+        if (
+            self.max_elapsed_seconds is not None
+            and elapsed_seconds >= self.max_elapsed_seconds
+        ):
+            self.budget_exhausted_reason = "elapsed_time"
+            raise AgentBudgetExceeded(
+                "Agent elapsed-time budget exhausted before the next model call"
+            )
+        if self.max_model_calls is not None and self.model_calls >= self.max_model_calls:
+            self.budget_exhausted_reason = "model_calls"
+            raise AgentBudgetExceeded(
+                "Agent model-call budget exhausted before the next model call"
+            )
         self.model_calls += 1
         self.llm_calls_by_agent[agent] = self.llm_calls_by_agent.get(agent, 0) + 1
         self.llm_calls_by_method[method] = self.llm_calls_by_method.get(method, 0) + 1
@@ -209,15 +272,70 @@ class AgentRuntime:
         diagnostics: Any | None,
         _error: Exception | None,
     ) -> None:
-        self.llm_latency_ms += duration_ms
+        if diagnostics is None and _error is not None:
+            diagnostics = getattr(_error, "diagnostics", None)
         if diagnostics is None:
-            self.provider_attempts += 1
+            self.provider_diagnostics_complete = False
+        self.llm_latency_ms += duration_ms
+        self.llm_latency_ms_by_agent[_agent] = self.llm_latency_ms_by_agent.get(_agent, 0.0) + duration_ms
+        self.llm_call_timings.append({
+            "agent": _agent, "method": _method, "duration_ms": round(duration_ms, 2),
+            "status": "failed" if _error else "completed",
+            "error_type": type(_error).__name__ if _error else "",
+            "prompt_tokens": int(getattr(diagnostics, "prompt_tokens", 0) or 0) if diagnostics is not None else None,
+            "completion_tokens": int(getattr(diagnostics, "completion_tokens", 0) or 0) if diagnostics is not None else None,
+        })
+        if diagnostics is None:
+            # Missing provider telemetry is unknown, not an invented attempt.
             return
         retries = int(getattr(diagnostics, "retries", 0) or 0)
         self.provider_retries += retries
         self.provider_attempts += int(
             getattr(diagnostics, "provider_attempts", 1 + retries) or (1 + retries)
         )
+        self.prompt_tokens += int(getattr(diagnostics, "prompt_tokens", 0) or 0)
+        self.completion_tokens += int(
+            getattr(diagnostics, "completion_tokens", 0) or 0
+        )
+
+    def _model_call_timeout_seconds(self) -> float | None:
+        limits: list[float] = []
+        if self.max_single_model_call_seconds is not None:
+            limits.append(self.max_single_model_call_seconds)
+        if self.max_elapsed_seconds is not None:
+            limits.append(
+                max(0.05, self.max_elapsed_seconds - (perf_counter() - self.started_at))
+            )
+        return min(limits) if limits else None
+
+    def can_afford_calls(
+        self,
+        count: int,
+        *,
+        agents: tuple[str, ...] = (),
+        call_scales: tuple[float, ...] = (),
+    ) -> bool:
+        """Reserve a complete optional operation, not just its first call.
+
+        Recent wall-clock observations estimate time; the runtime's hard
+        deadline still governs actual calls. Unseen agents use a conservative
+        five-second estimate instead of assuming a free continuation. Optional
+        per-call scales account for bounded sub-batches while retaining a 40%
+        prompt/transport floor.
+        """
+        if self.max_model_calls is not None and self.model_calls + count > self.max_model_calls:
+            return False
+        if self.max_elapsed_seconds is None:
+            return True
+        remaining = self.max_elapsed_seconds - (perf_counter() - self.started_at)
+        estimates = []
+        for index in range(count):
+            agent = agents[index] if index < len(agents) else None
+            timings = [row["duration_ms"] / 1000 for row in self.llm_call_timings
+                       if row.get("status") == "completed" and (agent is None or row.get("agent") == agent)]
+            scale = call_scales[index] if index < len(call_scales) else 1.0
+            estimates.append(max(timings[-3:], default=5.0) * max(0.4, scale))
+        return remaining >= sum(estimates) * 1.2
 
     @contextmanager
     def llm_scope(self, agent: str) -> Iterator[None]:
@@ -235,9 +353,44 @@ class AgentRuntime:
             "logical_calls": self.model_calls,
             "provider_attempts": self.provider_attempts,
             "provider_retries": self.provider_retries,
+            "provider_diagnostics_complete": self.provider_diagnostics_complete,
             "latency_ms": int(self.llm_latency_ms),
+            "latency_ms_by_agent": {name: round(value, 2) for name, value in sorted(self.llm_latency_ms_by_agent.items())},
+            "call_timings": list(self.llm_call_timings),
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+            "total_tokens": self.prompt_tokens + self.completion_tokens,
             "by_agent": dict(sorted(self.llm_calls_by_agent.items())),
             "by_method": dict(sorted(self.llm_calls_by_method.items())),
+            "budget": {
+                "max_model_calls": self.max_model_calls,
+                "max_elapsed_seconds": self.max_elapsed_seconds,
+                "max_single_model_call_seconds": self.max_single_model_call_seconds,
+                "exhausted": bool(self.budget_exhausted_reason),
+                "exhausted_reason": self.budget_exhausted_reason,
+            },
+        }
+
+    @property
+    def tool_usage(self) -> dict[str, Any]:
+        """Request-local native tool usage, separate from LLM provider calls."""
+        return {
+            "calls": self.tool_calls,
+            "successful_calls": self.successful_tool_calls,
+            "failed_calls": self.failed_tool_calls,
+            "by_tool": dict(sorted(self.tool_calls_by_name.items())),
+            "trace": [dict(row) for row in self.tool_call_trace],
+        }
+
+    @property
+    def protocol_usage(self) -> dict[str, Any]:
+        """Request-local Agent protocol failures, including recovered failures."""
+        return {
+            "errors": self.protocol_errors,
+            "retryable_errors": self.retryable_protocol_errors,
+            "by_agent": dict(sorted(self.protocol_errors_by_agent.items())),
+            "by_code": dict(sorted(self.protocol_errors_by_code.items())),
+            "examples": list(self.protocol_error_examples),
         }
 
     # -- the one model call -------------------------------------------------
@@ -248,10 +401,31 @@ class AgentRuntime:
         state: dict[str, Any],
         *,
         decision_model: Type[BaseModel],
+        allow_protocol_retry: bool = True,
     ) -> AgentCallResult:
         started_at = perf_counter()
 
         def observed(result: AgentCallResult) -> AgentCallResult:
+            if result.protocol_error is not None:
+                code = result.error_code or ErrorCode.AGENT_PROTOCOL_ERROR.value
+                self.protocol_errors += 1
+                if result.retryable:
+                    self.retryable_protocol_errors += 1
+                self.protocol_errors_by_agent[agent] = (
+                    self.protocol_errors_by_agent.get(agent, 0) + 1
+                )
+                self.protocol_errors_by_code[code] = (
+                    self.protocol_errors_by_code.get(code, 0) + 1
+                )
+                if len(self.protocol_error_examples) < 5:
+                    self.protocol_error_examples.append(
+                        {
+                            "agent": agent,
+                            "code": code,
+                            "message": result.protocol_error[:500],
+                            "retryable": result.retryable,
+                        }
+                    )
             observability.record_operation(
                 "agent_call",
                 success=result.protocol_error is None,
@@ -295,7 +469,7 @@ class AgentRuntime:
                 )
             if parse_error is None:
                 parse_error = _required_intent_error(decision, tool_blocks, state)
-            if parse_error is not None:
+            if parse_error is not None and allow_protocol_retry:
                 # One in-call parse retry (frozen #21: parse retry ≤ 1) with explicit
                 # structured-output feedback — providers frequently slip into a
                 # natural-language reply on the turn after a tool call. The hint
@@ -411,26 +585,6 @@ class AgentRuntime:
                                 decision=decision,
                             )
                         )
-        # Frozen #14: need_plan_update must be the update_plan tool, never a
-        # wardrobe mutation.
-        if (
-            agent == "coordinator"
-            and getattr(decision, "need_plan_update", False)
-            and tool_blocks
-            and any(item.name != "update_plan" for item in tool_blocks)
-        ):
-            return observed(
-                AgentCallResult(
-                    protocol_error=(
-                        "need_plan_update requires exactly the update_plan tool, "
-                        f"got {[item.name for item in tool_blocks]}"
-                    ),
-                    error_code=ErrorCode.AGENT_PROTOCOL_ERROR.value,
-                    retryable=True,
-                    decision=decision,
-                )
-            )
-
         tool_use = (
             tool_blocks[0] if len(tool_blocks) == 1 else (tool_blocks[0] if tool_blocks else None)
         )
@@ -457,16 +611,37 @@ class AgentRuntime:
         state: dict[str, Any],
         *,
         tools: list[ToolDefinition] | None = None,
+        output_schema: dict[str, Any] | None = None,
     ) -> PromptBundle:
         """Assemble the prompt for one agent (frozen #15) — no guard applied."""
         context = self.assembler.assemble(agent, state)
         if tools is None:
             tools = self.registry.runtime_available(agent, self.runtime_capabilities)
-        return self.prompt_assembler.build(agent, context, tools)
+        return self.prompt_assembler.build(agent, context, tools, output_schema=output_schema)
 
     def execute_tool(self, name: str, arguments: dict[str, Any], *, state: dict[str, Any]):
         """Execute one tool through the ToolRuntime gate chain."""
-        return self.tool_runtime.execute(name, arguments, state=state)
+        started_at = perf_counter()
+        result = self.tool_runtime.execute(name, arguments, state=state)
+        self.tool_calls += 1
+        self.tool_calls_by_name[name] = self.tool_calls_by_name.get(name, 0) + 1
+        if result.status == "ok":
+            self.successful_tool_calls += 1
+        else:
+            self.failed_tool_calls += 1
+        self.tool_call_trace.append({
+            "sequence": self.tool_calls,
+            "tool": name,
+            "argument_keys": sorted(str(key) for key in arguments),
+            "status": str(result.status),
+            "error_code": str(result.error_code or ""),
+            "retryable": bool(result.retryable),
+            "duration_ms": round((perf_counter() - started_at) * 1000.0, 2),
+            "error_observation": (
+                str(result.observation)[:500] if result.status != "ok" else ""
+            ),
+        })
+        return result
 
     # -- internals ----------------------------------------------------------
 
@@ -481,10 +656,22 @@ class AgentRuntime:
         user_message = bundle.model_user_message
         if retry_hint:
             user_message = f"{user_message}\n\n{retry_hint}"
+        # A Stylist that has not built anything yet, or is revising a rejected
+        # draft, must act through a native tool. Asking the provider to require
+        # a tool prevents the common valid-JSON-but-no-tool CONTINUE response
+        # from burning a graph-level protocol retry. Terminal ready turns are
+        # unaffected once a draft has been built.
+        tool_choice = (
+            "required"
+            if agent in {"stylist", "stylist_batch"}
+            and (not state.get("stylist_has_built") or bool(state.get("gate_feedback")))
+            else "auto"
+        )
         decision_text, tool_blocks, _ = self.llm.chat_tools(
             system=bundle.system_text,
             user=user_message,
             tools=bundle.tools,
+            tool_choice=tool_choice,
         )
         decision, error = _parse_decision(decision_text, decision_model)
         if error is not None and decision is None and tool_blocks:
@@ -492,9 +679,8 @@ class AgentRuntime:
             # model decides to call a tool (the decision JSON is omitted), or a
             # prose prefix around the tools when its narration mode slips in —
             # both are the same signal: the call itself means "keep working".
-            # The decision is synthesised (CONTINUE for Research/Stylist,
-            # need_plan_update for the Coordinator) and the tool-count and
-            # update_plan-only checks below still guard the call. A terminal
+            # The decision is synthesised as CONTINUE for the active agent and
+            # the tool-count checks below still guard the call. A terminal
             # decision (RESEARCH_COMPLETE / CANDIDATE_READY) never carries tools,
             # so prose WITHOUT tools stays a protocol error — a completion is
             # never fabricated from narration.
@@ -512,9 +698,9 @@ def _retry_hint_for(agent: str, parse_error: str) -> str:
     converts most of those into a valid decision block.
     """
     templates = {
-        "coordinator": '{"decision_summary": "...", "goal": "...", "next_agent": "STYLIST" | "RESEARCH" | "EXTENSION"}',
         "research": '{"decision_summary": "...", "control": "CONTINUE" | "RESEARCH_COMPLETE"}',
         "stylist": '{"decision_summary": "...", "control": "CONTINUE" | "CANDIDATE_READY"}',
+        "stylist_batch": '{"decision_summary": "...", "control": "CONTINUE"}',
         "extension": '{"decision_summary": "...", "control": "CONTINUE" | "READY"}',
     }
     example = templates.get(agent, '{"decision_summary": "..."}')
@@ -535,7 +721,7 @@ def _tool_count_observation(agent: str, control: str | None, expectation: str) -
     replayed verbatim. This message forces the two-way choice (frozen #21:
     never fabricate a decision, never silently drop the turn):
     """
-    if agent == "stylist":
+    if agent in {"stylist", "stylist_batch"}:
         return (
             f"你的控制信号 {control} 需要{expectation}，但你这次没有发出工具调用。"
             "你只有两个选择：\n"
@@ -571,7 +757,6 @@ def _parse_error_observation(agent: str, parse_error: str) -> str:
     cycling prose forever.
     """
     exit_decision = {
-        "coordinator": '{"decision_summary": "...", "goal": "...", "next_agent": "STYLIST"}',
         "research": '{"decision_summary": "...", "control": "RESEARCH_COMPLETE"}',
         "stylist": '{"decision_summary": "...", "control": "CANDIDATE_READY"}',
         "extension": '{"decision_summary": "...", "control": "READY"}',
@@ -684,36 +869,11 @@ def _infer_decision(
 
     Only reached when there was NO text at all AND at least one tool call — a
     legitimate OpenAI-compatible behaviour. The synthesised decision is minimal
-    and the normal contract checks (tool count, update_plan-only) still apply.
-
-    Returns the *effective* tool blocks too: the Coordinator spin guard swallows
-    a repeated ``update_plan`` (it was never executed, so dropping it is safe) —
-    otherwise the handoff it synthesises would fail the 0-tool-count check.
+    and the normal tool-count checks still apply.
     """
-    if agent == "coordinator" and decision_model is CoordinatorDecision:
-        # Coordinator tools are update_plan-only (frozen #14); the
-        # need_plan_update → update_plan guard below still validates the name.
-        # A tool-calling provider can keep emitting update_plan on every turn
-        # (it never sees the previous assistant tool call, each request is a
-        # fresh model call). If the plan is ALREADY in state, the first
-        # update_plan already ran — the plan is the product, the next turn must
-        # hand off (frozen #14: "next round hands off"). Where to goes follows
-        # the evidence: gathered → STYLIST; still missing → RESEARCH.
-        if state is not None and state.get("plan") is not None:
-            next_agent = "STYLIST" if state.get("research_evidence") is not None else "RESEARCH"
-            return (
-                CoordinatorDecision(decision_summary="", goal="", next_agent=next_agent),
-                [],
-                None,
-            )
-        return (
-            CoordinatorDecision(decision_summary="", goal="", need_plan_update=True),
-            tool_blocks,
-            None,
-        )
     if agent == "research" and decision_model is ResearchDecision:
         return ResearchDecision(decision_summary="", control="CONTINUE"), tool_blocks, None
-    if agent == "stylist" and decision_model is StylistDecision:
+    if agent in {"stylist", "stylist_batch"} and decision_model is StylistDecision:
         return StylistDecision(decision_summary="", control="CONTINUE"), tool_blocks, None
     if agent == "extension" and decision_model is ExtensionDecision:
         return ExtensionDecision(decision_summary="", control="CONTINUE"), tool_blocks, None

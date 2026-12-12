@@ -61,6 +61,27 @@ def _import_api(db_dsn: str, monkeypatch: pytest.MonkeyPatch) -> Any:
     return importlib.import_module("styleforge.api")
 
 
+def test_wardrobe_api_projects_same_visual_facts_as_runtime(db_dsn, monkeypatch) -> None:
+    import json
+    from styleforge.repositories.database import database_session
+    from evals.wardrobe_fixtures import seed_fixture
+    api = _import_api(db_dsn, monkeypatch)
+    with database_session(db_dsn) as connection:
+        fixture = seed_fixture(connection, "commute")
+        target_id = fixture.items[0].item_id
+        connection.execute("UPDATE catalog_items SET color = 'unknown', attributes_json = %s WHERE item_id = %s",
+                           (json.dumps({"confidence": .95, "primary_color": "blue",
+                                        "description": "蓝色衣物"}, ensure_ascii=False), target_id))
+    with TestClient(api.app) as client:
+        response = client.get(f"/wardrobes/{fixture.user_id}")
+    assert response.status_code == 200
+    actual = next(item for item in response.json()["items"] if item["item_id"] == target_id)
+    assert actual["visual_description"] == "蓝色衣物"
+    assert actual["description"] == fixture.items[0].description
+    assert actual["color"] == "blue"
+    assert actual["color_source"] == "visual_inference"
+
+
 def test_analyze_returns_mapped_fields(db_dsn, monkeypatch) -> None:
     api = _import_api(db_dsn, monkeypatch)
     fake = FakeVisionClient(

@@ -1,0 +1,71 @@
+{
+  "schema_version": "styleforge.benchmark-v1.state-fixtures.v1",
+  "fixtures": {
+    "empty_session": {
+      "supported_interaction_types": ["single_turn", "multi_turn", "edge_case"],
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": []
+      }
+    },
+    "existing_result_session": {
+      "supported_interaction_types": ["single_turn", "multi_turn", "edge_case"],
+      "semantic_checkpoint": null,
+      "state": {
+        "session_constraints": {"preserve_unmentioned_slots": true},
+        "long_term_preferences": {},
+        "selected_result_ref": "current_outfit",
+        "task_artifacts": ["current_outfit"],
+        "completed_side_effect_ids": []
+      }
+    },
+    "resume_after_constraints": {
+      "supported_interaction_types": ["business_resume"],
+      "semantic_checkpoint": "task_and_constraints_persisted",
+      "state": {
+        "session_constraints": {"restored_from_checkpoint": true},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": [],
+        "completed_side_effect_ids": []
+      }
+    },
+    "resume_after_evidence": {
+      "supported_interaction_types": ["business_resume"],
+      "semantic_checkpoint": "evidence_bundle_persisted",
+      "state": {
+        "session_constraints": {"restored_from_checkpoint": true},
+        "long_term_preferences": {},
+        "selected_result_ref": null,
+        "task_artifacts": ["evidence_bundle"],
+        "completed_side_effect_ids": []
+      }
+    },
+    "resume_after_partial_result": {
+      "supported_interaction_types": ["business_resume"],
+      "semantic_checkpoint": "partial_business_result_persisted",
+      "state": {
+        "session_constraints": {"restored_from_checkpoint": true},
+        "long_term_preferences": {},
+        "selected_result_ref": "partial_result",
+        "task_artifacts": ["evidence_bundle", "partial_result"],
+        "completed_side_effect_ids": []
+      }
+    },
+    "resume_awaiting_confirmation": {
+      "supported_interaction_types": ["business_resume"],
+      "semantic_checkpoint": "awaiting_user_confirmation",
+      "state": {
+        "session_constraints": {"restored_from_checkpoint": true},
+        "long_term_preferences": {},
+        "selected_result_ref": "candidate_result",
+        "task_artifacts": ["evidence_bundle", "candidate_result"],
+        "completed_side_effect_ids": []
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 """EvidenceStore: append-only store of ResearchEvidence products (frozen #6).
 
-H2b scope is intentionally thin: one Research pass runs once and its
-``ResearchEvidence`` crosses to the Main Graph through the shared channel —
+The scope is intentionally thin: one Research pass runs once and its
+``ResearchEvidence`` crosses to the bounded workflow through the shared channel —
 three candidate runs share the same evidence with no re-search. This store is
 the harness-side audit/journal of those products and their sources; H3 replaces
 the backing implementation (compaction/eviction) without changing the API.

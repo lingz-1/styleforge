@@ -98,6 +98,366 @@
     ]
   },
   {
+    "id": "style-minimalism",
+    "kind": "style",
+    "path": "styles/minimalism.md",
+    "title": "Minimalism 极简主义",
+    "aliases": ["minimalism", "minimalist", "极简", "极简主义", "极简风"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["shirt", "knitwear", "tailored_trousers", "midi_skirt", "coat", "loafers"],
+    "preferred_colors": ["black", "white", "gray", "navy", "beige", "黑", "白", "灰", "海军蓝", "米"]
+  },
+  {
+    "id": "style-clean-fit",
+    "kind": "style",
+    "path": "styles/clean_fit.md",
+    "title": "Clean Fit 干净系穿搭",
+    "aliases": ["clean fit", "cleanfit", "干净系", "干净风", "清爽穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["t_shirt", "shirt", "knitwear", "jeans", "jacket", "sneakers", "loafers"],
+    "preferred_colors": ["white", "beige", "gray", "navy", "blue", "black", "白", "米", "灰", "海军蓝", "浅蓝", "黑"]
+  },
+  {
+    "id": "style-old-money",
+    "kind": "style",
+    "path": "styles/old_money.md",
+    "title": "Old Money 老钱风",
+    "aliases": ["old money", "old money aesthetic", "老钱风", "老钱风格"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["shirt", "polo_shirt", "knitwear", "blazer", "tailored_trousers", "midi_skirt", "loafers"],
+    "preferred_colors": ["navy", "cream", "camel", "brown", "gray", "green", "海军蓝", "奶油白", "驼", "棕", "灰", "深绿"]
+  },
+  {
+    "id": "style-preppy",
+    "kind": "style",
+    "path": "styles/preppy.md",
+    "title": "Preppy 学院风",
+    "aliases": ["preppy", "preppy style", "学院风", "学院派", "美式学院风", "英伦学院风"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "neckwear"],
+    "preferred_subtypes": ["shirt", "polo_shirt", "vest", "knitwear", "blazer", "pleated_skirt", "loafers", "mary_jane"],
+    "preferred_colors": ["navy", "gray", "white", "red", "green", "camel", "海军蓝", "灰", "白", "酒红", "深绿", "驼"]
+  },
+  {
+    "id": "style-streetwear",
+    "kind": "style",
+    "path": "styles/streetwear.md",
+    "title": "Streetwear 街头风",
+    "aliases": ["streetwear", "street style", "街头风", "街头潮流", "街头穿搭"],
+    "preferred_item_types": ["top", "pants", "outwear", "shoes", "bag", "hat"],
+    "preferred_subtypes": ["t_shirt", "hoodie", "jacket", "jeans", "cargo_pants", "wide_leg_pants", "sneakers"],
+    "preferred_colors": ["black", "white", "gray", "blue", "green", "黑", "白", "灰", "牛仔蓝", "军绿"]
+  },
+  {
+    "id": "style-athleisure",
+    "kind": "style",
+    "path": "styles/athleisure.md",
+    "title": "Athleisure 运动休闲风",
+    "aliases": ["athleisure", "sporty", "sporty style", "sporty casual", "运动风", "运动休闲", "运动休闲风", "都市运动风"],
+    "preferred_item_types": ["top", "pants", "outwear", "shoes", "bag", "hat"],
+    "preferred_subtypes": ["t_shirt", "tank_top", "hoodie", "sports_jacket", "joggers", "leggings", "sneakers"],
+    "preferred_colors": ["black", "gray", "white", "navy", "黑", "灰", "白", "海军蓝"]
+  },
+  {
+    "id": "style-workwear",
+    "kind": "style",
+    "path": "styles/workwear.md",
+    "title": "Workwear 工装风",
+    "aliases": ["workwear", "utility style", "工装风", "工装穿搭", "复古工装"],
+    "preferred_item_types": ["top", "pants", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["t_shirt", "shirt", "work_jacket", "cargo_pants", "jeans", "boots", "sneakers"],
+    "preferred_colors": ["khaki", "green", "navy", "brown", "gray", "blue", "卡其", "军绿", "藏蓝", "棕", "灰", "牛仔蓝"]
+  },
+  {
+    "id": "style-y2k",
+    "kind": "style",
+    "path": "styles/y2k.md",
+    "title": "Y2K 千禧风",
+    "aliases": ["y2k", "y2k style", "千禧风", "千禧辣妹风", "00年代风格"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["crop_top", "fitted_knitwear", "mini_skirt", "cargo_pants", "wide_leg_pants", "platform_shoes", "shoulder_bag"],
+    "preferred_colors": ["pink", "silver", "black", "white", "blue", "粉", "银", "黑", "白", "牛仔蓝"]
+  },
+  {
+    "id": "style-punk-rock",
+    "kind": "style",
+    "path": "styles/punk_rock.md",
+    "title": "Punk / Rock 朋克摇滚风",
+    "aliases": ["punk", "rock style", "punk rock", "朋克", "朋克风", "摇滚风", "朋克摇滚"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "neckwear"],
+    "preferred_subtypes": ["graphic_t_shirt", "leather_jacket", "jeans", "plaid_skirt", "boots"],
+    "preferred_colors": ["black", "gray", "white", "red", "burgundy", "黑", "灰", "白", "红", "酒红"]
+  },
+  {
+    "id": "style-gothic",
+    "kind": "style",
+    "path": "styles/gothic.md",
+    "title": "Gothic 哥特风",
+    "aliases": ["gothic", "goth", "gothic style", "哥特", "哥特风", "哥特风格"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "neckwear"],
+    "preferred_subtypes": ["high_neck_top", "maxi_skirt", "maxi_dress", "long_coat", "boots", "platform_shoes"],
+    "preferred_colors": ["black", "gray", "burgundy", "purple", "green", "white", "黑", "炭灰", "酒红", "深紫", "墨绿", "冷白"]
+  },
+  {
+    "id": "style-bohemian",
+    "kind": "style",
+    "path": "styles/bohemian.md",
+    "title": "Bohemian 波西米亚风",
+    "aliases": ["bohemian", "boho", "boho chic", "波西米亚", "波西米亚风", "波西米亚风格"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "neckwear"],
+    "preferred_subtypes": ["blouse", "maxi_skirt", "maxi_dress", "wide_leg_pants", "knitwear", "boots", "woven_bag"],
+    "preferred_colors": ["beige", "brown", "orange", "green", "cream", "red", "米", "棕", "陶土", "橄榄绿", "奶油白", "深红"]
+  },
+  {
+    "id": "style-new-chinese",
+    "kind": "style",
+    "path": "styles/new_chinese.md",
+    "title": "New Chinese 新中式",
+    "aliases": ["new chinese style", "modern chinese style", "新中式", "新中式穿搭", "现代中式"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "neckwear"],
+    "preferred_subtypes": ["mandarin_collar_top", "wrap_top", "wide_leg_pants", "maxi_skirt", "dress", "long_jacket", "flats"],
+    "preferred_colors": ["black", "cream", "brown", "blue", "red", "green", "墨黑", "米白", "茶棕", "黛蓝", "朱红", "玉色"]
+  },
+  {
+    "id": "style-androgynous",
+    "kind": "style",
+    "path": "styles/androgynous.md",
+    "title": "Androgynous 中性风",
+    "aliases": ["androgynous", "androgynous style", "gender neutral style", "中性风", "无性别穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes"],
+    "preferred_subtypes": ["shirt", "blazer", "tailored_trousers", "straight_pants", "knitwear", "loafers"],
+    "preferred_colors": ["black", "white", "gray", "navy", "khaki", "黑", "白", "灰", "海军蓝", "卡其"]
+  },
+  {
+    "id": "style-beach",
+    "kind": "style",
+    "path": "styles/beach.md",
+    "title": "Beach 海滩度假风",
+    "aliases": ["beach style", "beachwear", "resort style", "海滩风", "海边穿搭", "度假风"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "hat"],
+    "preferred_subtypes": ["shirt", "tank_top", "shorts", "maxi_skirt", "maxi_dress", "sandals", "sun_hat"],
+    "preferred_colors": ["white", "blue", "beige", "yellow", "green", "白", "蓝", "沙色", "黄", "绿"]
+  },
+  {
+    "id": "style-casual",
+    "kind": "style",
+    "path": "styles/casual.md",
+    "title": "Casual 日常休闲风",
+    "aliases": ["casual", "casual style", "休闲风", "日常休闲", "日常穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["t_shirt", "shirt", "knitwear", "jeans", "straight_pants", "sneakers"],
+    "preferred_colors": ["white", "gray", "blue", "navy", "beige", "black", "白", "灰", "蓝", "海军蓝", "米", "黑"]
+  },
+  {
+    "id": "style-classic",
+    "kind": "style",
+    "path": "styles/classic.md",
+    "title": "Classic 经典风",
+    "aliases": ["classic style", "timeless style", "经典风", "经典穿搭", "经典主义"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["shirt", "knitwear", "blazer", "trench_coat", "tailored_trousers", "midi_skirt", "loafers"],
+    "preferred_colors": ["navy", "black", "white", "gray", "camel", "brown", "海军蓝", "黑", "白", "灰", "驼", "棕"]
+  },
+  {
+    "id": "style-comfort",
+    "kind": "style",
+    "path": "styles/comfort.md",
+    "title": "Comfort 舒适风",
+    "aliases": ["comfort style", "comfortable style", "cozy style", "舒适风", "舒适穿搭", "松弛舒适"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes"],
+    "preferred_subtypes": ["knitwear", "hoodie", "wide_leg_pants", "maxi_skirt", "cardigan", "sneakers"],
+    "preferred_colors": ["beige", "gray", "cream", "brown", "blue", "米", "灰", "奶油白", "棕", "蓝"]
+  },
+  {
+    "id": "style-cottagecore",
+    "kind": "style",
+    "path": "styles/cottagecore.md",
+    "title": "Cottagecore 田园风",
+    "aliases": ["cottagecore", "cottage core", "田园风", "田园穿搭", "乡村田园风"],
+    "preferred_item_types": ["top", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["blouse", "cardigan", "a_line_skirt", "maxi_skirt", "floral_dress", "flats"],
+    "preferred_colors": ["cream", "green", "brown", "blue", "pink", "奶油白", "浅绿", "棕", "浅蓝", "粉"]
+  },
+  {
+    "id": "style-country",
+    "kind": "style",
+    "path": "styles/country.md",
+    "title": "Country 乡村休闲风",
+    "aliases": ["country style", "country casual", "乡村风", "乡村休闲", "田野风格"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes"],
+    "preferred_subtypes": ["plaid_shirt", "knitwear", "jeans", "straight_pants", "jacket", "boots"],
+    "preferred_colors": ["brown", "blue", "cream", "red", "green", "棕", "蓝", "奶油白", "红", "绿"]
+  },
+  {
+    "id": "style-cowboy",
+    "kind": "style",
+    "path": "styles/cowboy.md",
+    "title": "Cowboy / Western 西部牛仔风",
+    "aliases": ["cowboy style", "western style", "western wear", "牛仔风", "西部风", "西部牛仔风"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "hat"],
+    "preferred_subtypes": ["western_shirt", "t_shirt", "jeans", "denim_jacket", "cowboy_boots", "wide_brim_hat"],
+    "preferred_colors": ["blue", "brown", "black", "cream", "red", "牛仔蓝", "棕", "黑", "奶油白", "红"]
+  },
+  {
+    "id": "style-eclectic",
+    "kind": "style",
+    "path": "styles/eclectic.md",
+    "title": "Eclectic 混搭风",
+    "aliases": ["eclectic", "eclectic style", "mixed style", "混搭风", "混搭穿搭", "折衷主义穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "neckwear"],
+    "preferred_subtypes": ["graphic_t_shirt", "shirt", "jacket", "wide_leg_pants", "midi_skirt", "boots"],
+    "preferred_colors": ["black", "white", "red", "blue", "green", "yellow", "黑", "白", "红", "蓝", "绿", "黄"]
+  },
+  {
+    "id": "style-elegant",
+    "kind": "style",
+    "path": "styles/elegant.md",
+    "title": "Elegant 优雅风",
+    "aliases": ["elegant", "elegant style", "优雅风", "优雅穿搭", "知性优雅"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["shirt", "fine_knitwear", "tailored_trousers", "midi_skirt", "midi_dress", "coat", "loafers"],
+    "preferred_colors": ["black", "white", "navy", "beige", "burgundy", "黑", "白", "海军蓝", "米", "酒红"]
+  },
+  {
+    "id": "style-formal",
+    "kind": "style",
+    "path": "styles/formal.md",
+    "title": "Formal 正式风",
+    "aliases": ["formal", "formal style", "formal wear", "正式风", "正式穿搭", "礼服化穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "neckwear"],
+    "preferred_subtypes": ["shirt", "blazer", "suit", "tailored_trousers", "formal_dress", "dress_shoes"],
+    "preferred_colors": ["black", "navy", "gray", "white", "burgundy", "黑", "海军蓝", "灰", "白", "酒红"]
+  },
+  {
+    "id": "style-hip-hop",
+    "kind": "style",
+    "path": "styles/hip_hop.md",
+    "title": "Hip-hop 嘻哈风",
+    "aliases": ["hip hop style", "hip-hop style", "hiphop style", "嘻哈风", "嘻哈穿搭", "说唱风格"],
+    "preferred_item_types": ["top", "pants", "outwear", "shoes", "bag", "hat", "neckwear"],
+    "preferred_subtypes": ["graphic_t_shirt", "hoodie", "sports_jacket", "wide_leg_pants", "cargo_pants", "sneakers", "cap"],
+    "preferred_colors": ["black", "white", "gray", "blue", "red", "green", "黑", "白", "灰", "蓝", "红", "绿"]
+  },
+  {
+    "id": "style-hong-kong-vintage",
+    "kind": "style",
+    "path": "styles/hong_kong_vintage.md",
+    "title": "Hong Kong Vintage 港风复古",
+    "aliases": ["hong kong vintage", "hong kong retro", "港风", "港风复古", "港式复古"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["shirt", "fitted_knitwear", "straight_pants", "flared_pants", "midi_dress", "blazer", "loafers"],
+    "preferred_colors": ["black", "white", "blue", "burgundy", "green", "brown", "黑", "白", "牛仔蓝", "酒红", "墨绿", "暖棕"]
+  },
+  {
+    "id": "style-lagenlook",
+    "kind": "style",
+    "path": "styles/lagenlook.md",
+    "title": "Lagenlook 多层叠穿风",
+    "aliases": ["lagenlook", "layered look", "多层叠穿", "层叠风", "多层次穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes"],
+    "preferred_subtypes": ["long_top", "tunic", "wide_leg_pants", "maxi_skirt", "maxi_dress", "long_cardigan"],
+    "preferred_colors": ["beige", "gray", "brown", "black", "green", "米", "灰", "棕", "黑", "低饱和绿"]
+  },
+  {
+    "id": "style-military",
+    "kind": "style",
+    "path": "styles/military.md",
+    "title": "Military 军事灵感风",
+    "aliases": ["military style", "military inspired", "军装风", "军事风", "军事灵感穿搭"],
+    "preferred_item_types": ["top", "pants", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["shirt", "field_jacket", "trench_coat", "cargo_pants", "straight_pants", "boots"],
+    "preferred_colors": ["green", "khaki", "navy", "black", "gray", "brown", "军绿", "卡其", "藏蓝", "黑", "灰", "棕"]
+  },
+  {
+    "id": "style-moto",
+    "kind": "style",
+    "path": "styles/moto.md",
+    "title": "Moto 机车风",
+    "aliases": ["moto style", "biker style", "motorcycle style", "机车风", "骑士风", "摩托风格"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes"],
+    "preferred_subtypes": ["t_shirt", "leather_jacket", "jeans", "straight_pants", "midi_skirt", "boots"],
+    "preferred_colors": ["black", "brown", "gray", "white", "red", "黑", "棕", "灰", "白", "深红"]
+  },
+  {
+    "id": "style-girly",
+    "kind": "style",
+    "path": "styles/girly.md",
+    "title": "Girly 甜美女孩风",
+    "aliases": ["girly style", "girly fashion", "甜美风", "女孩风", "少女感穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["blouse", "knitwear", "a_line_skirt", "pleated_skirt", "dress", "mary_jane"],
+    "preferred_colors": ["pink", "cream", "blue", "purple", "white", "粉", "奶油白", "浅蓝", "薰衣草", "白"]
+  },
+  {
+    "id": "style-glamorous",
+    "kind": "style",
+    "path": "styles/glamorous.md",
+    "title": "Glamorous 华丽风",
+    "aliases": ["glamorous", "glam style", "glamour style", "华丽风", "闪耀风", "奢华感穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "neckwear"],
+    "preferred_subtypes": ["fitted_top", "tailored_trousers", "midi_skirt", "evening_dress", "coat", "heels"],
+    "preferred_colors": ["black", "gold", "silver", "red", "purple", "黑", "金", "银", "红", "宝石紫"]
+  },
+  {
+    "id": "style-kawaii",
+    "kind": "style",
+    "path": "styles/kawaii.md",
+    "title": "Kawaii 可爱系",
+    "aliases": ["kawaii", "kawaii style", "cute japanese style", "可爱系", "日系可爱", "卡哇伊风"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "hat"],
+    "preferred_subtypes": ["graphic_knitwear", "blouse", "a_line_skirt", "pleated_skirt", "dress", "mary_jane"],
+    "preferred_colors": ["pink", "white", "blue", "yellow", "black", "粉", "白", "浅蓝", "黄", "黑"]
+  },
+  {
+    "id": "style-mori-girl",
+    "kind": "style",
+    "path": "styles/mori_girl.md",
+    "title": "Mori Girl 森女风",
+    "aliases": ["mori girl", "mori kei", "forest girl style", "森女风", "森系穿搭", "森林系"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "neckwear"],
+    "preferred_subtypes": ["blouse", "cardigan", "maxi_skirt", "loose_dress", "long_coat", "flats"],
+    "preferred_colors": ["cream", "green", "brown", "gray", "blue", "奶油白", "苔绿", "棕", "灰", "灰蓝"]
+  },
+  {
+    "id": "style-playful",
+    "kind": "style",
+    "path": "styles/playful.md",
+    "title": "Playful 趣味风",
+    "aliases": ["playful style", "fun style", "趣味风", "活力趣味穿搭", "俏皮风"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "hat"],
+    "preferred_subtypes": ["graphic_t_shirt", "colorful_knitwear", "jacket", "straight_pants", "a_line_skirt", "sneakers"],
+    "preferred_colors": ["red", "blue", "yellow", "green", "pink", "white", "红", "蓝", "黄", "绿", "粉", "白"]
+  },
+  {
+    "id": "style-quirky",
+    "kind": "style",
+    "path": "styles/quirky.md",
+    "title": "Quirky 怪趣风",
+    "aliases": ["quirky style", "quirky fashion", "怪趣风", "古怪趣味穿搭", "非常规穿搭"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "hat", "neckwear"],
+    "preferred_subtypes": ["graphic_t_shirt", "unusual_shirt", "jacket", "wide_leg_pants", "midi_skirt", "statement_shoes"],
+    "preferred_colors": ["red", "blue", "green", "purple", "yellow", "black", "红", "蓝", "绿", "紫", "黄", "黑"]
+  },
+  {
+    "id": "style-romantic",
+    "kind": "style",
+    "path": "styles/romantic.md",
+    "title": "Romantic 浪漫风",
+    "aliases": ["romantic style", "romantic fashion", "浪漫风", "浪漫主义穿搭", "柔美浪漫"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag", "neckwear"],
+    "preferred_subtypes": ["blouse", "fine_knitwear", "a_line_skirt", "maxi_skirt", "midi_dress", "flats", "heels"],
+    "preferred_colors": ["pink", "cream", "purple", "blue", "burgundy", "gold", "粉", "象牙白", "薰衣草", "雾蓝", "酒红", "柔和金"]
+  },
+  {
+    "id": "style-spicy",
+    "kind": "style",
+    "path": "styles/spicy.md",
+    "title": "Spicy 辣妹风",
+    "aliases": ["spicy style", "spicy girl style", "hot girl style", "辣妹风", "辣妹穿搭", "欧美辣妹风"],
+    "preferred_item_types": ["top", "pants", "skirt", "dress", "outwear", "shoes", "bag"],
+    "preferred_subtypes": ["crop_top", "fitted_top", "wide_leg_pants", "mini_skirt", "fitted_dress", "platform_shoes"],
+    "preferred_colors": ["black", "white", "red", "silver", "pink", "黑", "白", "红", "银", "粉"]
+  },
+  {
     "id": "item-cowboy-boots",
     "kind": "item",
     "path": "items/cowboy_boots.md",

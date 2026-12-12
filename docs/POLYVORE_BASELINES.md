@@ -1,7 +1,7 @@
 # Polyvore 官方离线基线
 
-> 更新时间：2026-09-01
-> 实现状态：只读 adapter、Random、Category Co-occurrence、FashionCLIP、报告与测试已完成；全量非视觉统计已运行，FashionCLIP 已完成双 split 真实图片抽样运行，全量视觉运行待使用同一缓存继续。
+> 更新时间：2026-09-16
+> 实现状态：完整 Polyvore disjoint / nondisjoint 的 Compatibility、FITB 和派生全图库 CIR 均已运行；报告、缓存、数据审计与测试已完成。
 
 ## 1. 评估边界
 
@@ -70,7 +70,7 @@
 
 Category 接近随机不是 runner 失效：官方 Compatibility 负例和 FITB 候选按类别位置匹配，粗/细类别共现几乎不含区分具体商品兼容性的信号。这一结果说明下一步需要视觉或学习型跨类别关系，而不是继续堆类别规则。
 
-### 4.2 双 split 真实图片抽样三基线
+### 4.2 双 split 真实图片抽样三基线（历史预跑）
 
 主报告：`artifacts/evaluation/v2/polyvore_baselines.json`。固定 seed `20260901`；每个主 split 的 valid/test 分别抽 256 条 Compatibility 和 256 条 FITB，train 抽 2,048 条 Compatibility；全量映射审计仍覆盖所有官方引用。
 
@@ -86,6 +86,62 @@ Category 接近随机不是 runner 失效：官方 Compatibility 负例和 FITB 
 本轮共需要 13,055 个真实图像向量：disjoint 命中既有缓存 818、增量编码 5,500；nondisjoint 增量编码 6,737。新增图片编码约 7.95~8.00 ms/张，整份报告耗时 121.05 秒。
 
 这些 FashionCLIP 数字是固定抽样结果，不得标成完整公开 Benchmark，也不得与原论文 Type-Aware 学习模型直接横向比较。FashionCLIP 这里只是无训练的视觉相似度基线，不等价于学习到的互补性模型。
+
+### 4.3 完整官方 CP / FITB 结果
+
+本轮不再抽样，完整读取官方 test cases，并对引用 token、元数据、语义类别与图片执行全量审计；两套数据的缺失数均为 0。StyleForge 行使用项目现有 FashionCLIP 图像向量与无训练的跨类别平均余弦兼容度，不使用 Polyvore 标签训练模型。
+
+| Variant | Test CP | Test FITB | Baseline | ROC-AUC | Accuracy | FITB Top-1 | FITB 95% CI | MRR |
+|---|---:|---:|---|---:|---:|---:|---:|---:|
+| disjoint | 30,290 | 15,145 | Random | 0.5035 | 0.5007 | 25.35% | — | 0.5234 |
+| disjoint | 30,290 | 15,145 | Category | 0.5000 | 0.5000 | 24.81% | — | 0.5184 |
+| disjoint | 30,290 | 15,145 | **StyleForge-FashionCLIP** | **0.7471** | **0.6868** | **52.37%** | **51.58%–53.17%** | **0.7139** |
+| nondisjoint | 20,000 | 10,000 | Random | 0.4939 | 0.4983 | 25.10% | — | 0.5209 |
+| nondisjoint | 20,000 | 10,000 | Category | 0.5001 | 0.5003 | 25.45% | — | 0.5237 |
+| nondisjoint | 20,000 | 10,000 | **StyleForge-FashionCLIP** | **0.7362** | **0.6783** | **50.94%** | **49.96%–51.92%** | **0.7042** |
+
+完整 JSON：
+
+- `artifacts/evaluation/v2/styleforge_polyvore_disjoint_full.json`
+- `artifacts/evaluation/v2/styleforge_polyvore_nondisjoint_full.json`
+
+全量图像编码使用本地 RTX 5060 Ti、FP16、batch 512 和 16 个图像读取线程；disjoint 总耗时 322.79 秒，nondisjoint 总耗时 348.48 秒。该耗时包含模型加载、缓存查询、必要的增量编码、评分和报告生成，不是线上 Agent 响应时间。
+
+### 4.4 与公开训练型方法的同任务对照
+
+下表只对照 Polyvore 官方 Compatibility Prediction（CP）和四选一 FITB。论文数值来自 OutfitTransformer 的公开汇总表及 CSA-Net 原论文；StyleForge 使用完整 test split，但属于零样本图像相似度方案，没有在 Polyvore 上训练，因此该表用于定位能力差距，不宣称训练设置完全一致。
+
+| 方法 | PO-D CP AUC | PO-D FITB | PO CP AUC | PO FITB |
+|---|---:|---:|---:|---:|
+| SiameseNet | 0.81 | 51.80% | 0.81 | 52.90% |
+| Type-Aware | 0.84 | 55.65% | 0.86 | 57.83% |
+| SCE-Net | — | 53.67% | 0.91 | 59.07% |
+| CSA-Net | 0.87 | 59.26% | 0.91 | 63.73% |
+| OutfitTransformer（image + text） | **0.88** | **59.48%** | **0.93** | **67.10%** |
+| **StyleForge-FashionCLIP（零样本）** | **0.7471** | **52.37%** | **0.7362** | **50.94%** |
+
+结论：StyleForge 在 PO-D 的 FITB 52.37% 略高于表中 SiameseNet 的 51.80%，但低于 Type-Aware 3.28 个百分点、低于 OutfitTransformer 7.11 个百分点；CP AUC 0.7471 也低于训练型方法。PO 上的零样本结果更弱。这说明现有视觉相似度已明显优于随机选择，但尚未学到 SOTA 方法的“互补性”关系。
+
+主要来源：
+
+- [OutfitTransformer（WACV 2023）](https://openaccess.thecvf.com/content/WACV2023/papers/Sarkar_OutfitTransformer_Learning_Outfit_Representations_for_Fashion_Recommendation_WACV_2023_paper.pdf)
+- [CSA-Net（CVPR 2020）](https://openaccess.thecvf.com/content_CVPR_2020/papers/Lin_Fashion_Outfit_Complementary_Item_Retrieval_CVPR_2020_paper.pdf)
+
+### 4.5 派生全图库 CIR 结果
+
+公开 Polyvore 包没有随当前数据目录提供 CSA-Net 官方 CIR gallery/query annotation。为测量大候选池检索能力，本项目从官方 FITB 派生查询：其余 outfit 单品组成 query，正确 FITB 答案为唯一 relevant item，在同 split、同语义类别的全部商品中检索，并排除 query 上下文商品。
+
+| Variant | Query | Gallery | NDCG@10 | MRR | Recall@10 | Recall@30 | Recall@50 | Median Rank |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| disjoint | 15,145 | 70,035 | 1.95% | 1.91% | 3.53% | 6.69% | 9.22% | 1,259 |
+| nondisjoint | 10,000 | 47,854 | 2.01% | 2.00% | 3.67% | 7.43% | 10.38% | 938 |
+
+完整 JSON：
+
+- `artifacts/evaluation/v2/styleforge_polyvore_disjoint_cir_full.json`
+- `artifacts/evaluation/v2/styleforge_polyvore_nondisjoint_cir_full.json`
+
+这些 CIR 数字**不能**直接与论文中的 CSA-Net / OutfitTransformer Recall@K 合并排名：当前派生 gallery 的构造和候选规模已明确标记为 `published_csa_net_protocol_equivalent: false`。NDCG@10 也不是上述 Polyvore CP/FITB 论文表的统一指标，不能把来源不明的 NDCG、Recall 和 AUC 拼成一张“标准榜单”。若要形成严格 CIR 对照，下一步必须取得相同官方 annotation 与 gallery 协议。
 
 ## 5. 复现命令
 
@@ -116,16 +172,24 @@ D:\anaconda\envs\style\python.exe -m evals.runners.evaluate_polyvore_baselines `
   --report artifacts/evaluation/v2/polyvore_baselines.json
 ```
 
-继续跑完整 FashionCLIP（复用现有 SQLite 缓存）：
+复现完整 FashionCLIP（复用现有 SQLite 缓存）：
 
 ```powershell
 D:\anaconda\envs\style\python.exe -m evals.runners.evaluate_polyvore_baselines `
   --variants disjoint,nondisjoint `
   --baselines fashionclip `
-  --embedding-batch-size 64 `
+  --embedding-batch-size 512 --image-workers 16 `
   --report artifacts/evaluation/v2/polyvore_fashionclip_full.json
+```
+
+复现派生全图库 CIR：
+
+```powershell
+D:\anaconda\envs\style\python.exe -m evals.runners.evaluate_polyvore_cir `
+  --variant disjoint --embedding-batch-size 512 --image-workers 16 `
+  --report artifacts/evaluation/v2/styleforge_polyvore_disjoint_cir_full.json
 ```
 
 ## 6. 下一决策
 
-先完成全量 FashionCLIP，再决定是否进入 Type-Aware/学习型兼容模型。只有当全量视觉基线仍明显不足，并且训练数据、验证阈值和复现预算都已固定时才训练；当前不需要扩展 Agent、MCP 或 UI。
+本阶段评测已完成。若目标是提高公开基准，下一步应只做一件事：训练并消融一个面向 outfit compatibility 的轻量投影/关系模型，以完整 PO-D 的 0.7471 AUC、52.37% FITB 为固定零样本基线；若目标是产品效果，则应继续使用六任务真实用例和用户衣柜质量评估，不能用 Polyvore 单项指标替代 Agent 系统评估。当前不需要扩展 Agent、MCP 或 UI。

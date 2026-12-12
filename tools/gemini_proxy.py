@@ -12,15 +12,17 @@
 
 import base64
 import io
+import json
 import os
 import sys
-
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from dotenv import load_dotenv
+from google import genai
 from PIL import Image
 
-from google import genai
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 load_dotenv()
 
@@ -28,6 +30,13 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 PROJECT_ID = os.environ.get("MY_PROJECT_ID", "").strip()
 LOCATION = os.environ.get("GCP_LOCATION", "us-central1").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+try:
+    UPSTREAM_TIMEOUT_MS = max(
+        5_000,
+        int(os.environ.get("GEMINI_PROXY_UPSTREAM_TIMEOUT_MS", "55000")),
+    )
+except ValueError:
+    UPSTREAM_TIMEOUT_MS = 55_000
 
 if not GEMINI_API_KEY or not PROJECT_ID:
     sys.exit("Error: GEMINI_API_KEY and MY_PROJECT_ID must be set in .env")
@@ -37,6 +46,13 @@ client = genai.Client(
     project=PROJECT_ID,
     location=LOCATION,
     api_key=GEMINI_API_KEY,
+    http_options={
+        "timeout": UPSTREAM_TIMEOUT_MS,
+        # StyleForge owns the visible retry budget. Disabling the SDK's
+        # five-attempt exponential backoff prevents one 429 from blocking a
+        # user request for several minutes.
+        "retry_options": {"attempts": 1},
+    },
 )
 
 print(f"Gemini proxy ready -> {GEMINI_MODEL} @ vertex:{PROJECT_ID} ({LOCATION})")
@@ -65,7 +81,6 @@ def _convert_openai_messages(messages: list[dict]) -> tuple[list[str], list[Imag
 
     for msg in messages:
         content = msg.get("content")
-        role = msg.get("role", "user")
 
         if isinstance(content, str):
             text_parts.append(content)
@@ -90,10 +105,35 @@ def _convert_openai_messages(messages: list[dict]) -> tuple[list[str], list[Imag
     return text_parts, images
 
 
+def _generation_metadata(response) -> tuple[str, dict]:
+    """Expose upstream truncation and real usage instead of invented counts."""
+    candidates = getattr(response, "candidates", None) or []
+    reason = getattr(candidates[0], "finish_reason", None) if candidates else None
+    reason = getattr(reason, "value", reason)
+    finish = "length" if reason == "MAX_TOKENS" else "stop" if reason == "STOP" else "content_filter"
+    metadata = getattr(response, "usage_metadata", None)
+    if metadata is None:
+        return finish, {}
+    prompt = getattr(metadata, "prompt_token_count", None)
+    visible = getattr(metadata, "candidates_token_count", None)
+    thoughts = getattr(metadata, "thoughts_token_count", None) or 0
+    total = getattr(metadata, "total_token_count", None)
+    usage = {}
+    if prompt is not None:
+        usage["prompt_tokens"] = prompt
+    if visible is not None:
+        usage["completion_tokens"] = visible + thoughts
+        usage["completion_tokens_details"] = {"reasoning_tokens": thoughts}
+    if total is not None:
+        usage["total_tokens"] = total
+    return finish, usage
+
+
 def _chat_completions(body: dict) -> dict:
     messages = body.get("messages", [])
     max_tokens = body.get("max_tokens", 1024)
     temperature = body.get("temperature", 0.2)
+    thinking_budget = body.get("thinking_budget")
 
     text_parts, images = _convert_openai_messages(messages)
 
@@ -101,24 +141,24 @@ def _chat_completions(body: dict) -> dict:
     if not contents:
         raise ValueError("Empty request: no text or images provided")
 
+    generation_config = {
+        "max_output_tokens": max_tokens,
+        "temperature": temperature,
+    }
+    if isinstance(thinking_budget, int) and thinking_budget >= 0:
+        generation_config["thinking_config"] = {
+            "thinking_budget": thinking_budget,
+        }
+
     response = client.models.generate_content(
         model=GEMINI_MODEL,
         contents=contents,
-        config={
-            "max_output_tokens": max_tokens,
-            "temperature": temperature,
-        },
+        config=generation_config,
     )
 
     text = response.text or ""
 
-    # Estimate token counts (rough: chars/4) since genai doesn't expose usage here.
-    prompt_chars = sum(len(str(t)) for t in text_parts) + 0
-    usage = {
-        "prompt_tokens": max(1, prompt_chars // 4),
-        "completion_tokens": max(1, len(text) // 4),
-        "total_tokens": max(1, (prompt_chars + len(text)) // 4),
-    }
+    finish_reason, usage = _generation_metadata(response)
 
     return {
         "id": "chatcmpl-geminiproxy",
@@ -129,7 +169,7 @@ def _chat_completions(body: dict) -> dict:
             {
                 "index": 0,
                 "message": {"role": "assistant", "content": text},
-                "finish_reason": "stop",
+                "finish_reason": finish_reason,
             }
         ],
         "usage": usage,
@@ -150,21 +190,23 @@ def _list_models() -> dict:
 
 
 # --- HTTP server (stdlib only, no Flask/FastAPI needed) ---
-# ThreadingHTTPServer so the batch-recognition backend can run 3 concurrent
-# vision requests; the default single-threaded HTTPServer would serialize them.
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
-import urllib.parse
+# ThreadingHTTPServer lets the batch-recognition backend run concurrent calls.
 
 
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code: int, payload: dict, raw: bytes | None = None) -> None:
         body = raw if raw is not None else json.dumps(payload).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            # The caller may have enforced a shorter deadline than Vertex.
+            # A disconnected response is already terminal; do not try to send
+            # a second error response on the same closed socket.
+            return
 
     def _read_body(self) -> dict:
         length = int(self.headers.get("Content-Length", 0))
@@ -182,7 +224,10 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             import traceback
             traceback.print_exc()
-            self._send(500, {"error": {"message": str(e)}})
+            # Preserve upstream 429/auth status instead of hiding all errors as 500.
+            code = getattr(e, "code", 500)
+            status = code if isinstance(code, int) and 400 <= code <= 599 else 500
+            self._send(status, {"error": {"message": str(e)}})
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -196,10 +241,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    host = os.environ.get("PROXY_HOST", "127.0.0.1").strip() or "127.0.0.1"
     port = int(os.environ.get("PROXY_PORT", "5088"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
-    print(f"Gemini OpenAI-proxy listening on http://0.0.0.0:{port}/v1")
+    print(f"Gemini OpenAI-proxy listening on http://{host}:{port}/v1")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

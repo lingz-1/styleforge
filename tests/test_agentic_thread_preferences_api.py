@@ -88,16 +88,32 @@ def test_append_chat_success_preserves_thread_views(db_dsn, monkeypatch) -> None
     }
     monkeypatch.setattr(api, "get_session_outfit_cache", lambda client, session_id: pre_run)
     written: dict = {}
+    def capture_context(client, session_id, ctx, ttl):
+        written.clear()
+        written.update(ctx)
+
     monkeypatch.setattr(
-        api, "cache_session_outfit", lambda client, session_id, ctx, ttl: written.update(ctx)
+        api, "cache_session_outfit", capture_context
     )
 
     payload = {
         "run_id": "r2",
         "task_type": "outfit_recommend",
+        "route": {
+            "extracted": {
+                "scenarios": ["雨天通勤"],
+                "task_spec": {
+                    "request": "明早下雨，给我三套通勤搭配",
+                    "task_type": "outfit_recommend",
+                    "goal": "雨天步行通勤",
+                    "scenarios": ["雨天通勤"],
+                },
+            },
+        },
         "result": {
             "structured_result": {
-                "recommendations": [{"outfit_id": "o1", "item_ids": ["top-1", "bottom-1"]}]
+                "recommendations": [{"outfit_id": "o1", "item_ids": ["top-1", "bottom-1"]}],
+                "target_outfit_count": 3,
             }
         },
     }
@@ -114,5 +130,112 @@ def test_append_chat_success_preserves_thread_views(db_dsn, monkeypatch) -> None
         api._append_chat_success(request, payload)
 
     assert written["current_item_ids"] == ["top-1", "bottom-1"]
+    task_state = written["active_task_state"]
+    assert task_state["schema_version"] == "styleforge.task-session.v2"
+    assert task_state["task_type"] == "outfit_recommend"
+    assert task_state["task_spec"]["goal"] == "雨天步行通勤"
+    assert task_state["extracted"]["scenarios"] == ["雨天通勤"]
+    assert task_state["max_results"] == 3
+    assert task_state["phase"] == "completed"
     assert written["thread_preferences"]["preferences"][0]["value"] == "black"
     assert "updated_at" in written["thread_grounding"]
+
+    clarification_payload = {
+        "run_id": "r3",
+        "task_type": "style_advice",
+        "status": "needs_clarification",
+        "route": {
+            "extracted": {
+                "task_spec": {
+                    "request": "结合我的衣服搭一套港风复古",
+                    "task_type": "style_advice",
+                    "goal": "完成日常港风复古搭配",
+                },
+                "needs_clarification": True,
+                "clarification_question": "用于什么场合，是否需要久走？",
+            },
+        },
+        "result": {
+            "status": "needs_clarification",
+            "message": "用于什么场合，是否需要久走？",
+            "clarification_question": "用于什么场合，是否需要久走？",
+        },
+    }
+    api._append_chat_success(request, clarification_payload)
+
+    task_state = written["active_task_state"]
+    assert task_state["task_type"] == "style_advice"
+    assert task_state["phase"] == "need_user"
+    assert task_state["pending_question"] == "用于什么场合，是否需要久走？"
+
+    api._append_chat_success(request, payload)
+
+    assert written["active_task_state"]["phase"] == "completed"
+    assert written["active_task_state"]["pending_question"] == ""
+
+
+def test_clarification_state_is_available_to_the_next_api_turn(
+    db_dsn, monkeypatch,
+) -> None:
+    context = _import_api(db_dsn, monkeypatch)
+    api = context["api"]
+    observed_contexts: list[dict] = []
+
+    class StubWorkflow:
+        def execute(self, request, *, session_context=None):
+            observed_contexts.append(dict(session_context or {}))
+            if len(observed_contexts) == 1:
+                return {
+                    "run_id": "clarify-1",
+                    "user_id": request.user_id,
+                    "request": request.request,
+                    "task_type": "style_advice",
+                    "status": "needs_clarification",
+                    "route": {
+                        "extracted": {
+                            "task_spec": {
+                                "request": request.request,
+                                "task_type": "style_advice",
+                                "goal": "完成日常港风复古搭配",
+                            },
+                            "needs_clarification": True,
+                            "clarification_question": "用于什么场合，是否需要久走？",
+                        },
+                    },
+                    "result": {
+                        "status": "needs_clarification",
+                        "message": "用于什么场合，是否需要久走？",
+                        "clarification_question": "用于什么场合，是否需要久走？",
+                    },
+                }
+            return {
+                "run_id": "clarify-2",
+                "user_id": request.user_id,
+                "request": request.request,
+                "task_type": "style_advice",
+                "status": "completed",
+                "result": {"status": "completed", "summary": "ok"},
+            }
+
+    monkeypatch.setattr(api, "get_multi_task_workflow", lambda: StubWorkflow())
+    with TestClient(api.app) as client:
+        session = client.post("/users/u/chat-sessions", json={"title": ""}).json()
+        session_id = session["session_id"]
+        first = client.post("/tasks/execute", json={
+            "user_id": "u",
+            "request": "结合我的衣服搭一套日常港风复古。",
+            "session_id": session_id,
+        })
+        second = client.post("/tasks/execute", json={
+            "user_id": "u",
+            "request": "补充一下：周末约会，需要久走，不穿高跟鞋。",
+            "session_id": session_id,
+        })
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    resumed = observed_contexts[1]
+    task_state = resumed["active_task_state"]
+    assert task_state["task_type"] == "style_advice"
+    assert task_state["phase"] == "need_user"
+    assert task_state["task_spec"]["goal"] == "完成日常港风复古搭配"

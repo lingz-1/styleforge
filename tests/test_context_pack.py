@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from styleforge.context.builder import ContextPackBuilder
 from styleforge.models.task import TaskExecutionInput
-from styleforge.orchestration.task_router import TaskRouter
+from styleforge.orchestration.task_router import TaskType, build_task_route
 from styleforge.repositories.catalog_repository import upsert_items
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.repositories.preference_model_repository import upsert_preference
@@ -22,7 +22,7 @@ def test_context_pack_contains_request_wardrobe_and_user_context(db_dsn: str) ->
         upsert_items(connection, items, "test")
         add_items(connection, "u", [item.item_id for item in items])
     task_input = TaskExecutionInput(user_id="u", request="American Vintage 怎么穿？")
-    route = TaskRouter().route(task_input.request)
+    route = build_task_route(TaskType.STYLE_ADVICE)
 
     pack = ContextPackBuilder(database_path).build(task_input, route)
 
@@ -50,7 +50,7 @@ def test_context_pack_injects_memory_profile(db_dsn: str) -> None:
             confidence=0.9,
         )
     task_input = TaskExecutionInput(user_id="u", request="美国复古风怎么穿？")
-    route = TaskRouter().route(task_input.request)
+    route = build_task_route(TaskType.STYLE_ADVICE)
 
     pack = ContextPackBuilder(database_path).build(task_input, route)
 
@@ -66,7 +66,7 @@ def test_context_pack_omits_memory_profile_when_empty(db_dsn: str) -> None:
     database_path = db_dsn
     initialize_database(database_path)
     task_input = TaskExecutionInput(user_id="u", request="美国复古风怎么穿？")
-    route = TaskRouter().route(task_input.request)
+    route = build_task_route(TaskType.STYLE_ADVICE)
 
     pack = ContextPackBuilder(database_path).build(task_input, route)
 

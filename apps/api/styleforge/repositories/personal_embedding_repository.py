@@ -152,3 +152,51 @@ class PersonalEmbeddingStore:
                 continue
             scores[row["item_id"]] = float(vector @ query)
         return scores
+
+
+    def score_items_many(
+        self,
+        query_vectors,
+        allowed_item_ids: Sequence[str],
+        *,
+        allowed_embedding_kinds: Sequence[str] = (),
+    ) -> dict[str, tuple[float, ...]]:
+        """Score a query matrix, optionally restricting evidence modalities."""
+        import numpy as np
+
+        item_ids = tuple(dict.fromkeys(allowed_item_ids))
+        if not item_ids:
+            return {}
+        queries = np.asarray(query_vectors, dtype=np.float32)
+        if queries.ndim != 2 or queries.shape[0] == 0:
+            raise ValueError("Query vectors must be a non-empty matrix")
+        norms = np.linalg.norm(queries, axis=1, keepdims=True)
+        if np.any(norms <= 1e-12):
+            raise ValueError("Query vectors must be non-zero")
+        queries = queries / norms
+        placeholders = ",".join("%s" for _ in item_ids)
+        parameters: list[object] = list(item_ids)
+        kind_clause = ""
+        kinds = tuple(dict.fromkeys(allowed_embedding_kinds))
+        if kinds:
+            kind_clause = "AND p.embedding_kind = ANY(%s)"
+            parameters.append(list(kinds))
+        rows = self.connection.execute(
+            f"SELECT p.item_id, p.dimension, p.vector_blob "  # noqa: S608
+            f"FROM personal_item_embeddings AS p "
+            f"JOIN catalog_items AS c ON c.item_id = p.item_id "
+            f"WHERE p.item_id IN ({placeholders}) "
+            f"AND c.embedding_status = 'ready' {kind_clause}",
+            parameters,
+        ).fetchall()
+        scores: dict[str, tuple[float, ...]] = {}
+        for row in rows:
+            if int(row["dimension"]) != queries.shape[1]:
+                continue
+            vector = np.frombuffer(row["vector_blob"], dtype=np.float32)
+            if vector.shape != (queries.shape[1],):
+                continue
+            scores[str(row["item_id"])] = tuple(
+                float(value) for value in vector @ queries.T
+            )
+        return scores

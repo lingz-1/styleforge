@@ -1,0 +1,79 @@
+{
+  "schema_version": "styleforge.system-quality-ablations.v1",
+  "benchmark": {
+    "cases": "evals/cases/system_quality_v3.json",
+    "sha256": "e4a9b9d4d69179896e6b07e4722c633899beb164321bf3c322aa28e3244200c6",
+    "case_count": 120,
+    "validation_count": 60,
+    "holdout_count": 60
+  },
+  "variants": [
+    {
+      "id": "B0",
+      "name": "random_valid_outfit",
+      "purpose": "Valid-slot random lower bound without retrieval or LLM reasoning.",
+      "implementation_status": "ready",
+      "applicability": {
+        "quality_tracks": [
+          "primary"
+        ]
+      },
+      "command": "D:/anaconda/envs/style/python.exe -m evals.runners.evaluate_wardrobe_quality --variant B0 --mode configured --track primary --cases evals/cases/system_quality_v3.json"
+    },
+    {
+      "id": "B1",
+      "name": "fashionclip_only",
+      "purpose": "Embedding similarity retrieval and deterministic assembly only.",
+      "implementation_status": "ready",
+      "applicability": {
+        "quality_tracks": [
+          "primary"
+        ]
+      },
+      "command": "D:/anaconda/envs/style/python.exe -m evals.runners.evaluate_wardrobe_quality --variant B1 --mode configured --track primary --cases evals/cases/system_quality_v3.json"
+    },
+    {
+      "id": "B2",
+      "name": "retrieval_single_llm",
+      "purpose": "Wardrobe retrieval plus one LLM generation call without agent loop.",
+      "implementation_status": "ready",
+      "applicability": {
+        "quality_tracks": [
+          "primary",
+          "analysis"
+        ]
+      },
+      "command": "D:/anaconda/envs/style/python.exe -m evals.runners.evaluate_wardrobe_quality --variant B2 --mode configured --cases evals/cases/system_quality_v3.json"
+    },
+    {
+      "id": "B3",
+      "name": "full_styleforge_agent",
+      "purpose": "Current multi-agent workflow with memory, tools and critique.",
+      "implementation_status": "ready",
+      "applicability": {
+        "quality_tracks": [
+          "primary",
+          "analysis"
+        ]
+      },
+      "command": "D:/anaconda/envs/style/python.exe -m evals.runners.evaluate_wardrobe_quality --variant B3 --mode configured --cases evals/cases/system_quality_v3.json"
+    }
+  ],
+  "comparison_metrics": {
+    "quality_primary": [
+      "top1_outfit_quality_score",
+      "mean_at_3",
+      "pass_at_3",
+      "diversity_at_3",
+      "duplicate_at_3"
+    ],
+    "system_secondary": [
+      "route_accuracy",
+      "status_accuracy",
+      "latency_p50_ms",
+      "latency_p95_ms",
+      "llm_calls_average",
+      "tokens_average"
+    ]
+  }
+}

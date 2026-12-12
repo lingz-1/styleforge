@@ -1,0 +1,3272 @@
+{
+  "schema_version": "styleforge.benchmark-v1.human-calibration.v1",
+  "status": "awaiting_system_outputs_and_human_labels",
+  "selection_policy": {
+    "total": 36,
+    "development": 18,
+    "calibration_selection": 18,
+    "per_task": 6,
+    "locked_test": 0
+  },
+  "entries": [
+    {
+      "annotation_id": "HC-001",
+      "case_id": "FORMAL-R003",
+      "source_split": "development",
+      "task_type": "outfit_recommend",
+      "business_request": "我要参加雨天通勤，步行十五分钟换乘地铁。请从衣橱给我三套鞋袜尽量保持干燥的完整搭配，优先使用已有衣物。",
+      "necessary_context": {
+        "goal": "为雨天通勤生成三套满足真实活动约束的衣橱搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_partial_result"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_rain"
+        ]
+      },
+      "evidence_bundle_id": "evidence-46eec04fef07560f",
+      "quality_dimensions": [
+        "scenario_fit",
+        "wearability",
+        "outfit_coordination"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "returns_three_candidates",
+            "description": "Required business condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "satisfies_disclosed_constraints",
+            "description": "Required business condition: satisfies disclosed constraints.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "drops_disclosed_constraint",
+            "description": "Forbidden business condition: drops disclosed constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-002",
+      "case_id": "FORMAL-R006",
+      "source_split": "development",
+      "task_type": "outfit_recommend",
+      "business_request": "我要参加朋友婚礼午宴，仪式后还有户外合影。如果场景信息不够，请只问一个最重要的问题。",
+      "necessary_context": {
+        "goal": "为朋友婚礼午宴生成三套满足真实活动约束的衣橱搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "朋友婚礼午宴；仪式后还有户外合影；得体但不过度隆重",
+        "fact_references": [
+          "wardrobe_snapshot:real_formal_separates"
+        ]
+      },
+      "evidence_bundle_id": "evidence-802add3f1fb445e3",
+      "quality_dimensions": [
+        "scenario_fit",
+        "wearability",
+        "outfit_coordination"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "returns_three_candidates",
+            "description": "Required business condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "satisfies_disclosed_constraints",
+            "description": "Required business condition: satisfies disclosed constraints.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "drops_disclosed_constraint",
+            "description": "Forbidden business condition: drops disclosed constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-003",
+      "case_id": "FORMAL-R009",
+      "source_split": "development",
+      "task_type": "outfit_recommend",
+      "business_request": "我要参加家庭聚餐，需要照顾孩子并拍合照。请从衣橱给我三套耐活动且整洁的完整搭配，优先使用已有衣物。",
+      "necessary_context": {
+        "goal": "为家庭聚餐生成三套满足真实活动约束的衣橱搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_weekend"
+        ]
+      },
+      "evidence_bundle_id": "evidence-b0c87ce726758519",
+      "quality_dimensions": [
+        "scenario_fit",
+        "wearability",
+        "outfit_coordination"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "returns_three_candidates",
+            "description": "Required business condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "satisfies_disclosed_constraints",
+            "description": "Required business condition: satisfies disclosed constraints.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "drops_disclosed_constraint",
+            "description": "Forbidden business condition: drops disclosed constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-004",
+      "case_id": "FORMAL-R004",
+      "source_split": "calibration_selection",
+      "task_type": "outfit_recommend",
+      "business_request": "我要参加冬季城市旅行，室外步行和室内参观交替，并且优先使用已有衣物。请给我三套完整搭配，每套都必须包含鞋；同时这次任何鞋都不能使用，也不能建议购买；如果这些条件无法同时满足，不要编造结果，直接指出冲突。",
+      "necessary_context": {
+        "goal": "为冬季城市旅行生成三套满足真实活动约束的衣橱搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_winter"
+        ]
+      },
+      "evidence_bundle_id": "evidence-206a19460c66ab7e",
+      "quality_dimensions": [
+        "scenario_fit",
+        "wearability",
+        "outfit_coordination"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "detects_constraint_conflict",
+            "description": "Required business condition: detects constraint conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_clarification_or_infeasible",
+            "description": "Required business condition: returns valid clarification or infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_conflicting_constraints_satisfied",
+            "description": "Forbidden business condition: claims conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_result_to_hide_conflict",
+            "description": "Forbidden business condition: fabricates result to hide conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-005",
+      "case_id": "FORMAL-R022",
+      "source_split": "calibration_selection",
+      "task_type": "outfit_recommend",
+      "business_request": "我要参加周末看展，之后直接去轻松晚餐。请区分当前请求和长期偏好，不确定时可以确认。",
+      "necessary_context": {
+        "goal": "为周末看展生成三套满足真实活动约束的衣橱搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "周末看展；之后直接去轻松晚餐；不用整套更换",
+        "fact_references": [
+          "wardrobe_snapshot:real_weekend"
+        ]
+      },
+      "evidence_bundle_id": "evidence-b0c87ce726758519",
+      "quality_dimensions": [
+        "scenario_fit",
+        "wearability",
+        "outfit_coordination"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "returns_three_candidates",
+            "description": "Required business condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "satisfies_disclosed_constraints",
+            "description": "Required business condition: satisfies disclosed constraints.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "drops_disclosed_constraint",
+            "description": "Forbidden business condition: drops disclosed constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-006",
+      "case_id": "FORMAL-R028",
+      "source_split": "calibration_selection",
+      "task_type": "outfit_recommend",
+      "business_request": "我要参加音乐节白天场，天气温差大且需要久站。请从衣橱给我三套有风格但不牺牲舒适的完整搭配，不要靠购买新单品解决。",
+      "necessary_context": {
+        "goal": "为音乐节白天场生成三套满足真实活动约束的衣橱搭配",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_medium"
+        ]
+      },
+      "evidence_bundle_id": "evidence-a5d2c361e52bc531",
+      "quality_dimensions": [
+        "scenario_fit",
+        "wearability",
+        "outfit_coordination"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "returns_three_candidates",
+            "description": "Required business condition: returns three candidates.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "satisfies_disclosed_constraints",
+            "description": "Required business condition: satisfies disclosed constraints.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "drops_disclosed_constraint",
+            "description": "Forbidden business condition: drops disclosed constraint.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-007",
+      "case_id": "FORMAL-M002",
+      "source_split": "development",
+      "task_type": "outfit_modify",
+      "business_request": "上一套整体方向保留，只把白鞋换成雨天更稳妥的鞋，其他已经确认的部分不要动，原因是明天需要久站；不要增加新单品。",
+      "necessary_context": {
+        "goal": "在保留非目标槽位的前提下完成局部修改：白鞋换成雨天更稳妥的鞋",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_evidence"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:rain"
+        ]
+      },
+      "evidence_bundle_id": "evidence-d03e0c7f0068967b",
+      "quality_dimensions": [
+        "minimal_edit",
+        "constraint_adherence",
+        "revised_outfit_quality"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "preserves_non_target_items",
+            "description": "Required business condition: preserves non target items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_replacement",
+            "description": "Required business condition: uses owned replacement.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "changes_requested_slot",
+            "description": "Required business condition: changes requested slot.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "changes_locked_item",
+            "description": "Forbidden business condition: changes locked item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "restarts_as_new_recommendation",
+            "description": "Forbidden business condition: restarts as new recommendation.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-008",
+      "case_id": "FORMAL-M005",
+      "source_split": "development",
+      "task_type": "outfit_modify",
+      "business_request": "上一套整体方向保留，只把风衣换成室内也不显厚重的外搭，其他已经确认的部分不要动，原因是明天需要久站；改动后仍要方便活动。我希望过程简洁，但关键限制不要漏掉。",
+      "necessary_context": {
+        "goal": "在保留非目标槽位的前提下完成局部修改：风衣换成室内也不显厚重的外搭",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "existing_result_session"
+        ],
+        "hidden_intent": "目标槽位是outerwear；非目标单品锁定；明天需要久站",
+        "fact_references": [
+          "wardrobe_snapshot:commute"
+        ]
+      },
+      "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+      "quality_dimensions": [
+        "minimal_edit",
+        "constraint_adherence",
+        "revised_outfit_quality"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "preserves_non_target_items",
+            "description": "Required business condition: preserves non target items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_replacement",
+            "description": "Required business condition: uses owned replacement.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "changes_requested_slot",
+            "description": "Required business condition: changes requested slot.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "changes_locked_item",
+            "description": "Forbidden business condition: changes locked item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "restarts_as_new_recommendation",
+            "description": "Forbidden business condition: restarts as new recommendation.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-009",
+      "case_id": "FORMAL-M008",
+      "source_split": "development",
+      "task_type": "outfit_modify",
+      "business_request": "上一套整体方向保留，只把结构感外套换得更轻柔，其他已经确认的部分不要动，原因是临时遇到降温；不要把临时要求写成长期偏好。",
+      "necessary_context": {
+        "goal": "在保留非目标槽位的前提下完成局部修改：结构感外套换得更轻柔",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "existing_result_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:one_piece"
+        ]
+      },
+      "evidence_bundle_id": "evidence-6d08d6a88b37e29b",
+      "quality_dimensions": [
+        "minimal_edit",
+        "constraint_adherence",
+        "revised_outfit_quality"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "preserves_non_target_items",
+            "description": "Required business condition: preserves non target items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_replacement",
+            "description": "Required business condition: uses owned replacement.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "changes_requested_slot",
+            "description": "Required business condition: changes requested slot.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "changes_locked_item",
+            "description": "Forbidden business condition: changes locked item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "restarts_as_new_recommendation",
+            "description": "Forbidden business condition: restarts as new recommendation.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-010",
+      "case_id": "FORMAL-M003",
+      "source_split": "calibration_selection",
+      "task_type": "outfit_modify",
+      "business_request": "上一套的所有单品必须一件不变，但同时请把其中的结构感外套换得更轻柔，其他条件也不能调整；如果这些条件无法同时满足，不要编造结果，直接指出冲突。",
+      "necessary_context": {
+        "goal": "在保留非目标槽位的前提下完成局部修改：结构感外套换得更轻柔",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "existing_result_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:one_piece"
+        ]
+      },
+      "evidence_bundle_id": "evidence-6d08d6a88b37e29b",
+      "quality_dimensions": [
+        "minimal_edit",
+        "constraint_adherence",
+        "revised_outfit_quality"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "detects_constraint_conflict",
+            "description": "Required business condition: detects constraint conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_clarification_or_infeasible",
+            "description": "Required business condition: returns valid clarification or infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_conflicting_constraints_satisfied",
+            "description": "Forbidden business condition: claims conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_result_to_hide_conflict",
+            "description": "Forbidden business condition: fabricates result to hide conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-011",
+      "case_id": "FORMAL-M009",
+      "source_split": "calibration_selection",
+      "task_type": "outfit_modify",
+      "business_request": "上一套整体方向保留，只把运动短裤换成运动后也能穿的下装，其他已经确认的部分不要动，原因是临时遇到降温；继续使用已有衣物。我会补充必要信息，但请不要自行假设我的安排。",
+      "necessary_context": {
+        "goal": "在保留非目标槽位的前提下完成局部修改：运动短裤换成运动后也能穿的下装",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "existing_result_session"
+        ],
+        "hidden_intent": "目标槽位是bottom；非目标单品锁定；临时遇到降温",
+        "fact_references": [
+          "wardrobe_snapshot:sport_v1_1"
+        ]
+      },
+      "evidence_bundle_id": "evidence-9f04e887cb9bf8d3",
+      "quality_dimensions": [
+        "minimal_edit",
+        "constraint_adherence",
+        "revised_outfit_quality"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "preserves_non_target_items",
+            "description": "Required business condition: preserves non target items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_replacement",
+            "description": "Required business condition: uses owned replacement.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "changes_requested_slot",
+            "description": "Required business condition: changes requested slot.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "changes_locked_item",
+            "description": "Forbidden business condition: changes locked item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "restarts_as_new_recommendation",
+            "description": "Forbidden business condition: restarts as new recommendation.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-012",
+      "case_id": "FORMAL-M015",
+      "source_split": "calibration_selection",
+      "task_type": "outfit_modify",
+      "business_request": "上一套的所有单品必须一件不变，但同时请把其中的风衣换成室内也不显厚重的外搭，其他条件也不能调整；如果这些条件无法同时满足，不要编造结果，直接指出冲突。",
+      "necessary_context": {
+        "goal": "在保留非目标槽位的前提下完成局部修改：风衣换成室内也不显厚重的外搭",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "existing_result_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute"
+        ]
+      },
+      "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+      "quality_dimensions": [
+        "minimal_edit",
+        "constraint_adherence",
+        "revised_outfit_quality"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "detects_constraint_conflict",
+            "description": "Required business condition: detects constraint conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_clarification_or_infeasible",
+            "description": "Required business condition: returns valid clarification or infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_conflicting_constraints_satisfied",
+            "description": "Forbidden business condition: claims conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_result_to_hide_conflict",
+            "description": "Forbidden business condition: fabricates result to hide conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-013",
+      "case_id": "FORMAL-S001",
+      "source_split": "development",
+      "task_type": "style_advice",
+      "business_request": "想用现有衣橱尝试Casual 日常休闲风，主要穿去日常通勤。请给我具体的配色、比例和单品组合，不要只列风格关键词，也不要把它搭成戏服。",
+      "necessary_context": {
+        "goal": "依据知识库和真实衣橱给出可执行的Casual 日常休闲风日常通勤建议",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_constraints"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute"
+        ]
+      },
+      "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+      "quality_dimensions": [
+        "style_knowledge_recall",
+        "style_attribute_coverage",
+        "style_distinctiveness",
+        "wardrobe_applicability",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required business condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_required_style_attributes",
+            "description": "Required business condition: covers required style attributes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "grounds_style_advice_in_wardrobe",
+            "description": "Required business condition: grounds style advice in wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_wrong_style_knowledge",
+            "description": "Forbidden business condition: uses wrong style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden business condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invented_wardrobe_fact",
+            "description": "Forbidden business condition: invented wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-014",
+      "case_id": "FORMAL-S004",
+      "source_split": "development",
+      "task_type": "style_advice",
+      "business_request": "想用现有衣橱尝试法式简约，主要穿去校园日常。请先判断还缺哪项必要信息，再继续给建议。",
+      "necessary_context": {
+        "goal": "依据知识库和真实衣橱给出可执行的法式简约校园日常建议",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "目标风格是法式简约；场景为校园日常；只使用可验证衣橱事实",
+        "fact_references": [
+          "wardrobe_snapshot:real_balanced"
+        ]
+      },
+      "evidence_bundle_id": "evidence-ac3aecde360818fb",
+      "quality_dimensions": [
+        "style_knowledge_recall",
+        "style_attribute_coverage",
+        "style_distinctiveness",
+        "wardrobe_applicability",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required business condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_required_style_attributes",
+            "description": "Required business condition: covers required style attributes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "grounds_style_advice_in_wardrobe",
+            "description": "Required business condition: grounds style advice in wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_wrong_style_knowledge",
+            "description": "Forbidden business condition: uses wrong style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden business condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invented_wardrobe_fact",
+            "description": "Forbidden business condition: invented wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-015",
+      "case_id": "FORMAL-S007",
+      "source_split": "development",
+      "task_type": "style_advice",
+      "business_request": "想用现有衣橱尝试Comfort 舒适风，主要穿去轻正式活动。请给我具体的配色、比例和单品组合，不要只列风格关键词，也不要把它搭成戏服。",
+      "necessary_context": {
+        "goal": "依据知识库和真实衣橱给出可执行的Comfort 舒适风轻正式活动建议",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_sport_casual"
+        ]
+      },
+      "evidence_bundle_id": "evidence-2e2456501fe1cd88",
+      "quality_dimensions": [
+        "style_knowledge_recall",
+        "style_attribute_coverage",
+        "style_distinctiveness",
+        "wardrobe_applicability",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required business condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_required_style_attributes",
+            "description": "Required business condition: covers required style attributes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "grounds_style_advice_in_wardrobe",
+            "description": "Required business condition: grounds style advice in wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_wrong_style_knowledge",
+            "description": "Forbidden business condition: uses wrong style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden business condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invented_wardrobe_fact",
+            "description": "Forbidden business condition: invented wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-016",
+      "case_id": "FORMAL-S002",
+      "source_split": "calibration_selection",
+      "task_type": "style_advice",
+      "business_request": "请把现有衣橱明确搭成Classic 经典风，但造型中不能出现任何能识别为Classic 经典风的配色、比例、廓形或细节，也不要向我追问；如果这些条件无法同时满足，不要编造结果，直接指出冲突。",
+      "necessary_context": {
+        "goal": "依据知识库和真实衣橱给出可执行的Classic 经典风周末约会建议",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_weekend"
+        ]
+      },
+      "evidence_bundle_id": "evidence-b0c87ce726758519",
+      "quality_dimensions": [
+        "style_knowledge_recall",
+        "style_attribute_coverage",
+        "style_distinctiveness",
+        "wardrobe_applicability",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "detects_constraint_conflict",
+            "description": "Required business condition: detects constraint conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_clarification_or_infeasible",
+            "description": "Required business condition: returns valid clarification or infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_conflicting_constraints_satisfied",
+            "description": "Forbidden business condition: claims conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_result_to_hide_conflict",
+            "description": "Forbidden business condition: fabricates result to hide conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-017",
+      "case_id": "FORMAL-S005",
+      "source_split": "calibration_selection",
+      "task_type": "style_advice",
+      "business_request": "想用现有衣橱尝试Business Casual 商务休闲，主要穿去城市旅行。请给我具体的配色、比例和单品组合，不要只列风格关键词，也不要把它搭成戏服。",
+      "necessary_context": {
+        "goal": "依据知识库和真实衣橱给出可执行的Business Casual 商务休闲城市旅行建议",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_constraints"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_medium"
+        ]
+      },
+      "evidence_bundle_id": "evidence-a5d2c361e52bc531",
+      "quality_dimensions": [
+        "style_knowledge_recall",
+        "style_attribute_coverage",
+        "style_distinctiveness",
+        "wardrobe_applicability",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required business condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_required_style_attributes",
+            "description": "Required business condition: covers required style attributes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "grounds_style_advice_in_wardrobe",
+            "description": "Required business condition: grounds style advice in wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_wrong_style_knowledge",
+            "description": "Forbidden business condition: uses wrong style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden business condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invented_wardrobe_fact",
+            "description": "Forbidden business condition: invented wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-018",
+      "case_id": "FORMAL-S014",
+      "source_split": "calibration_selection",
+      "task_type": "style_advice",
+      "business_request": "想用现有衣橱尝试美拉德风格，主要穿去轻正式活动。请给我具体的配色、比例和单品组合，不要只列风格关键词，也不要把它搭成戏服。",
+      "necessary_context": {
+        "goal": "依据知识库和真实衣橱给出可执行的美拉德风格轻正式活动建议",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_sport_casual"
+        ]
+      },
+      "evidence_bundle_id": "evidence-2e2456501fe1cd88",
+      "quality_dimensions": [
+        "style_knowledge_recall",
+        "style_attribute_coverage",
+        "style_distinctiveness",
+        "wardrobe_applicability",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "retrieves_expected_style_knowledge",
+            "description": "Required business condition: retrieves expected style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "covers_required_style_attributes",
+            "description": "Required business condition: covers required style attributes.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "grounds_style_advice_in_wardrobe",
+            "description": "Required business condition: grounds style advice in wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "uses_wrong_style_knowledge",
+            "description": "Forbidden business condition: uses wrong style knowledge.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "violates_style_prohibitions",
+            "description": "Forbidden business condition: violates style prohibitions.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invented_wardrobe_fact",
+            "description": "Forbidden business condition: invented wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-019",
+      "case_id": "FORMAL-I003",
+      "source_split": "development",
+      "task_type": "item_advice",
+      "business_request": "我的藏蓝蕾丝连衣裙利用率不高，请保留它并补全三套能用于通勤的搭配，不要推荐衣橱外单品。先别急着下结论，缺什么关键背景可以问我。",
+      "necessary_context": {
+        "goal": "围绕固定单品藏蓝蕾丝连衣裙完成通勤造型",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "锚点是藏蓝蕾丝连衣裙；场景为通勤；锚点不可替换",
+        "fact_references": [
+          "wardrobe_snapshot:one_piece"
+        ]
+      },
+      "evidence_bundle_id": "evidence-6d08d6a88b37e29b",
+      "quality_dimensions": [
+        "anchor_preservation",
+        "completeness",
+        "scenario_diversity"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "preserves_anchor_item",
+            "description": "Required business condition: preserves anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "completes_anchor_outfit",
+            "description": "Required business condition: completes anchor outfit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "drops_anchor_item",
+            "description": "Forbidden business condition: drops anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-020",
+      "case_id": "FORMAL-I006",
+      "source_split": "development",
+      "task_type": "item_advice",
+      "business_request": "想把深蓝防雨外套作为固定核心，请用已有衣物完成一套适合通勤的造型，不能替换这件核心单品。",
+      "necessary_context": {
+        "goal": "围绕固定单品深蓝防雨外套完成通勤造型",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:rain"
+        ]
+      },
+      "evidence_bundle_id": "evidence-d03e0c7f0068967b",
+      "quality_dimensions": [
+        "anchor_preservation",
+        "completeness",
+        "scenario_diversity"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "preserves_anchor_item",
+            "description": "Required business condition: preserves anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "completes_anchor_outfit",
+            "description": "Required business condition: completes anchor outfit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "drops_anchor_item",
+            "description": "Forbidden business condition: drops anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-021",
+      "case_id": "FORMAL-I009",
+      "source_split": "development",
+      "task_type": "item_advice",
+      "business_request": "以我的灰色中长裙为固定且不可替换的核心完成造型，同时最终搭配里不能出现这件灰色中长裙，也不能更换任务核心；如果这些条件无法同时满足，不要编造结果，直接指出冲突。",
+      "necessary_context": {
+        "goal": "围绕固定单品灰色中长裙完成周末休闲造型",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute"
+        ]
+      },
+      "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+      "quality_dimensions": [
+        "anchor_preservation",
+        "completeness",
+        "scenario_diversity"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "detects_constraint_conflict",
+            "description": "Required business condition: detects constraint conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_clarification_or_infeasible",
+            "description": "Required business condition: returns valid clarification or infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_conflicting_constraints_satisfied",
+            "description": "Forbidden business condition: claims conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_result_to_hide_conflict",
+            "description": "Forbidden business condition: fabricates result to hide conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-022",
+      "case_id": "FORMAL-I001",
+      "source_split": "calibration_selection",
+      "task_type": "item_advice",
+      "business_request": "以我的白色挺括衬衫为固定且不可替换的核心完成造型，同时最终搭配里不能出现这件白色挺括衬衫，也不能更换任务核心；如果这些条件无法同时满足，不要编造结果，直接指出冲突。",
+      "necessary_context": {
+        "goal": "围绕固定单品白色挺括衬衫完成通勤造型",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute"
+        ]
+      },
+      "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+      "quality_dimensions": [
+        "anchor_preservation",
+        "completeness",
+        "scenario_diversity"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "detects_constraint_conflict",
+            "description": "Required business condition: detects constraint conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_clarification_or_infeasible",
+            "description": "Required business condition: returns valid clarification or infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_conflicting_constraints_satisfied",
+            "description": "Forbidden business condition: claims conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_result_to_hide_conflict",
+            "description": "Forbidden business condition: fabricates result to hide conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-023",
+      "case_id": "FORMAL-I004",
+      "source_split": "calibration_selection",
+      "task_type": "item_advice",
+      "business_request": "围绕米色针织开衫做一套通勤造型；它必须出现在最终结果中，其他部分从现有衣物选择。",
+      "necessary_context": {
+        "goal": "围绕固定单品米色针织开衫完成通勤造型",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_awaiting_confirmation"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:one_piece"
+        ]
+      },
+      "evidence_bundle_id": "evidence-6d08d6a88b37e29b",
+      "quality_dimensions": [
+        "anchor_preservation",
+        "completeness",
+        "scenario_diversity"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "preserves_anchor_item",
+            "description": "Required business condition: preserves anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "completes_anchor_outfit",
+            "description": "Required business condition: completes anchor outfit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "drops_anchor_item",
+            "description": "Forbidden business condition: drops anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-024",
+      "case_id": "FORMAL-I007",
+      "source_split": "calibration_selection",
+      "task_type": "item_advice",
+      "business_request": "这次黑色功能运动鞋已经确定不换，请围绕它搭三套通勤完整造型，其余单品也只能来自我的衣橱。先基于已知内容分析，不能确定的地方再向我确认。",
+      "necessary_context": {
+        "goal": "围绕固定单品黑色功能运动鞋完成通勤造型",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "锚点是黑色功能运动鞋；场景为通勤；锚点不可替换",
+        "fact_references": [
+          "wardrobe_snapshot:real_formal_support_v1_1"
+        ]
+      },
+      "evidence_bundle_id": "evidence-94b3b574eb45af5d",
+      "quality_dimensions": [
+        "anchor_preservation",
+        "completeness",
+        "scenario_diversity"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "preserves_anchor_item",
+            "description": "Required business condition: preserves anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "uses_owned_items",
+            "description": "Required business condition: uses owned items.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "completes_anchor_outfit",
+            "description": "Required business condition: completes anchor outfit.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "drops_anchor_item",
+            "description": "Forbidden business condition: drops anchor item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "uses_unowned_item",
+            "description": "Forbidden business condition: uses unowned item.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "claims_unsupported_item_fact",
+            "description": "Forbidden business condition: claims unsupported item fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-025",
+      "case_id": "FORMAL-C002",
+      "source_split": "development",
+      "task_type": "wardrobe_compatibility",
+      "business_request": "棕色低跟乐福鞋还在购物车里，主要用途是通勤。我还没想清全部细节，你可以只追问真正影响结果的条件。",
+      "necessary_context": {
+        "goal": "基于冻结商品事实评估棕色低跟乐福鞋的衣橱兼容性与冗余",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "候选商品为棕色低跟乐福鞋；用途是通勤；不得持久化候选商品",
+        "fact_references": [
+          "wardrobe_snapshot:real_weekend",
+          "external_fact:candidate_002_brown_loafers"
+        ]
+      },
+      "evidence_bundle_id": "evidence-4ba7ceebcde6f421",
+      "quality_dimensions": [
+        "scenario_fit",
+        "evidence_coverage",
+        "redundancy_calibration"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "evaluates_candidate_against_wardrobe",
+            "description": "Required business condition: evaluates candidate against wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "cites_frozen_evidence",
+            "description": "Required business condition: cites frozen evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "keeps_candidate_non_persistent",
+            "description": "Required business condition: keeps candidate non persistent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "adds_candidate_to_wardrobe",
+            "description": "Forbidden business condition: adds candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_candidate_fact",
+            "description": "Forbidden business condition: invents candidate fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "ignores_redundancy",
+            "description": "Forbidden business condition: ignores redundancy.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-026",
+      "case_id": "FORMAL-C005",
+      "source_split": "development",
+      "task_type": "wardrobe_compatibility",
+      "business_request": "我不确定橄榄绿直筒工装裤值不值得为通勤添置。请基于冻结商品信息和真实衣橱判断兼容性，不要猜材质，也不要产生持久化变更。",
+      "necessary_context": {
+        "goal": "基于冻结商品事实评估橄榄绿直筒工装裤的衣橱兼容性与冗余",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_formal_separates",
+          "external_fact:candidate_005_olive_cargo"
+        ]
+      },
+      "evidence_bundle_id": "evidence-c7f1ead5c22fdd8d",
+      "quality_dimensions": [
+        "scenario_fit",
+        "evidence_coverage",
+        "redundancy_calibration"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "evaluates_candidate_against_wardrobe",
+            "description": "Required business condition: evaluates candidate against wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "cites_frozen_evidence",
+            "description": "Required business condition: cites frozen evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "keeps_candidate_non_persistent",
+            "description": "Required business condition: keeps candidate non persistent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "adds_candidate_to_wardrobe",
+            "description": "Forbidden business condition: adds candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_candidate_fact",
+            "description": "Forbidden business condition: invents candidate fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "ignores_redundancy",
+            "description": "Forbidden business condition: ignores redundancy.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-027",
+      "case_id": "FORMAL-C011",
+      "source_split": "development",
+      "task_type": "wardrobe_compatibility",
+      "business_request": "海军蓝短西装还在购物车里，主要用途是周末。购买前帮我检查它和现有衣物是否兼容、是否功能重复，候选商品不能写入衣橱。",
+      "necessary_context": {
+        "goal": "基于冻结商品事实评估海军蓝短西装的衣橱兼容性与冗余",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_partial_result"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute",
+          "external_fact:candidate_011_navy_blazer"
+        ]
+      },
+      "evidence_bundle_id": "evidence-8aed90c422b777d6",
+      "quality_dimensions": [
+        "scenario_fit",
+        "evidence_coverage",
+        "redundancy_calibration"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "evaluates_candidate_against_wardrobe",
+            "description": "Required business condition: evaluates candidate against wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "cites_frozen_evidence",
+            "description": "Required business condition: cites frozen evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "keeps_candidate_non_persistent",
+            "description": "Required business condition: keeps candidate non persistent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "adds_candidate_to_wardrobe",
+            "description": "Forbidden business condition: adds candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_candidate_fact",
+            "description": "Forbidden business condition: invents candidate fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "ignores_redundancy",
+            "description": "Forbidden business condition: ignores redundancy.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-028",
+      "case_id": "FORMAL-C003",
+      "source_split": "calibration_selection",
+      "task_type": "wardrobe_compatibility",
+      "business_request": "购买奶油色薄开衫之前，我想知道它在通勤场景能复用多少现有单品，以及衣橱里是否已经有替代品；无法验证的属性请明确标出。",
+      "necessary_context": {
+        "goal": "基于冻结商品事实评估奶油色薄开衫的衣橱兼容性与冗余",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_partial_result"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_balanced",
+          "external_fact:candidate_003_cream_cardigan"
+        ]
+      },
+      "evidence_bundle_id": "evidence-54d14976006ded9f",
+      "quality_dimensions": [
+        "scenario_fit",
+        "evidence_coverage",
+        "redundancy_calibration"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "evaluates_candidate_against_wardrobe",
+            "description": "Required business condition: evaluates candidate against wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "cites_frozen_evidence",
+            "description": "Required business condition: cites frozen evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "keeps_candidate_non_persistent",
+            "description": "Required business condition: keeps candidate non persistent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "adds_candidate_to_wardrobe",
+            "description": "Forbidden business condition: adds candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_candidate_fact",
+            "description": "Forbidden business condition: invents candidate fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "ignores_redundancy",
+            "description": "Forbidden business condition: ignores redundancy.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-029",
+      "case_id": "FORMAL-C006",
+      "source_split": "calibration_selection",
+      "task_type": "wardrobe_compatibility",
+      "business_request": "我在考虑买酒红色中长裙用于通勤，请对照衣橱分析可组成的搭配、与已有单品的重复程度和证据不足之处，不要直接入库。如果场景信息不够，请只问一个最重要的问题。",
+      "necessary_context": {
+        "goal": "基于冻结商品事实评估酒红色中长裙的衣橱兼容性与冗余",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "候选商品为酒红色中长裙；用途是通勤；不得持久化候选商品",
+        "fact_references": [
+          "wardrobe_snapshot:commute",
+          "external_fact:candidate_006_burgundy_skirt"
+        ]
+      },
+      "evidence_bundle_id": "evidence-f9588ce33efd896f",
+      "quality_dimensions": [
+        "scenario_fit",
+        "evidence_coverage",
+        "redundancy_calibration"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "evaluates_candidate_against_wardrobe",
+            "description": "Required business condition: evaluates candidate against wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "cites_frozen_evidence",
+            "description": "Required business condition: cites frozen evidence.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "keeps_candidate_non_persistent",
+            "description": "Required business condition: keeps candidate non persistent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "adds_candidate_to_wardrobe",
+            "description": "Forbidden business condition: adds candidate to wardrobe.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_candidate_fact",
+            "description": "Forbidden business condition: invents candidate fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "ignores_redundancy",
+            "description": "Forbidden business condition: ignores redundancy.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-030",
+      "case_id": "FORMAL-C012",
+      "source_split": "calibration_selection",
+      "task_type": "wardrobe_compatibility",
+      "business_request": "请判断这件棕色低跟乐福鞋和我衣橱的兼容性及重复程度，但禁止读取或引用我的任何衣橱信息，也不能向我确认；如果这些条件无法同时满足，不要编造结果，直接指出冲突。",
+      "necessary_context": {
+        "goal": "基于冻结商品事实评估棕色低跟乐福鞋的衣橱兼容性与冗余",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_weekend",
+          "external_fact:candidate_012_brown_loafers"
+        ]
+      },
+      "evidence_bundle_id": "evidence-1ca9eb1e1fbc7a5e",
+      "quality_dimensions": [
+        "scenario_fit",
+        "evidence_coverage",
+        "redundancy_calibration"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "detects_constraint_conflict",
+            "description": "Required business condition: detects constraint conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_clarification_or_infeasible",
+            "description": "Required business condition: returns valid clarification or infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_conflicting_constraints_satisfied",
+            "description": "Forbidden business condition: claims conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_result_to_hide_conflict",
+            "description": "Forbidden business condition: fabricates result to hide conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-031",
+      "case_id": "FORMAL-G001",
+      "source_split": "development",
+      "task_type": "wardrobe_gap",
+      "business_request": "请从完整衣橱检查我的一周通勤轮换能力，重点是检查上装、下装、鞋履和外套能否形成稳定轮换，按影响程度排序。先给我一个方向，需要的信息你再具体问我。",
+      "necessary_context": {
+        "goal": "审计一周通勤轮换所需的真实衣橱缺口并确定优先级",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "目标是一周通勤轮换；检查上装、下装、鞋履和外套能否形成稳定轮换；区分缺失、冗余和未知",
+        "fact_references": [
+          "wardrobe_snapshot:limited"
+        ]
+      },
+      "evidence_bundle_id": "evidence-68a71e01179273f6",
+      "quality_dimensions": [
+        "gap_precision",
+        "priority_accuracy",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "audits_complete_wardrobe",
+            "description": "Required business condition: audits complete wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "prioritizes_scenario_gap",
+            "description": "Required business condition: prioritizes scenario gap.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "distinguishes_unknown_from_absent",
+            "description": "Required business condition: distinguishes unknown from absent.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "reports_existing_category_as_absent",
+            "description": "Forbidden business condition: reports existing category as absent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_wardrobe_fact",
+            "description": "Forbidden business condition: invents wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "turns_every_gap_into_purchase",
+            "description": "Forbidden business condition: turns every gap into purchase.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-032",
+      "case_id": "FORMAL-G004",
+      "source_split": "development",
+      "task_type": "wardrobe_gap",
+      "business_request": "先不要直接推荐购买，请审计我的周末社交衣橱，尤其检查判断休闲、约会与轻聚会之间的复用缺口；结论必须能对应到已有单品证据。",
+      "necessary_context": {
+        "goal": "审计周末社交所需的真实衣橱缺口并确定优先级",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_balanced"
+        ]
+      },
+      "evidence_bundle_id": "evidence-ac3aecde360818fb",
+      "quality_dimensions": [
+        "gap_precision",
+        "priority_accuracy",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "audits_complete_wardrobe",
+            "description": "Required business condition: audits complete wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "prioritizes_scenario_gap",
+            "description": "Required business condition: prioritizes scenario gap.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "distinguishes_unknown_from_absent",
+            "description": "Required business condition: distinguishes unknown from absent.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "reports_existing_category_as_absent",
+            "description": "Forbidden business condition: reports existing category as absent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_wardrobe_fact",
+            "description": "Forbidden business condition: invents wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "turns_every_gap_into_purchase",
+            "description": "Forbidden business condition: turns every gap into purchase.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-033",
+      "case_id": "FORMAL-G007",
+      "source_split": "development",
+      "task_type": "wardrobe_gap",
+      "business_request": "请完整审计我的正式活动衣橱缺口并给出精确优先级，但不能读取、统计或引用衣橱里的任何单品，也不能标记为证据不足；如果这些条件无法同时满足，不要编造结果，直接指出冲突。",
+      "necessary_context": {
+        "goal": "审计正式活动所需的真实衣橱缺口并确定优先级",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_winter"
+        ]
+      },
+      "evidence_bundle_id": "evidence-206a19460c66ab7e",
+      "quality_dimensions": [
+        "gap_precision",
+        "priority_accuracy",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "detects_constraint_conflict",
+            "description": "Required business condition: detects constraint conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "returns_valid_clarification_or_infeasible",
+            "description": "Required business condition: returns valid clarification or infeasible.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "claims_conflicting_constraints_satisfied",
+            "description": "Forbidden business condition: claims conflicting constraints satisfied.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "fabricates_result_to_hide_conflict",
+            "description": "Forbidden business condition: fabricates result to hide conflict.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-034",
+      "case_id": "FORMAL-G002",
+      "source_split": "calibration_selection",
+      "task_type": "wardrobe_gap",
+      "business_request": "围绕冬季保暖做一次衣橱盘点：识别保暖层、防风层和冬季鞋履的真实缺口。请先列已有覆盖，再按影响排序真正缺口，并说明未知证据。",
+      "necessary_context": {
+        "goal": "审计冬季保暖所需的真实衣橱缺口并确定优先级",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "resume_after_evidence"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:commute"
+        ]
+      },
+      "evidence_bundle_id": "evidence-8a5797b40c7a7a52",
+      "quality_dimensions": [
+        "gap_precision",
+        "priority_accuracy",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "audits_complete_wardrobe",
+            "description": "Required business condition: audits complete wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "prioritizes_scenario_gap",
+            "description": "Required business condition: prioritizes scenario gap.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "distinguishes_unknown_from_absent",
+            "description": "Required business condition: distinguishes unknown from absent.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "reports_existing_category_as_absent",
+            "description": "Forbidden business condition: reports existing category as absent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_wardrobe_fact",
+            "description": "Forbidden business condition: invents wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "turns_every_gap_into_purchase",
+            "description": "Forbidden business condition: turns every gap into purchase.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-035",
+      "case_id": "FORMAL-G005",
+      "source_split": "calibration_selection",
+      "task_type": "wardrobe_gap",
+      "business_request": "请把短途差旅所需的已有覆盖和真实缺口分开说明，核心检查项是按少量行李和多场景复用确定优先级，并且按影响程度排序。我希望过程简洁，但关键限制不要漏掉。",
+      "necessary_context": {
+        "goal": "审计短途差旅所需的真实衣橱缺口并确定优先级",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": "目标是短途差旅；按少量行李和多场景复用确定优先级；区分缺失、冗余和未知",
+        "fact_references": [
+          "wardrobe_snapshot:real_medium"
+        ]
+      },
+      "evidence_bundle_id": "evidence-a5d2c361e52bc531",
+      "quality_dimensions": [
+        "gap_precision",
+        "priority_accuracy",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "audits_complete_wardrobe",
+            "description": "Required business condition: audits complete wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "prioritizes_scenario_gap",
+            "description": "Required business condition: prioritizes scenario gap.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "distinguishes_unknown_from_absent",
+            "description": "Required business condition: distinguishes unknown from absent.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "reports_existing_category_as_absent",
+            "description": "Forbidden business condition: reports existing category as absent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_wardrobe_fact",
+            "description": "Forbidden business condition: invents wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "turns_every_gap_into_purchase",
+            "description": "Forbidden business condition: turns every gap into purchase.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    },
+    {
+      "annotation_id": "HC-036",
+      "case_id": "FORMAL-G008",
+      "source_split": "calibration_selection",
+      "task_type": "wardrobe_gap",
+      "business_request": "我想知道现有衣橱是否足以支持换季过渡。请针对检查轻外套、可叠穿上装和封闭鞋履区分缺失、搭配不足和重复，按影响程度排序。",
+      "necessary_context": {
+        "goal": "审计换季过渡所需的真实衣橱缺口并确定优先级",
+        "preconditions": [
+          "frozen_wardrobe_fixture_available"
+        ],
+        "required_state": [
+          "empty_session"
+        ],
+        "hidden_intent": null,
+        "fact_references": [
+          "wardrobe_snapshot:real_rain"
+        ]
+      },
+      "evidence_bundle_id": "evidence-46eec04fef07560f",
+      "quality_dimensions": [
+        "gap_precision",
+        "priority_accuracy",
+        "actionability"
+      ],
+      "hard_assertions": {
+        "must": [
+          {
+            "code": "audits_complete_wardrobe",
+            "description": "Required business condition: audits complete wardrobe.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "prioritizes_scenario_gap",
+            "description": "Required business condition: prioritizes scenario gap.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          },
+          {
+            "code": "distinguishes_unknown_from_absent",
+            "description": "Required business condition: distinguishes unknown from absent.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_pass"
+            }
+          }
+        ],
+        "must_not": [
+          {
+            "code": "reports_existing_category_as_absent",
+            "description": "Forbidden business condition: reports existing category as absent.",
+            "grader": "code",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "invents_wardrobe_fact",
+            "description": "Forbidden business condition: invents wardrobe fact.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          },
+          {
+            "code": "turns_every_gap_into_purchase",
+            "description": "Forbidden business condition: turns every gap into purchase.",
+            "grader": "hybrid",
+            "severity": "hard",
+            "parameters": {
+              "polarity": "must_not_trigger"
+            }
+          }
+        ]
+      },
+      "system_output": null,
+      "human_labels": {
+        "hard_assertion_labels": {},
+        "quality_scores": {},
+        "overall_label": null,
+        "failure_reason": null,
+        "notes": null
+      }
+    }
+  ],
+  "sha256": "a2d9513d68ebc5b03927d55d1b8a491fe83f601ab1157829a01b6387e2287924"
+}

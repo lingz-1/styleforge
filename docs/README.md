@@ -10,6 +10,8 @@
 | [问题与解决记录](ISSUE_LOG.md) | 按日期记录每次排查与修复（现象、根因、修复、验证） |
 | [开发过程记录](DEVELOPMENT_LOG.md) | 按批次记录需求边界、设计、实现顺序、开发故障与验证证据 |
 | [系统架构](ARCHITECTURE.md) | 多 Agent 边界、数据流、约束与降级路径 |
+| [多 Agent 重构记录（2026-10-04）](AGENT_REFACTOR_2026-10-04.md) | 统一语义、共享审校、新旧同批比较、回归证据及尚未完成的结构迁移 |
+| [多 Agent 重构与 fit_goal 检索验证（2026-10-13）](AGENT_REFACTOR_2026-10-13.md) | 关键适配目标检索、单品有界修订、119 项回归及当前 B2/B3 真实 API 对照 |
 | [MCP 集成](MCP_INTEGRATION.md) | 官方 Time/Fetch 公共 MCP、StyleForge MCP Server、六任务调用流程、安全边界与验证方法 |
 | [Prompt 注入防护](PROMPT_SECURITY.md) | 动态上下文信任边界、工具授权、出站拦截、测试与剩余风险 |
 | [扩展任务业务与 API](EXTENDED_TASKS.md) | Context Pack、五类扩展业务、统一执行接口、输入输出与边界 |
@@ -22,6 +24,11 @@
 | [本地部署](LOCAL_DEPLOYMENT.md) | 环境、初始化、API、Streamlit 和故障排查 |
 | [测试与评估](TESTING_AND_EVALUATION.md) | 评估方案总纲：单元/集成测试与离线质量指标 |
 | [评估计划 v2](EVALUATION_PLAN_V2.md) | 当前六任务 Harness 的分层评估、公开 Benchmark、基线、消融与实施阶段 |
+| [搭配质量与系统效率测评计划](OUTFIT_QUALITY_EVALUATION_PLAN.md) | 以搭配质量为主、效率为辅的真实 API 测评协议、公开 Benchmark 对照、人工盲评、统计方法与简历量化口径 |
+| [公共衣柜候选竞争验证](../artifacts/evaluation/public/PUBLIC_WARDROBE_QUALITY_SLATE_2026-10-03.md) | 六候选竞争、六类真实 API 结果、逐套质量、Critic 分歧及逐 Agent 耗时；开发验证，不是正式全量 benchmark |
+| [批审证据与修订验证](../artifacts/evaluation/public/PUBLIC_WARDROBE_REVIEW_EVIDENCE_WIRE_2026-10-03.md) | 修复规划要求泄漏、紧凑批审和有效修订；完整保留单品质量下降及兼容/缺口未过门槛的真实结果 |
+| [候选覆盖与单品有界修订](../artifacts/evaluation/public/PUBLIC_WARDROBE_COVERAGE_REVISION_2026-10-03.md) | 442 项相关回归、10 条跨场景真实 API；逐套质量、两个失败、语义约束与冻结评测差异及成本漏记 |
+| [真实 API Pilot 评测报告 V3](EVALUATION_PILOT_REPORT_V3.md) | 六类任务真实 DeepSeek Pilot 的质量、耗时、调用、Token、协议恢复与已知问题 |
 | [Polyvore 官方离线基线](POLYVORE_BASELINES.md) | Compatibility/FITB 只读 adapter、三基线、真实运行结果、数据异常与复现命令 |
 | [功能测试用例手册](FUNCTIONAL_TEST_CASES.md) | 60 个黑盒功能用例（输入/动作/测试范围/判定方法） |
 | [功能覆盖评估报告](EVALUATION_REPORT.md) | 60 用例↔门禁↔实测对照、独立裁判质量级证据、盲区与缺陷记录 |

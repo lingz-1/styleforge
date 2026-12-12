@@ -1,0 +1,86 @@
+{
+  "schema_version": "styleforge.benchmark-v1.judge-protocol.v1",
+  "calibration": {
+    "total_cases": 36,
+    "sources": {
+      "development": 18,
+      "calibration_selection": 18,
+      "locked_test": 0
+    },
+    "per_task": 6,
+    "primary_raters_per_case": 1,
+    "second_rater_overlap_cases": 18,
+    "second_rater_overlap_per_task": 3,
+    "third_rater_adjudicates_overlap_hard_label_disagreement": true,
+    "optional_expansion_to_72": "required_only_when_agreement_or_error_threshold_is_not_met",
+    "metrics": [
+      "hard_label_agreement",
+      "cohens_kappa",
+      "spearman_correlation",
+      "mean_absolute_error",
+      "pairwise_preference_agreement"
+    ]
+  },
+  "freeze_before_locked_test": [
+    "judge_provider",
+    "judge_model",
+    "prompt_version",
+    "thresholds",
+    "input_schema",
+    "temperature",
+    "candidate_order_randomization"
+  ],
+  "judge_input": {
+    "includes": [
+      "business_request",
+      "necessary_context",
+      "frozen_evidence",
+      "normalized_business_result"
+    ],
+    "excludes": [
+      "architecture_label",
+      "agent_count",
+      "internal_trace",
+      "chain_of_thought",
+      "runtime_critic_score",
+      "candidate_source_order"
+    ]
+  },
+  "locked_test_human_blind_review": {
+    "case_count": 36,
+    "per_task": 6,
+    "architecture_labels_hidden": true,
+    "order_randomized": true,
+    "reporting_only": true,
+    "may_change_judge": false,
+    "may_change_system": false
+  },
+  "failure_policy": {
+    "judge_failure_is_missing_not_zero": true,
+    "judge_failure_reported_separately": true,
+    "rule_grader_hard_gates_take_precedence": true
+  },
+  "pilot_frozen_implementation": {
+    "prompt_version": "2026.12.03-benchmark-v1-pilot-judge-v4",
+    "temperature": 0.0,
+    "outfit_quality_threshold": 60.0,
+    "task_dimension_pass_threshold": 6,
+    "product_delivery_policy": {
+      "degraded_delivery_min_score": 45.0,
+      "hard_constraints_must_pass": true,
+      "degraded_delivery_counts_as_strict_success": false,
+      "required_public_label": "degraded_usable"
+    },
+    "missing_candidate_score": 0.0,
+    "candidate_scoring": "independent_single_candidate",
+    "candidate_order_visible": false,
+    "runtime_critic_scores_visible": false,
+    "calibration_status": "pending_36_case_staged_human_calibration",
+    "formal_locked_test_eligible": false
+  },
+  "metric_applicability_policy": {
+    "missing_reference_denominator_is_inapplicable_not_pending_or_zero": true,
+    "locked_test_requires_reference_gap_sets_before_gap_recall_is_reported": true
+  },
+  "formal_quality_conclusion_source": "locked_test"
+}

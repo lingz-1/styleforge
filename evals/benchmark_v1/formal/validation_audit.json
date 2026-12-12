@@ -1,0 +1,287 @@
+{
+  "schema_version": "styleforge.benchmark-v1.formal-validation-audit.v1",
+  "status": "program_validated_with_human_gates",
+  "case_count": 240,
+  "error_count": 0,
+  "warning_count": 3,
+  "checks": [
+    {
+      "name": "manifest_content_hash",
+      "status": "pass",
+      "details": {
+        "sha256": "22c80867b6ea2e51171597b947e8257667dc985ce00ccd5a4584a7cd18895edc"
+      }
+    },
+    {
+      "name": "artifacts_content_hash",
+      "status": "pass",
+      "details": {
+        "sha256": "bd764f95878063c441d1e60a2ecca364958107d986b29b97551c3473e7e08ab3"
+      }
+    },
+    {
+      "name": "blueprints_content_hash",
+      "status": "pass",
+      "details": {
+        "sha256": "5c44c576ee9a0daa95c534a06813efcf8fe6c31c47570f1fa7bd4054b0c2bd39"
+      }
+    },
+    {
+      "name": "dataset_audit_content_hash",
+      "status": "pass",
+      "details": {
+        "sha256": "2ead6afbf55357039ac95aada1bdf332120b49525133ca67354240c0724b6660"
+      }
+    },
+    {
+      "name": "fixture_capacity_content_hash",
+      "status": "pass",
+      "details": {
+        "sha256": "e30c6af9a998e9dbe234c3d201858c589c958cf4d169d3e038918f6bec734e49"
+      }
+    },
+    {
+      "name": "calibration_content_hash",
+      "status": "pass",
+      "details": {
+        "sha256": "a2d9513d68ebc5b03927d55d1b8a491fe83f601ab1157829a01b6387e2287924"
+      }
+    },
+    {
+      "name": "second_rater_content_hash",
+      "status": "pass",
+      "details": {
+        "sha256": "62a40fa179368672eb57b08fc50161c6e3cdffde20576a5ca09ae01d80c06b72"
+      }
+    },
+    {
+      "name": "case_count",
+      "status": "pass",
+      "details": {
+        "actual": 240,
+        "expected": 240
+      }
+    },
+    {
+      "name": "task_distribution",
+      "status": "pass",
+      "details": {
+        "actual": {
+          "outfit_recommend": 60,
+          "outfit_modify": 50,
+          "style_advice": 35,
+          "item_advice": 35,
+          "wardrobe_compatibility": 30,
+          "wardrobe_gap": 30
+        },
+        "expected": {
+          "outfit_recommend": 60,
+          "outfit_modify": 50,
+          "style_advice": 35,
+          "item_advice": 35,
+          "wardrobe_compatibility": 30,
+          "wardrobe_gap": 30
+        }
+      }
+    },
+    {
+      "name": "interaction_distribution",
+      "status": "pass",
+      "details": {
+        "actual": {
+          "single_turn": 72,
+          "multi_turn": 96,
+          "business_resume": 48,
+          "edge_case": 24
+        },
+        "expected": {
+          "single_turn": 72,
+          "multi_turn": 96,
+          "business_resume": 48,
+          "edge_case": 24
+        }
+      }
+    },
+    {
+      "name": "complexity_distribution",
+      "status": "pass",
+      "details": {
+        "actual": {
+          "hard": 60,
+          "medium": 108,
+          "simple": 72
+        },
+        "expected": {
+          "simple": 72,
+          "medium": 108,
+          "hard": 60
+        }
+      }
+    },
+    {
+      "name": "split_distribution",
+      "status": "pass",
+      "details": {
+        "actual": {
+          "calibration_selection": 48,
+          "locked_test": 144,
+          "development": 48
+        },
+        "expected": {
+          "development": 48,
+          "calibration_selection": 48,
+          "locked_test": 144
+        }
+      }
+    },
+    {
+      "name": "unique_case_ids",
+      "status": "pass",
+      "details": {
+        "unique": 240,
+        "total": 240
+      }
+    },
+    {
+      "name": "unique_initial_requests",
+      "status": "pass",
+      "details": {
+        "unique": 240,
+        "total": 240
+      }
+    },
+    {
+      "name": "scenario_family_split_isolation",
+      "status": "pass",
+      "details": {
+        "leaks": {}
+      }
+    },
+    {
+      "name": "artifact_referential_integrity",
+      "status": "pass",
+      "details": {
+        "missing_case_ids": []
+      }
+    },
+    {
+      "name": "task_execution_contracts",
+      "status": "pass",
+      "details": {
+        "issues": []
+      }
+    },
+    {
+      "name": "oracle_grader_compatibility",
+      "status": "pass",
+      "details": {
+        "issues": []
+      }
+    },
+    {
+      "name": "interaction_state_contracts",
+      "status": "pass",
+      "details": {
+        "issues": []
+      }
+    },
+    {
+      "name": "fixture_candidate_capacity",
+      "status": "pass",
+      "details": {
+        "insufficient_case_ids": []
+      }
+    },
+    {
+      "name": "calibration_primary_selection",
+      "status": "pass",
+      "details": {
+        "case_count": 36,
+        "task_counts": {
+          "outfit_recommend": 6,
+          "outfit_modify": 6,
+          "style_advice": 6,
+          "item_advice": 6,
+          "wardrobe_compatibility": 6,
+          "wardrobe_gap": 6
+        },
+        "split_counts": {
+          "development": 18,
+          "calibration_selection": 18
+        }
+      }
+    },
+    {
+      "name": "calibration_locked_test_exclusion",
+      "status": "pass",
+      "details": {}
+    },
+    {
+      "name": "second_rater_overlap",
+      "status": "pass",
+      "details": {
+        "case_count": 18
+      }
+    },
+    {
+      "name": "calibration_outputs_pending",
+      "status": "warning",
+      "details": {
+        "pending": 36,
+        "required": 36
+      }
+    },
+    {
+      "name": "high_similarity_manual_review",
+      "status": "warning",
+      "details": {
+        "flagged_pairs": 7,
+        "policy": "review_trigger_not_auto_delete"
+      }
+    },
+    {
+      "name": "human_case_review",
+      "status": "warning",
+      "details": {
+        "review_status_counts": {
+          "program_validated": 240
+        }
+      }
+    },
+    {
+      "name": "formal_runner_path_support",
+      "status": "pass",
+      "details": {}
+    }
+  ],
+  "blocking_errors": [],
+  "human_gate_warnings": [
+    {
+      "name": "calibration_outputs_pending",
+      "status": "warning",
+      "details": {
+        "pending": 36,
+        "required": 36
+      }
+    },
+    {
+      "name": "high_similarity_manual_review",
+      "status": "warning",
+      "details": {
+        "flagged_pairs": 7,
+        "policy": "review_trigger_not_auto_delete"
+      }
+    },
+    {
+      "name": "human_case_review",
+      "status": "warning",
+      "details": {
+        "review_status_counts": {
+          "program_validated": 240
+        }
+      }
+    }
+  ],
+  "formal_locked_test_ready": false,
+  "sha256": "89e201ff7b59266f0c2a6e2760958d7de302780cc2503458a9c6d65e79a52b03"
+}

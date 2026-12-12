@@ -39,7 +39,7 @@ from styleforge.models.agentic_contract import (
 )
 
 from tests.helpers import make_item
-from tests.llm.fake_llm import FakeLlm
+from tests.llm.shared_review_llm import SharedReviewLlm as FakeLlm
 
 _INSTRUCTIONS = Path(__file__).resolve().parent.parent / "apps/api/styleforge/agentic/instructions"
 
@@ -295,6 +295,36 @@ def test_research_subgraph_records_resolved_facts() -> None:
     assert out["grounding_resolved_kinds"] == ["event_date", "event_location"]
 
 
+def test_research_subgraph_drains_batched_tools_before_next_model_turn() -> None:
+    llm = FakeLlm(
+        [
+            (
+                {"decision_summary": "并行查城市和日期", "control": "CONTINUE"},
+                [
+                    {"name": "search_web", "arguments": {"query": "北京 演出"}},
+                    {"name": "search_web", "arguments": {"query": "下周 场次"}},
+                ],
+            ),
+            {"decision_summary": "查证完成", "control": "RESEARCH_COMPLETE"},
+            _EVIDENCE,
+        ]
+    )
+    subgraph = build_research_subgraph(
+        _runtime(llm, capabilities=frozenset({"web_search"}))
+    )
+
+    out = subgraph.invoke(_search_first_state())
+
+    assert out["handoff_result"].status == "COMPLETED"
+    assert [row["tool"] for row in out["tool_observations"]] == [
+        "search_web",
+        "search_web",
+    ]
+    # Research decision + completion decision + fixed synthesizer. The second
+    # batched tool must not trigger an extra Research model turn.
+    assert llm.call_count == 3
+
+
 def test_research_subgraph_failed_tool_not_attempted() -> None:
     # An unregistered tool fails execution (status=error) → not attempted →
     # the gate still refuses RESEARCH_COMPLETE; 6 consecutive protocol errors
@@ -324,7 +354,7 @@ def test_stylist_instruction_carries_capability_index_wardrobe() -> None:
     assert "衣橱能力索引与本轮候选" in text
     assert "本轮预取候选" in text
     assert "绝不臆造 id" in text
-    assert "推荐模式第一次检索" in text
+    assert "推荐模式先检查【本轮预取候选】" in text
     assert "衣橱信息已就绪" not in text
     assert "全部单品 id" not in text
 

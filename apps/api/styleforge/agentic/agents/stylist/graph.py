@@ -22,9 +22,11 @@ from langgraph.graph import END, START, StateGraph
 
 from styleforge.agentic.agentic_contract import AgentHandoffResult, StylistDecision
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime, ContextLimitError
+from styleforge.agentic.task_spec import intent_update as canonical_intent_update
 from styleforge.core.categories import infer_slot
+from styleforge.common.errors import ErrorCode
 
-# Step hard cap (safety, mirrors the legacy LoopConfig.max_steps). On exceed the
+# Step hard cap for bounded execution. On exceed the
 # subgraph returns PROTOCOL_ERROR as the harness-internal "did not produce" stop;
 # it is NOT a fabricated candidate. 12 rather than 8: a real provider exploring
 # a fresh candidate after a Critic rejection burns several tool turns before
@@ -69,6 +71,14 @@ class StylistState(TypedDict, total=False):
     task_state: Any
     environment_facts: Any
     user_intent: Any
+    task_spec: dict[str, Any]
+    task_preferences: list[Any]
+    semantic_required_slots: list[str]
+    semantic_slot_choices: list[dict[str, Any]]
+    semantic_preserve_slots: list[str]
+    semantic_target_slots: list[str]
+    semantic_item_constraints: list[dict[str, Any]]
+    semantic_fit_goals: list[dict[str, Any]]
     auto_submit_after_modify: bool
     research_evidence: Any
     candidates: list[Any]
@@ -78,6 +88,8 @@ class StylistState(TypedDict, total=False):
     interaction: Any
     base_draft: Any
     gate_feedback: str | None
+    revision_baseline: dict[str, Any] | None
+    revision_failure: str
     # working state (shared: the candidate under construction)
     working_draft: Any
     # private trajectory — never returned to the parent (frozen #9). The
@@ -165,7 +177,8 @@ def build_stylist_subgraph(runtime: AgentRuntime):
         # Main Graph's critic budget decides accept vs. replan from there.
         if (
             state.get("gate_feedback")
-            and state.get("revision_steps", 0) >= MAX_REVISION_STEPS
+            and state.get("revision_steps", 0)
+            >= (1 if state.get("task_type") == "outfit_modify" else MAX_REVISION_STEPS)
             and _draft_has_items(state)
         ):
             trace = state.get("trace", []) + [
@@ -179,8 +192,9 @@ def build_stylist_subgraph(runtime: AgentRuntime):
         # Fresh-research nudge: a fresh candidate that keeps re-searching without
         # ever building burns the step cap on searches alone. Inject a one-shot
         # protocol observation (no model call — re-enter below) telling it to
-        # compose a complete outfit from what it already has and submit. The
-        # next call to this node runs the model WITH the nudge in context.
+        # either clarify an unresolved event (when the user explicitly asked
+        # for a sufficiency check) or compose from existing evidence. The next
+        # call to this node runs the model WITH the nudge in context.
         if (
             not state.get("gate_feedback")
             and not state.get("stylist_has_built")
@@ -189,11 +203,13 @@ def build_stylist_subgraph(runtime: AgentRuntime):
         ):
             nudge = (
                 f"你已连续 {state.get('trajectory_step_count', 0)} 轮只查证（搜索/天气/衣橱）"
-                "而未组合任何搭配。基于已有的衣橱搜索结果与【研究证据】，"
-                "立即用 modify_outfit 组合一套完整搭配（二选一：一次 add 连衣裙/连体装"
-                "+鞋履，或上装+下装+鞋履；再按用户要求添加外套/配饰），随后 "
-                "CANDIDATE_READY 提交。不要继续寻找衣橱能力索引显示为 0 的槽位，"
-                "也不要重复搜索或查证同一事实。"
+                "而未组合任何搭配。不要再重复搜索或查证同一事实。"
+                "若用户明确要求先判断信息是否足够，且当前证据仍无法确认未知活动的"
+                "性质、正式度或场地，立即用 NEED_USER 询问活动类型/着装要求。"
+                "否则基于已有的衣橱结果与【研究证据】，立即用 modify_outfit "
+                "组合一套完整搭配（二选一：一次 add 连衣裙/连体装+鞋履，"
+                "或上装+下装+鞋履；再按用户要求添加外套/配饰），随后 CANDIDATE_READY 提交。"
+                "不要继续寻找衣橱能力索引显示为 0 的槽位。"
             )
             return {
                 "fresh_research_nudged": True,
@@ -207,9 +223,15 @@ def build_stylist_subgraph(runtime: AgentRuntime):
                 decision_model=StylistDecision,
             )
         except ContextLimitError:
-            return _envelope("PROTOCOL_ERROR", state.get("trace", []))
+            return {**_envelope("PROTOCOL_ERROR", state.get("trace", [])),
+                    "revision_failure": "revision_generation_unavailable"}
 
         if result.protocol_error is not None:
+            # Optional quality revision must not multiply provider retries.
+            # The parent restores the last reviewed candidate on this envelope.
+            if state.get("revision_baseline") and result.error_code == ErrorCode.LLM_UNAVAILABLE.value:
+                return {**_envelope("PROTOCOL_ERROR", state.get("trace", [])),
+                        "revision_failure": "revision_generation_unavailable"}
             # Re-entry path: append the error observation, bump the cap counter,
             # let the Agent try once more.
             return {
@@ -227,15 +249,7 @@ def build_stylist_subgraph(runtime: AgentRuntime):
 
         trace = state.get("trace", []) + [result.trace]
         decision: StylistDecision = result.decision
-        intent_update = (
-            {
-                "user_intent": decision.intent.model_copy(
-                    update={"message": str(state.get("request") or decision.intent.message)}
-                )
-            }
-            if decision.intent is not None
-            else {}
-        )
+        intent_update = canonical_intent_update(state, decision.intent)
         # A valid turn resets the protocol-error budget (frozen #21: re-entry
         # after a protocol error ≤ 1 — i.e. no MORE THAN ONE in a row, not "one
         # per candidate run"). A real model may lapse into prose once mid-run
@@ -326,9 +340,12 @@ def build_stylist_subgraph(runtime: AgentRuntime):
                 )
                 if (
                     state.get("auto_submit_after_modify")
-                    and not remaining
                     and can_auto_submit
                 ):
+                    # Fast modification has exactly one accepted mutation per
+                    # candidate. Ignore redundant tools emitted in the same
+                    # model turn; the Environment Gate/Critic owns any retry.
+                    updates["pending_tools"] = []
                     trace = state.get("trace", [])
                     updates.update(_envelope("COMPLETED", trace))
         return updates

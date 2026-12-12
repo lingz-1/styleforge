@@ -22,7 +22,9 @@ from styleforge.common.observability import (
 from styleforge.repositories import database
 from styleforge.repositories.database import initialize_database
 from styleforge.models.task import TaskExecutionInput
+from styleforge.orchestration.task_router import TaskType
 from styleforge.workflow.task_workflow import MultiTaskWorkflow
+from tests.helpers import ExplicitSemanticRouter
 from tests.llm.fake_llm import FakeLlm
 
 
@@ -102,7 +104,7 @@ def test_http_dependency_faults_are_safe_and_counted(
     def explode():
         raise injected
 
-    monkeypatch.setattr(api, "get_task_graph", explode)
+    monkeypatch.setattr(api, "get_multi_task_workflow", explode)
     with TestClient(api.app, raise_server_exceptions=False) as client:
         response = client.post(
             "/tasks/route",
@@ -227,17 +229,33 @@ def test_database_transaction_fault_rolls_back_and_is_counted(monkeypatch) -> No
     assert metrics["errors"]["by_code"]["TRANSACTION_ABORTED"] == 1
 
 
-def test_task_run_metrics_correlate_success_without_exposing_run_id(db_dsn: str) -> None:
+def test_task_run_metrics_correlate_success_without_exposing_run_id(
+    db_dsn: str, monkeypatch
+) -> None:
     initialize_database(db_dsn)
     workflow = MultiTaskWorkflow(
         database_path=db_dsn,
         knowledge_root=Path("knowledge"),
         llm_client=None,
+        semantic_router=ExplicitSemanticRouter(TaskType.STYLE_ADVICE),
+    )
+    monkeypatch.setattr(
+        workflow,
+        "_execute_started_run",
+        lambda _task_input, _route, run_id, _session_context: {
+            "run_id": run_id,
+            "status": "completed",
+            "llm_call_count": 0,
+        },
     )
     observability.reset_for_tests()
 
     payload = workflow.execute(
-        TaskExecutionInput(user_id="metrics-user", request="推荐一套日常穿搭")
+        TaskExecutionInput(
+            user_id="metrics-user",
+            request="给我一些日常穿搭原则",
+            requested_task_type=TaskType.STYLE_ADVICE,
+        )
     )
 
     metrics = observability.snapshot()
@@ -245,3 +263,13 @@ def test_task_run_metrics_correlate_success_without_exposing_run_id(db_dsn: str)
     assert metrics["operations"]["task_run"]["failed"] == 0
     assert metrics["operations"]["database_session"]["total"] >= 1
     assert payload["run_id"] not in str(metrics)
+
+
+def test_task_diagnostics_preserves_bounded_batch_generation_contexts() -> None:
+    context = {"round": 1, "visible_count": 20, "original_count": 16, "added_count": 4}
+    diagnostics = MultiTaskWorkflow._task_diagnostics([
+        {"batch_generation_contexts": [context, None]}, {},
+    ])
+
+    assert diagnostics["batch_generation_contexts"] == [context]
+    assert diagnostics["batch_generation_contexts"][0] is not context

@@ -57,3 +57,29 @@ export async function waitForPersistedAssistant({
   }
   return null
 }
+
+export async function waitForPersistedTask({
+  getTaskRequest,
+  userId,
+  idempotencyKey,
+  isCurrent = () => true,
+  intervalMs = 2000,
+  timeoutMs = 180000,
+  sleepFn = sleep,
+}) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline && isCurrent()) {
+    try {
+      const response = await getTaskRequest(userId, idempotencyKey)
+      const task = response.data || {}
+      if (task.response) return { status: 'completed', payload: task.response }
+      if (task.status === 'failed') {
+        return { status: 'failed', error: task.error_message || '任务执行失败' }
+      }
+    } catch (error) {
+      if (error?.status && error.status !== 404 && !error.retryable) throw error
+    }
+    await sleepFn(intervalMs)
+  }
+  return null
+}

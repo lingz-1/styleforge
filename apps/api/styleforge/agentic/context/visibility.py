@@ -5,18 +5,15 @@ The ContextAssembler runs it *before every Model Call* (not at a fixed Main
 Graph node), so freshly-produced ResearchEvidence / staged candidates / critic
 feedback are re-assembled into the next call.
 
-    Coordinator           request / task_state / plan / evidence summary /
-                          candidate status — never raw wardrobe Top-K.
     Research              research goal / plan / prior evidence / thread /
                           memories — never the Stylist trajectory.
-    Stylist               request / task_state / plan / environment facts /
+    Stylist               request / plan / environment facts /
                           wardrobe / evidence / drafts / staged candidates /
-                          memories — never raw Tavily pages or the
-                          Coordinator's internal trajectory.
+                          memories — never raw Tavily pages.
     Critic                request / evidence / staged candidates / the draft
                           under review — never the Stylist tool trajectory.
-    research_synthesizer  research goal + raw evidence only (its subgraph
-                          feeds those directly; see H2b).
+    research_synthesizer  research goal + raw evidence only; its subgraph
+                          feeds those directly.
 
 Agent *messages* are never shared through this policy — each agent's
 trajectory lives in its subgraph private state (frozen #9).
@@ -27,12 +24,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from styleforge.agentic.tools.local_tools import (
-    AGENT_COORDINATOR,
     AGENT_CRITIC,
+    AGENT_CRITIC_BATCH,
     AGENT_EXTENSION,
     AGENT_RESEARCH,
     AGENT_RESEARCH_SYNTHESIZER,
     AGENT_STYLIST,
+    AGENT_STYLIST_BATCH,
 )
 
 
@@ -48,7 +46,6 @@ class AgentContextView:
     user_request: bool = False
     task_type: bool = False
     goal: bool = False  # split from user_request: a fixed node may need the goal but not the raw request
-    task_state: bool = False
     plan: bool = False
     environment_facts: bool = False
     user_intent: bool = False
@@ -63,24 +60,15 @@ class AgentContextView:
     grounding: bool = False  # H3a: the deterministic grounding context (独立 C 层 section)
     trajectory: bool = False  # an agent's OWN recent tool observations (frozen #9)
     gate_feedback: bool = False  # last Env/Critic feedback for the next candidate
+    batch_candidates: bool = False  # bounded candidate set for one batched review
+    batch_revision_context: bool = False  # attempted sets, visible only to the batch generator
+    product_evidence: bool = False  # verified requirement-to-item mapping
 
     def enabled(self, source: str) -> bool:
         return bool(getattr(self, source, False))
 
 
 _VIEWS: dict[str, AgentContextView] = {
-    AGENT_COORDINATOR: AgentContextView(
-        user_request=True,
-        user_intent=True,
-        task_type=True,
-        task_state=True,
-        plan=True,
-        research_evidence=True,
-        extension_facts=True,  # presence marks the task as EXTENSION (ext dispatch)
-        candidates=True,
-        thread_context=True,
-        grounding=True,  # H3a: today's date / current city / decision
-    ),
     AGENT_RESEARCH: AgentContextView(
         user_request=True,
         user_intent=True,
@@ -93,7 +81,6 @@ _VIEWS: dict[str, AgentContextView] = {
     ),
     AGENT_STYLIST: AgentContextView(
         user_request=True,
-        task_state=True,
         plan=True,
         environment_facts=True,
         user_intent=True,
@@ -107,12 +94,37 @@ _VIEWS: dict[str, AgentContextView] = {
         trajectory=True,  # its own ReAct loop observations
         gate_feedback=True,  # last Env/Critic feedback to replan on
     ),
-    AGENT_CRITIC: AgentContextView(
+    AGENT_STYLIST_BATCH: AgentContextView(
         user_request=True,
+        environment_facts=True,
         user_intent=True,
         research_evidence=True,
         candidates=True,
         drafts=True,
+        thread_context=True,
+        memories=True,
+        grounding=True,
+        gate_feedback=True,
+        batch_revision_context=True,
+        product_evidence=True,
+    ),
+    AGENT_CRITIC: AgentContextView(
+        user_request=True,
+        memories=True,
+        grounding=True,
+        user_intent=False,
+        research_evidence=True,
+        batch_candidates=True,
+    ),
+    AGENT_CRITIC_BATCH: AgentContextView(
+        user_request=True,
+        memories=True,
+        grounding=True,
+        # A Stylist-authored intent may contain its own design suggestions.
+        # Numeric review must not promote those into user requirements.
+        user_intent=False,
+        research_evidence=True,
+        batch_candidates=True,
     ),
     # Evidence Synthesizer: a fixed node (frozen #22), fed only its subgraph's
     # research goal + raw evidence buffer + tool observations. It never sees the
@@ -130,7 +142,6 @@ _VIEWS: dict[str, AgentContextView] = {
     AGENT_EXTENSION: AgentContextView(
         user_request=True,
         user_intent=True,
-        task_state=True,
         plan=True,
         environment_facts=True,
         wardrobe=True,

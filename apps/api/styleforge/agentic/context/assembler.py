@@ -15,9 +15,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from styleforge.agentic.agentic_contract import ResearchEvidence, TaskState
+from styleforge.agentic.agentic_contract import ResearchEvidence
 from styleforge.agentic.context.visibility import AgentContextView, ContextVisibilityPolicy
 from styleforge.models.agentic_contract import EnvironmentFacts, PlanState, UserIntent
+from styleforge.agentic.task_spec import task_spec_state
+from styleforge.services.requirement_evidence import ProductEvidenceRuntimeContext
 
 
 @dataclass
@@ -29,10 +31,18 @@ class PromptContext:
     """
 
     view: AgentContextView | None = None
+    authoritative_task_spec: bool = False
     user_request: str = ""
     task_type: str = ""
+    semantic_required_slots: list[str] = field(default_factory=list)
+    semantic_slot_choices: list[dict[str, Any]] = field(default_factory=list)
+    semantic_preserve_slots: list[str] = field(default_factory=list)
+    semantic_target_slots: list[str] = field(default_factory=list)
+    semantic_item_constraints: list[dict[str, Any]] = field(default_factory=list)
+    semantic_fit_goals: list[dict[str, Any]] = field(default_factory=list)
+    semantic_preflight_issues: list[str] = field(default_factory=list)
+    product_evidence: ProductEvidenceRuntimeContext | None = None
     goal: str = ""
-    task_state: TaskState | None = None
     plan: PlanState | None = None
     environment_facts: EnvironmentFacts | None = None
     user_intent: UserIntent | None = None
@@ -45,6 +55,9 @@ class PromptContext:
     # (Agent1TaskOutput.model_dump(mode="json")); only the Extension view enables it.
     extension_facts: dict[str, Any] | None = None
     candidates: list[dict[str, Any]] = field(default_factory=list)
+    batch_candidates: list[dict[str, Any]] = field(default_factory=list)
+    batch_review_context: dict[str, Any] | None = None
+    batch_revision_context: dict[str, Any] | None = None
     working_draft: Any = None
     base_draft: Any = None
     thread_context: dict[str, Any] | None = None
@@ -75,15 +88,26 @@ class ContextAssembler:
     def assemble(self, agent: str, state: dict[str, Any]) -> PromptContext:
         """Read the Execution State through the agent's visibility view."""
         view = self.visibility.view_for(agent)
-        context = PromptContext(view=view)
+        has_task_spec = state.get("task_spec") is not None
+        state = {**state, **task_spec_state(state.get("task_spec"))}
+        context = PromptContext(view=view, authoritative_task_spec=has_task_spec)
         if view.user_request:
             context.user_request = state.get("request", "")
-        if view.task_type:
+            context.semantic_required_slots = list(state.get("semantic_required_slots") or [])
+            context.semantic_slot_choices = list(state.get("semantic_slot_choices") or [])
+            context.semantic_preserve_slots = list(state.get("semantic_preserve_slots") or [])
+            context.semantic_target_slots = list(state.get("semantic_target_slots") or [])
+            context.semantic_item_constraints = list(state.get("semantic_item_constraints") or [])
+            context.semantic_fit_goals = list(state.get("semantic_fit_goals") or [])
+            context.semantic_preflight_issues = list(state.get("semantic_preflight_issues") or [])
+        if view.product_evidence and state.get("batch_context_product_evidence"):
+            context.product_evidence = ProductEvidenceRuntimeContext.model_validate(
+                state["batch_context_product_evidence"]
+            )
+        if view.task_type or (view.user_request and has_task_spec):
             context.task_type = state.get("task_type", "")
         if view.user_request or view.goal:
             context.goal = state.get("goal", "")
-        if view.task_state:
-            context.task_state = state.get("task_state")
         if view.plan:
             context.plan = state.get("plan")
         if view.environment_facts:
@@ -100,18 +124,35 @@ class ContextAssembler:
             context.extension_facts = state.get("extension_facts")
         if view.candidates:
             context.candidates = list(state.get("candidates") or [])
+        if view.batch_candidates:
+            context.batch_candidates = list(state.get("batch_candidates") or [])
+            context.batch_review_context = state.get("batch_review_context")
+        if view.batch_revision_context:
+            context.batch_revision_context = state.get("batch_revision_context")
         if view.drafts:
             context.working_draft = state.get("working_draft")
             context.base_draft = state.get("base_draft")
         if view.thread_context:
             context.thread_context = state.get("thread_context")
         if view.memories:
-            if self.memory_retriever is not None:
+            # Raw preferences are the request snapshot; derive a role-specific
+            # view on every call. A Stylist-shaped task_preferences snapshot
+            # must never be shared unchanged with Research or Critic.
+            if self.memory_retriever is not None and "raw_preferences" in state:
                 context.memories = self.memory_retriever.retrieve(agent, state)
+            elif "task_preferences" in state:
+                context.memories = list(state["task_preferences"] or [])
             else:
                 context.memories = list(state.get("recalled_memories") or [])
         if view.grounding:
             context.grounding = state.get("grounding_context")
+            if agent in {"critic", "critic_batch"} and context.grounding:
+                # The system clock and planner decisions are not user needs.
+                # Explicit dates/locations and researched weather remain visible.
+                context.grounding = {
+                    key: value for key, value in context.grounding.items()
+                    if key not in {"current_date", "decision", "missing"}
+                } or None
         if view.trajectory:
             context.tool_observations = list(state.get("tool_observations") or [])
         if view.gate_feedback:

@@ -33,16 +33,16 @@ mcp = [
   "mcp-server-fetch>=2026.8.18,<2027",
   "mcp-server-time>=2026.8.18,<2027",
 ]
-dev = ["httpx>=0.27", "httpx2>=2.12,<3", "pytest>=8.0", "pyyaml>=6.0", "ruff==0.15.22"]
+dev = ["httpx>=0.27", "httpx2>=2.12,<3", "jsonschema>=4.23,<5", "pytest>=8.0", "pyyaml>=6.0", "ruff==0.15.22"]
 
 [project.scripts]
 styleforge-audit = "styleforge.pipelines.audit_dataset:main"
 styleforge-import = "styleforge.pipelines.import_garments2look:main"
 styleforge-import-mytheresa = "styleforge.pipelines.import_mytheresa:main"
 styleforge-audit-mytheresa = "styleforge.pipelines.audit_mytheresa:main"
-styleforge-chat = "styleforge.chat:main"
 styleforge-embed = "styleforge.pipelines.build_embeddings:main"
 styleforge-index = "styleforge.pipelines.build_faiss_index:main"
+styleforge-enrich-vision = "styleforge.pipelines.enrich_catalog_vision:main"
 styleforge-evaluate-retrieval = "styleforge.evaluation.visual_retrieval:main"
 styleforge-api = "styleforge.api:main"
 styleforge-seed-wardrobe = "styleforge.pipelines.seed_balanced_wardrobe:main"

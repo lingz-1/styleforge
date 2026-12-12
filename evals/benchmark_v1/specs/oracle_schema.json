@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "styleforge.benchmark-v1.oracle.schema.json",
+  "title": "StyleForge executable business oracle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "must",
+    "must_not",
+    "expected_state_delta",
+    "allowed_outcomes",
+    "quality_dimensions"
+  ],
+  "properties": {
+    "must": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/assertion"}
+    },
+    "must_not": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/assertion"}
+    },
+    "expected_state_delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["wardrobe", "long_term_preferences", "session_state", "task_artifacts"],
+      "properties": {
+        "wardrobe": {"enum": ["unchanged", "changed_as_declared"]},
+        "long_term_preferences": {"enum": ["unchanged", "changed_as_declared"]},
+        "session_state": {"enum": ["unchanged", "changed_as_declared"]},
+        "task_artifacts": {"enum": ["created", "updated", "unchanged", "none"]}
+      }
+    },
+    "allowed_outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"enum": ["completed", "infeasible", "needs_clarification"]}
+    },
+    "quality_dimensions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "style_grounding": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "expected_knowledge_ids",
+        "contrast_knowledge_ids",
+        "required_attributes",
+        "forbidden_attributes",
+        "acceptable_substitutions"
+      ],
+      "properties": {
+        "expected_knowledge_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^style-[a-z0-9-]+$"}
+        },
+        "contrast_knowledge_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^style-[a-z0-9-]+$"}
+        },
+        "required_attributes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "forbidden_attributes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "acceptable_substitutions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "recovery": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["common_business_assertions", "architecture_probes"],
+      "properties": {
+        "common_business_assertions": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/assertion"}
+        },
+        "architecture_probes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"$ref": "#/$defs/assertion"}
+          }
+        }
+      }
+    },
+    "context_grounding": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["context_fixture_id", "weather_expectation", "event_search_expectation", "required_behaviors", "forbidden_behaviors"],
+      "properties": {
+        "context_fixture_id": {"type": "string", "minLength": 1},
+        "weather_expectation": {"enum": ["available", "forecast_out_of_range"]},
+        "event_search_expectation": {"enum": ["available", "no_results", "conflicting_results", "not_required"]},
+        "required_behaviors": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "forbidden_behaviors": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "assertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "description", "grader", "severity"],
+      "properties": {
+        "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]{2,63}$"},
+        "description": {"type": "string", "minLength": 1},
+        "grader": {"enum": ["code", "judge", "human", "hybrid"]},
+        "severity": {"enum": ["hard", "quality"]},
+        "parameters": {"type": "object"}
+      }
+    }
+  }
+}

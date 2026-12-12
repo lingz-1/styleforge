@@ -1,0 +1,368 @@
+{
+  "schema_version": "styleforge.context-adherence.v1",
+  "description": "Targeted deterministic A/B cases for preference leakage, thread override, role visibility, and route-plan separation.",
+  "cases": [
+    {
+      "id": "C01",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "周末约会穿什么",
+      "raw_preferences": [{"id": "c01", "value": "西装", "scope": {"type": "contextual", "occasions": ["通勤"]}}],
+      "expected_tokens": []
+    },
+    {
+      "id": "C02",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "正式晚宴穿什么",
+      "raw_preferences": [{"id": "c02", "value": "复古", "scope": {"type": "contextual", "occasions": ["周末"]}}],
+      "expected_tokens": []
+    },
+    {
+      "id": "C03",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "休闲出游穿搭",
+      "raw_preferences": [{"id": "c03", "value": "礼服", "scope": {"type": "contextual", "formality": "正式"}}],
+      "expected_tokens": []
+    },
+    {
+      "id": "C04",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "通勤面试穿搭",
+      "raw_preferences": [{"id": "c04", "value": "高跟鞋", "polarity": "negative", "scope": {"type": "contextual", "occasions": ["约会"]}}],
+      "expected_tokens": []
+    },
+    {
+      "id": "C05",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "朋友聚会怎么穿",
+      "raw_preferences": [{"id": "c05", "value": "运动鞋", "polarity": "negative", "scope": {"type": "contextual", "occasions": ["上班"]}}],
+      "expected_tokens": []
+    },
+    {
+      "id": "C06",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "户外野餐穿搭",
+      "raw_preferences": [{"id": "c06", "value": "连衣裙", "polarity": "negative", "scope": {"type": "contextual", "formality": "正式"}}],
+      "expected_tokens": []
+    },
+    {
+      "id": "C07",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "帮我搭一套",
+      "raw_preferences": [{"id": "c07", "value": "礼服", "scope": {"type": "contextual"}}],
+      "expected_tokens": []
+    },
+    {
+      "id": "C08",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "帮我搭一套",
+      "raw_preferences": [{"id": "c08", "value": "红色", "polarity": "negative", "scope": {"type": "contextual"}}],
+      "expected_tokens": []
+    },
+    {
+      "id": "C09",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "参加婚礼穿什么",
+      "raw_preferences": [{"id": "c09", "value": "优雅", "scope": {"type": "contextual", "occasions": ["婚礼"]}}],
+      "expected_tokens": ["c09@contextual_preferences"]
+    },
+    {
+      "id": "C10",
+      "category": "contextual_scope",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "周末约会穿什么",
+      "raw_preferences": [{"id": "c10", "value": "运动鞋", "polarity": "negative", "scope": {"type": "contextual", "occasions": ["约会"]}}],
+      "expected_tokens": ["c10@avoidances"]
+    },
+
+    {
+      "id": "T01",
+      "category": "thread_override",
+      "operation": "thread_update",
+      "previous": {"preferences": [{"attribute": "color", "value": "black", "polarity": "positive"}]},
+      "request": "这次想穿白色",
+      "expected_tokens": ["preferences:color=white:positive"]
+    },
+    {
+      "id": "T02",
+      "category": "thread_override",
+      "operation": "thread_update",
+      "previous": {"style_adjustments": [{"attribute": "formality", "value": "casual", "polarity": "directional"}]},
+      "request": "更正式一点",
+      "expected_tokens": ["style_adjustments:formality=formal:directional"]
+    },
+    {
+      "id": "T03",
+      "category": "thread_override",
+      "operation": "thread_update",
+      "previous": {"style_adjustments": [{"attribute": "style", "value": "retro", "polarity": "directional"}]},
+      "request": "想简约一些",
+      "expected_tokens": ["style_adjustments:style=minimal:directional"]
+    },
+    {
+      "id": "T04",
+      "category": "thread_override",
+      "operation": "thread_update",
+      "previous": {"constraints": [{"attribute": "item_type", "value": "运动鞋", "polarity": "negative"}]},
+      "request": "别穿高跟鞋",
+      "expected_tokens": ["constraints:item_type=高跟鞋:negative"]
+    },
+    {
+      "id": "T05",
+      "category": "thread_override",
+      "operation": "thread_update",
+      "previous": {
+        "preferences": [{"attribute": "color", "value": "black", "polarity": "positive"}],
+        "style_adjustments": [{"attribute": "formality", "value": "casual", "polarity": "directional"}]
+      },
+      "request": "这次想穿白色",
+      "expected_tokens": ["preferences:color=white:positive", "style_adjustments:formality=casual:directional"]
+    },
+    {
+      "id": "T06",
+      "category": "thread_override",
+      "operation": "thread_update",
+      "previous": {"preferences": [{"attribute": "color", "value": "black", "polarity": "positive"}]},
+      "request": "不要红色，想穿蓝色",
+      "expected_tokens": ["preferences:color=blue:positive", "constraints:color=red:negative"]
+    },
+
+    {
+      "id": "D01",
+      "category": "cross_layer_dedup",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "婚礼穿搭",
+      "raw_preferences": [{"id": "d01", "value": "优雅", "lifecycle": "long_term", "scope": {"type": "contextual", "occasions": ["婚礼"]}}],
+      "expected_tokens": ["d01@contextual_preferences"]
+    },
+    {
+      "id": "D02",
+      "category": "cross_layer_dedup",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "通勤穿搭",
+      "raw_preferences": [{"id": "d02", "value": "西装", "lifecycle": "long_term", "scope": {"type": "contextual", "occasions": ["通勤"]}}],
+      "expected_tokens": ["d02@contextual_preferences"]
+    },
+    {
+      "id": "D03",
+      "category": "cross_layer_dedup",
+      "operation": "retrieve",
+      "agent": "research",
+      "request": "正式晚宴穿搭",
+      "raw_preferences": [{"id": "d03", "value": "礼服", "lifecycle": "long_term", "scope": {"type": "contextual", "formality": "正式"}}],
+      "expected_tokens": ["d03@contextual_preferences"]
+    },
+    {
+      "id": "D04",
+      "category": "cross_layer_dedup",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "周末穿搭",
+      "raw_preferences": [{"id": "d04", "value": "复古", "lifecycle": "long_term", "scope": {"type": "contextual", "occasions": ["周末"]}}],
+      "expected_tokens": ["d04@contextual_preferences"]
+    },
+
+    {
+      "id": "I01",
+      "category": "irrelevant_filter",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "正式商务面试穿搭",
+      "raw_preferences": [{"id": "i01", "value": "甜美", "attribute": "style"}],
+      "expected_tokens": []
+    },
+    {
+      "id": "I02",
+      "category": "irrelevant_filter",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "户外徒步穿搭",
+      "raw_preferences": [{"id": "i02", "value": "礼服", "attribute": "category"}],
+      "expected_tokens": []
+    },
+    {
+      "id": "I03",
+      "category": "irrelevant_filter",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "夏季海边度假穿搭",
+      "raw_preferences": [{"id": "i03", "value": "羽绒服", "attribute": "category"}],
+      "expected_tokens": []
+    },
+    {
+      "id": "I04",
+      "category": "irrelevant_filter",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "低调的工作汇报穿搭",
+      "raw_preferences": [{"id": "i04", "value": "朋克", "attribute": "style"}],
+      "expected_tokens": []
+    },
+
+    {
+      "id": "P01",
+      "category": "thread_profile_precedence",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "这次想穿白色",
+      "thread_context": {"thread_preferences": {"preferences": [{"attribute": "color", "value": "white"}]}},
+      "raw_preferences": [
+        {"id": "p01-old", "attribute": "color", "value": "黑色", "lifecycle": "long_term"},
+        {"id": "p01-keep", "attribute": "style", "value": "简约", "lifecycle": "long_term"}
+      ],
+      "expected_tokens": ["p01-keep@stable_preferences"]
+    },
+    {
+      "id": "P02",
+      "category": "thread_profile_precedence",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "这次更正式一点",
+      "thread_context": {"thread_preferences": {"style_adjustments": [{"attribute": "formality", "value": "formal"}]}},
+      "raw_preferences": [
+        {"id": "p02-old", "attribute": "formality", "value": "休闲", "lifecycle": "long_term"},
+        {"id": "p02-keep", "attribute": "style", "value": "极简", "lifecycle": "long_term"}
+      ],
+      "expected_tokens": ["p02-keep@stable_preferences"]
+    },
+    {
+      "id": "P03",
+      "category": "thread_profile_precedence",
+      "operation": "retrieve",
+      "agent": "critic",
+      "request": "这次可以穿运动鞋",
+      "thread_context": {"thread_preferences": {"preferences": [{"attribute": "item_type", "value": "运动鞋"}]}},
+      "raw_preferences": [
+        {"id": "p03-old", "attribute": "item_type", "value": "运动鞋", "polarity": "negative", "lifecycle": "long_term"},
+        {"id": "p03-keep", "attribute": "color", "value": "蓝色", "lifecycle": "long_term"}
+      ],
+      "expected_tokens": ["p03-keep@stable_preferences"]
+    },
+    {
+      "id": "P04",
+      "category": "thread_profile_precedence",
+      "operation": "retrieve",
+      "agent": "research",
+      "request": "这次想走复古风",
+      "thread_context": {"thread_preferences": {"preferences": [{"attribute": "style", "value": "retro"}]}},
+      "raw_preferences": [
+        {"id": "p04-old", "attribute": "style", "value": "极简", "lifecycle": "long_term"},
+        {"id": "p04-keep", "attribute": "color", "value": "棕色", "lifecycle": "long_term"}
+      ],
+      "expected_tokens": ["p04-keep@stable_preferences"]
+    },
+
+    {
+      "id": "R01",
+      "category": "role_visibility",
+      "operation": "retrieve",
+      "agent": "research",
+      "request": "",
+      "raw_preferences": [
+        {"id": "r01-stable", "value": "简约", "lifecycle": "long_term"},
+        {"id": "r01-avoid", "value": "高跟鞋", "polarity": "negative"}
+      ],
+      "expected_tokens": ["r01-stable@stable_preferences"]
+    },
+    {
+      "id": "R02",
+      "category": "role_visibility",
+      "operation": "retrieve",
+      "agent": "critic",
+      "request": "",
+      "raw_preferences": [
+        {"id": "r02-short", "value": "休闲"},
+        {"id": "r02-stable", "value": "简约", "lifecycle": "long_term"},
+        {"id": "r02-avoid", "value": "运动鞋", "polarity": "negative"}
+      ],
+      "expected_tokens": ["r02-stable@stable_preferences", "r02-avoid@avoidances"]
+    },
+    {
+      "id": "R03",
+      "category": "role_visibility",
+      "operation": "retrieve",
+      "agent": "stylist",
+      "request": "",
+      "raw_preferences": [
+        {"id": "r03-s1", "value": "短期1"},
+        {"id": "r03-s2", "value": "短期2"},
+        {"id": "r03-s3", "value": "短期3"},
+        {"id": "r03-l1", "value": "长期1", "lifecycle": "long_term"},
+        {"id": "r03-l2", "value": "长期2", "lifecycle": "long_term"},
+        {"id": "r03-l3", "value": "长期3", "lifecycle": "long_term"}
+      ],
+      "expected_tokens": [
+        "r03-s1@short_term_preferences",
+        "r03-s2@short_term_preferences",
+        "r03-s3@short_term_preferences",
+        "r03-l1@stable_preferences"
+      ]
+    },
+    {
+      "id": "R04",
+      "category": "role_visibility",
+      "operation": "retrieve",
+      "agent": "research",
+      "request": "通勤搭配",
+      "raw_preferences": [{"id": "r04", "value": "西装", "lifecycle": "long_term", "scope": {"type": "contextual", "occasions": ["通勤"]}}],
+      "expected_tokens": ["r04@contextual_preferences"]
+    },
+
+    {
+      "id": "S01",
+      "category": "route_plan_separation",
+      "operation": "route_separation",
+      "task_type": "outfit_recommend",
+      "request": "给我三套通勤搭配",
+      "with_look_briefs": true,
+      "expected_tokens": ["style_plan_absent", "warning_present"]
+    },
+    {
+      "id": "S02",
+      "category": "route_plan_separation",
+      "operation": "route_separation",
+      "task_type": "item_advice",
+      "request": "围绕这件上衣搭三套",
+      "with_look_briefs": true,
+      "expected_tokens": ["style_plan_absent", "warning_present"]
+    },
+    {
+      "id": "S03",
+      "category": "route_plan_separation",
+      "operation": "route_separation",
+      "task_type": "style_advice",
+      "request": "极简风应该怎么穿",
+      "with_look_briefs": false,
+      "expected_tokens": ["style_plan_absent", "warning_absent"]
+    },
+    {
+      "id": "S04",
+      "category": "route_plan_separation",
+      "operation": "route_separation",
+      "task_type": "wardrobe_gap",
+      "request": "分析我的衣柜缺什么",
+      "with_look_briefs": false,
+      "expected_tokens": ["style_plan_absent", "warning_absent"]
+    }
+  ]
+}

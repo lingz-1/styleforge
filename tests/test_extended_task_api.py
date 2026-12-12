@@ -1,8 +1,7 @@
 """HTTP end-to-end for an extended task through the Multi-Agent Harness.
 
-The extension task types now execute the primary Harness chain
-(Coordinator → Extension subgraph → closing node), so the scripted model here
-mirrors ``test_agentic_extension_primary``: coordinator decision, one READY turn,
+The extension task types execute the bounded Extension chain, so the scripted model here
+mirrors ``test_agentic_extension_primary``: one READY turn,
 a closing ``chat_json`` draft that satisfies the ``style_advice`` contract, and
 the post-run memory extraction.
 """
@@ -18,6 +17,7 @@ from fastapi.testclient import TestClient
 from styleforge.repositories.catalog_repository import upsert_items
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.repositories.wardrobe_repository import add_items
+from styleforge.orchestration.semantic_router import LlmTaskRouter
 from styleforge.workflow.task_workflow import MultiTaskWorkflow
 
 from tests.helpers import make_item
@@ -51,6 +51,13 @@ def test_execute_and_read_extended_task_over_http(
     llm = FakeLlm(
         [
             {
+                "task_type": "style_advice",
+                "goal": "获得 American Vintage 风格建议",
+                "confidence": 0.98,
+                "reason": "用户询问一种风格的穿法",
+                "target_slot": "",
+            },
+            {
                 "user_intent": {
                     "message": "American Vintage 风格应该怎么穿？",
                     "goal": "获得 American Vintage 风格建议",
@@ -72,6 +79,8 @@ def test_execute_and_read_extended_task_over_http(
                         }
                     ],
                     "wardrobe_matches": [{"item_id": "shirt", "name": "White shirt"}],
+                    "sample_outfits": [{"outfit_id": "style-look", "item_ids": ["shirt", "jeans", "boots"],
+                                        "reasoning": "以衬衫、牛仔裤与短靴形成完整复古组合。"}],
                     "evidence": [{"source_id": "style-american-vintage"}],
                     "limitations": [],
                 },
@@ -84,13 +93,15 @@ def test_execute_and_read_extended_task_over_http(
         database_path=database_path,
         knowledge_root=Path("knowledge"),
         llm_client=llm,
+        semantic_router=LlmTaskRouter(llm),
+
     )
     monkeypatch.setattr(api, "get_multi_task_workflow", lambda: workflow)
 
     with TestClient(api.app) as client:
         health = client.get("/health")
         assert health.status_code == 200
-        assert health.json()["extension_prompt_version"] == "extension-three-agent-v3.2"
+        assert health.json()["extension_prompt_version"] == "extension-three-agent-v3.3"
         assert health.json()["outfit_recommend_result_schema"] == (
             "styleforge.outfit-recommend-result.v1"
         )
@@ -123,7 +134,7 @@ def test_execute_and_read_extended_task_over_http(
             json={
                 "user_id": "api-user",
                 "request": "American Vintage 风格应该怎么穿？",
-                "requested_task_type": "style_advice",
+                "idempotency_key": "extended-task-1",
             },
         )
         assert response.status_code == 200
@@ -132,9 +143,22 @@ def test_execute_and_read_extended_task_over_http(
         assert payload["status"] == "completed"
         assert payload["selected_subgraph"] == "agentic_harness"
         assert payload["result"]["evidence"]
-        # Complete deterministic facts route directly to one semantic closing call.
-        assert payload["llm_call_count"] == 1
+        # One semantic routing call plus one direct semantic closing call.
+        assert payload["llm_call_count"] == 2
         assert payload["semantic_intent"]["goal"] == "获得 American Vintage 风格建议"
+
+        calls_before_replay = llm.call_count
+        replay = client.post(
+            "/tasks/execute",
+            json={
+                "user_id": "api-user",
+                "request": "American Vintage 风格应该怎么穿？",
+                "idempotency_key": "extended-task-1",
+            },
+        )
+        assert replay.status_code == 200
+        assert replay.json() == payload
+        assert llm.call_count == calls_before_replay
 
         stored = client.get(f"/tasks/api-user/{payload['run_id']}")
         assert stored.status_code == 200

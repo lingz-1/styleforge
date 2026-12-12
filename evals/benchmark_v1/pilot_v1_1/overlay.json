@@ -1,0 +1,26 @@
+{
+  "schema_version": "styleforge.benchmark-v1.pilot-overlay.v1",
+  "version": "1.1",
+  "base_manifest": "evals/benchmark_v1/pilot/pilot_manifest.json",
+  "case_overrides": {
+    "PILOT-R01": {
+      "wardrobe_fixture": "real_formal_support_v1_1",
+      "fact_references": [
+        "wardrobe_snapshot:real_formal_support_v1_1"
+      ],
+      "source_refs": [
+        "benchmark_v1.1:verifiable_standing_footwear_fix"
+      ]
+    },
+    "PILOT-I02": {
+      "wardrobe_fixture": "sport_v1_1",
+      "fact_references": [
+        "wardrobe_snapshot:sport_v1_1",
+        "wardrobe_item:sport_tee"
+      ],
+      "source_refs": [
+        "benchmark_v1.1:fixture_capacity_fix"
+      ]
+    }
+  }
+}

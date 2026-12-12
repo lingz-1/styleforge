@@ -1,0 +1,67 @@
+{
+  "schema_version": "styleforge.benchmark-v1.user-simulator.v1",
+  "mode": "scenario_constrained_state_machine",
+  "required_case_fields": [
+    "user_goal",
+    "known_facts",
+    "disclosure_policy",
+    "state_transition_rules",
+    "event_triggers",
+    "termination_rules",
+    "max_turns"
+  ],
+  "invariants": [
+    "user_goal_cannot_change_without_a_preregistered_transition",
+    "simulator_cannot_invent_wardrobe_items_or_external_facts",
+    "simulator_answers_only_from_known_facts_and_observed_events",
+    "same_scenario_policy_is_used_for_every_independent_run",
+    "implementation_identity_is_hidden_from_the_simulator",
+    "randomness_is_seeded_and_recorded"
+  ],
+  "disclosure_policy_types": [
+    "proactive",
+    "on_direct_question",
+    "on_relevant_question",
+    "never_disclose"
+  ],
+  "transition_event_types": [
+    "assistant_asks_for_missing_fact",
+    "assistant_proposes_outfit",
+    "assistant_proposes_purchase",
+    "assistant_changes_locked_item",
+    "tool_result_available",
+    "task_interrupted",
+    "topic_subtask_completed",
+    "turn_limit_near"
+  ],
+  "supported_user_transitions": [
+    "add_constraint",
+    "withdraw_constraint",
+    "temporary_preference_override",
+    "select_result_reference",
+    "switch_topic",
+    "return_to_previous_topic",
+    "accept",
+    "reject_with_reason",
+    "request_clarification"
+  ],
+  "turn_limits": {
+    "single_turn": 1,
+    "multi_turn": 6,
+    "business_resume": 6,
+    "edge_case": 4
+  },
+  "generation_policy": {
+    "natural_language_may_be_llm_generated": true,
+    "state_transition_may_be_llm_generated": false,
+    "every_generated_message_requires_policy_validation": true,
+    "fallback": "deterministic_rendering_from_state"
+  },
+  "termination_outcomes": [
+    "accepted",
+    "valid_infeasible",
+    "valid_clarification",
+    "hard_failure",
+    "max_turns_exceeded"
+  ]
+}

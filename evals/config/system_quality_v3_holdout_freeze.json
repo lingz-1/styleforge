@@ -1,0 +1,32 @@
+{
+  "schema_version": "styleforge.system-quality-holdout-freeze.v1",
+  "frozen_at": "2026-09-18",
+  "git_head": "8a64031b208c64084f152d7add8bad1bc1d7720d",
+  "working_tree_diff_hash": "881a8bf946061576a392fc53f45150c94b624270",
+  "model": "deepseek-chat",
+  "judge_prompt_version": "2026.09.17-ranked-outfit-judge-v3",
+  "benchmark": {
+    "path": "evals/cases/system_quality_v3.json",
+    "sha256": "e4a9b9d4d69179896e6b07e4722c633899beb164321bf3c322aa28e3244200c6",
+    "holdout_case_count": 60,
+    "primary_case_count": 42,
+    "analysis_case_count": 18
+  },
+  "file_hashes": {
+    "evals/config/system_quality_v3_ablations.json": "7de0a272c812ff1c509f1931ddc4b0ce9ee0d913166bcb5887c6ae2e3f073409",
+    "evals/system_quality_baselines.py": "3be6678b5ca6aa306a1b3f368930720d905c2d08cb1deabcde8ff17d59df1b13",
+    "evals/runners/evaluate_wardrobe_quality.py": "443264a63f16953f363fa2bebe5e2e8c432a07e11f2e7c5ceea6b1c4ea43d642",
+    "apps/api/styleforge/llm/judge_prompts.py": "bc8568e1ec708ddc7877ed5c0d1fbf32a2820cfc2a09e186c88a2d8a19f1ecf1",
+    "apps/api/styleforge/orchestration/task_router.py": "38c9726fdc97a71a19a404702ae145e557fa549c41d92a120dc80736cf3c421e",
+    "apps/api/styleforge/workflow/task_workflow.py": "ff37cfb7f6b9b2e9cc5b05663e1877e370acad93c69418a6c06963570b6935ae"
+  },
+  "policy": {
+    "allow_post_holdout_tuning": false,
+    "judge_time_excluded_from_generation_latency": true,
+    "primary_comparison_track": "primary",
+    "analysis_comparison_variants": [
+      "B2",
+      "B3"
+    ]
+  }
+}

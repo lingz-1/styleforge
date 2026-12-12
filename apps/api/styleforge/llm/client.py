@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import json
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Iterator, Protocol
 
 from styleforge.core.config import Settings
 
@@ -22,9 +24,35 @@ class LlmUnavailable(Exception):
 class LlmInvalidJson(Exception):
     """Provider returned text that cannot be parsed as JSON."""
 
+    def __init__(self, message: str, *, diagnostics: LlmCallDiagnostics | None = None) -> None:
+        super().__init__(message)
+        self.diagnostics = diagnostics
+
 
 class LlmSchemaViolation(Exception):
     """Provider returned valid JSON that fails the schema contract."""
+
+
+_REQUEST_DEADLINE: ContextVar[float | None] = ContextVar(
+    "styleforge_llm_request_deadline",
+    default=None,
+)
+
+
+@contextmanager
+def llm_request_deadline(max_seconds: float | None) -> Iterator[None]:
+    """Bound all provider attempts in one logical call to one shared deadline."""
+
+    if max_seconds is None:
+        yield
+        return
+    deadline = time.perf_counter() + max(0.05, float(max_seconds))
+    current = _REQUEST_DEADLINE.get()
+    token = _REQUEST_DEADLINE.set(min(current, deadline) if current else deadline)
+    try:
+        yield
+    finally:
+        _REQUEST_DEADLINE.reset(token)
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +130,7 @@ class LlmChatClient(Protocol):
     * ``chat_json`` — structured output. Kept byte-for-byte identical to the
       original contract; the 9 legacy call sites (critic / judge / memory
       extractor / legacy graphs) never change.
-    * ``chat_tools`` — native tool-calling (Coordinator / Research / Stylist).
+    * ``chat_tools`` — native tool-calling (Research / Stylist / Extension).
       Returns the model's *decision block* (raw text, parsed per-Agent by the
       AgentRuntime) plus parsed ``ToolUseBlock`` tool calls. Business rules
       like "CONTINUE must carry exactly one tool call" are the AgentRuntime's
@@ -173,8 +201,29 @@ class DeepSeekClient:
             else:
                 from openai import OpenAI
 
-                self._client = OpenAI(api_key=self.api_key, base_url=self.base_url, timeout=self.timeout)
+                # This adapter owns retries and their shared deadline. SDK
+                # retries would multiply attempts and reset request timeouts.
+                self._client = OpenAI(
+                    api_key=self.api_key,
+                    base_url=self.base_url,
+                    timeout=self.timeout,
+                    max_retries=0,
+                )
         return self._client
+
+    def _request_timeout_seconds(self) -> float:
+        deadline = _REQUEST_DEADLINE.get()
+        if deadline is None:
+            return self.timeout
+        remaining = deadline - time.perf_counter()
+        if remaining <= 0:
+            raise LlmUnavailable("provider call exceeded its request deadline")
+        return min(self.timeout, remaining)
+
+    @staticmethod
+    def _request_deadline_expired() -> bool:
+        deadline = _REQUEST_DEADLINE.get()
+        return deadline is not None and time.perf_counter() >= deadline
 
     def chat_json(
         self,
@@ -190,13 +239,16 @@ class DeepSeekClient:
         parse_failed = ""
         schema_failed = ""
         provider_attempts = 0
+        prompt_tokens = 0
+        completion_tokens = 0
         while attempts <= self.max_retries:
             attempts += 1
             provider_attempts += 1
             user_payload = user
             if parse_failed:
                 user_payload = (
-                    f"{user}\n\n上次输出未通过 JSON 解析，请只输出合法 JSON。"
+                    f"{user}\n\n上次输出未通过 JSON 解析，请重新生成更短的合法 JSON。"
+                    "字符串值内部不要使用未转义的 ASCII 双引号；引用词语请改用中文引号。"
                     f"解析错误：{parse_failed}"
                 )
             elif schema_failed:
@@ -205,15 +257,34 @@ class DeepSeekClient:
                     f"校验错误：{schema_failed}"
                 )
             try:
-                raw, fallback_attempts, degraded_reason = self._request_chat(
-                    system, user_payload, temperature
-                )
+                (
+                    raw,
+                    fallback_attempts,
+                    degraded_reason,
+                    attempt_prompt_tokens,
+                    attempt_completion_tokens,
+                ) = self._request_chat(system, user_payload, temperature)
                 provider_attempts += fallback_attempts
+                prompt_tokens += attempt_prompt_tokens
+                completion_tokens += attempt_completion_tokens
+                cleaned_raw = _strip_code_fence(raw)
                 try:
-                    parsed = json.loads(raw)
+                    parsed, local_repairs = _loads_json_with_safe_repairs(
+                        cleaned_raw
+                    )
                 except (json.JSONDecodeError, TypeError) as error:
-                    parse_failed = f"{type(error).__name__}: {error}"
+                    signature = (
+                        _json_error_signature(cleaned_raw, error)
+                        if isinstance(error, json.JSONDecodeError)
+                        else ""
+                    )
+                    parse_failed = f"{type(error).__name__}: {error}; {signature}".rstrip("; ")
                     continue
+                if local_repairs:
+                    repair_note = f"local_json_syntax_repair={local_repairs}"
+                    degraded_reason = "; ".join(
+                        note for note in (degraded_reason, repair_note) if note
+                    )
                 if not isinstance(parsed, dict):
                     parse_failed = f"JSON top-level value must be an object, got {type(parsed).__name__}"
                     continue
@@ -225,8 +296,8 @@ class DeepSeekClient:
                     model=self.model,
                     prompt_version="",
                     latency_ms=latency_ms,
-                    prompt_tokens=0,
-                    completion_tokens=0,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
                     retries=attempts - 1,
                     provider_attempts=provider_attempts,
                     degraded_reason=degraded_reason,
@@ -236,12 +307,24 @@ class DeepSeekClient:
             except LlmSchemaViolation:
                 raise
             except Exception as error:
+                if self._request_deadline_expired():
+                    raise LlmUnavailable("provider call exceeded its request deadline") from error
                 # Network / 5xx / auth / rate-limit: raise after retries exhausted.
                 if attempts > self.max_retries:
                     raise LlmUnavailable(
                         f"provider call failed after {attempts} attempts: {type(error).__name__}: {error}"
                     ) from error
-        raise LlmUnavailable("provider call failed before returning a result")
+        # A provider response that fails parsing is not a network outage. Keep
+        # usage for failed calls without retaining potentially sensitive output.
+        raise LlmInvalidJson(
+            f"JSON parsing failed after {attempts} attempts: {parse_failed}",
+            diagnostics=LlmCallDiagnostics(
+                model=self.model, prompt_version="",
+                latency_ms=int((time.perf_counter() - started) * 1000),
+                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                retries=max(0, attempts - 1), provider_attempts=provider_attempts,
+            ),
+        )
 
     def chat_tools(
         self,
@@ -270,6 +353,8 @@ class DeepSeekClient:
         parse_failed = ""
         degraded_reason = ""
         provider_attempts = 0
+        prompt_tokens = 0
+        completion_tokens = 0
         while attempts <= self.max_retries:
             attempts += 1
             provider_attempts += 1
@@ -277,15 +362,26 @@ class DeepSeekClient:
             if parse_failed:
                 user_payload = f"{user}\n\n上次输出未通过解析，请修正。{parse_failed}"
             try:
-                content, tool_calls, degraded_reason, fallback_attempts = self._request_tools(
-                    system, user_payload, tools, tool_choice, temperature
-                )
+                (
+                    content,
+                    tool_calls,
+                    degraded_reason,
+                    fallback_attempts,
+                    attempt_prompt_tokens,
+                    attempt_completion_tokens,
+                ) = self._request_tools(system, user_payload, tools, tool_choice, temperature)
                 provider_attempts += fallback_attempts
+                prompt_tokens += attempt_prompt_tokens
+                completion_tokens += attempt_completion_tokens
             except LlmInvalidJson:
                 raise
             except LlmSchemaViolation:
                 raise
             except Exception as error:
+                if self._request_deadline_expired():
+                    raise LlmUnavailable(
+                        "provider tool-call request exceeded its request deadline"
+                    ) from error
                 # Network / 5xx / auth / rate-limit: raise after retries exhausted.
                 if attempts > self.max_retries:
                     raise LlmUnavailable(
@@ -332,8 +428,8 @@ class DeepSeekClient:
                 model=self.model,
                 prompt_version="",
                 latency_ms=latency_ms,
-                prompt_tokens=0,
-                completion_tokens=0,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
                 retries=attempts - 1,
                 provider_attempts=provider_attempts,
                 degraded_reason=degraded_reason,
@@ -347,7 +443,7 @@ class DeepSeekClient:
         tools: list[ToolDefinition],
         tool_choice: str,
         temperature: float,
-    ) -> tuple[str | None, list[Any] | None, str, int]:
+    ) -> tuple[str | None, list[Any] | None, str, int, int, int]:
         """One provider round-trip with native ``tools``, degrading gracefully.
 
         Providers without tool-calling support are retried as a plain
@@ -370,6 +466,7 @@ class DeepSeekClient:
                 temperature=temperature,
                 tools=openai_tools,
                 tool_choice=tool_choice,
+                timeout=self._request_timeout_seconds(),
             )
         except Exception as error:
             message_text = str(error)
@@ -380,6 +477,7 @@ class DeepSeekClient:
                 model=self.model,
                 messages=messages,
                 temperature=temperature,
+                timeout=self._request_timeout_seconds(),
             )
             fallback_attempts = 1
             degraded = f"tools unsupported: {type(error).__name__}"
@@ -388,11 +486,19 @@ class DeepSeekClient:
         tool_calls = _attr(message, "tool_calls")
         if content is None and not tool_calls:
             raise LlmUnavailable("provider returned empty completion content")
-        return content, tool_calls, degraded, fallback_attempts
+        prompt_tokens, completion_tokens = _usage_tokens(response)
+        return (
+            content,
+            tool_calls,
+            degraded,
+            fallback_attempts,
+            prompt_tokens,
+            completion_tokens,
+        )
 
     def _request_chat(
         self, system: str, user: str, temperature: float
-    ) -> tuple[str, int, str]:
+    ) -> tuple[str, int, str, int, int]:
         client = self._get_client()
         messages: list[dict[str, str]] = [
             {"role": "system", "content": system},
@@ -406,6 +512,7 @@ class DeepSeekClient:
                 messages=messages,
                 temperature=temperature,
                 response_format={"type": "json_object"},
+                timeout=self._request_timeout_seconds(),
             )
             content = response.choices[0].message.content
         except Exception as error:
@@ -416,6 +523,7 @@ class DeepSeekClient:
                     model=self.model,
                     messages=messages,
                     temperature=temperature,
+                    timeout=self._request_timeout_seconds(),
                 )
                 fallback_attempts = 1
                 degraded_reason = f"json mode unsupported: {type(error).__name__}"
@@ -424,7 +532,14 @@ class DeepSeekClient:
                 raise
         if content is None:
             raise LlmUnavailable("provider returned empty completion content")
-        return content, fallback_attempts, degraded_reason
+        prompt_tokens, completion_tokens = _usage_tokens(response)
+        return (
+            content,
+            fallback_attempts,
+            degraded_reason,
+            prompt_tokens,
+            completion_tokens,
+        )
 
 
 def client_factory_from_settings(settings: Settings) -> DeepSeekClient | None:
@@ -443,6 +558,15 @@ def _attr(obj: Any, name: str, default: Any = None) -> Any:
     return getattr(obj, name, default)
 
 
+def _usage_tokens(response: Any) -> tuple[int, int]:
+    """Read OpenAI-compatible token usage without assuming SDK object shape."""
+    usage = _attr(response, "usage")
+    return (
+        int(_attr(usage, "prompt_tokens", 0) or 0),
+        int(_attr(usage, "completion_tokens", 0) or 0),
+    )
+
+
 def _strip_code_fence(text: str) -> str:
     """Strip a leading/trailing `````` block from model content.
 
@@ -458,3 +582,111 @@ def _strip_code_fence(text: str) -> str:
             lines = lines[:-1]
         text = "\n".join(lines).strip()
     return text
+
+
+def _loads_json_with_safe_repairs(text: str) -> tuple[Any, int]:
+    """Parse JSON and repair only locally provable syntax omissions.
+
+    Some JSON-mode providers still emit prose values such as
+    ``"feedback":"突出"正式感""``.  ``json.loads`` reports the first prose
+    character after the premature quote as ``Expecting ',' delimiter``.  In
+    that exact shape, escaping the immediately preceding quote preserves the
+    original string value.  JSON-mode responses also occasionally omit the
+    comma before an otherwise complete next JSON value; a comma is inserted
+    only when the standard decoder can parse that complete value from the
+    error position and the preceding non-space character closes another value.
+    A duplicated adjacent closing delimiter may also be removed only at the
+    decoder's exact error position.  No repair invents fields or values.  All other malformed output
+    remains a hard parse failure and is retried by the provider loop.
+    """
+
+    candidate = text
+    repairs = 0
+    while True:
+        try:
+            return json.loads(candidate), repairs
+        except json.JSONDecodeError as error:
+            if repairs >= 8 or error.msg != "Expecting ',' delimiter":
+                raise
+            if error.pos >= len(candidate):
+                raise
+            if _looks_like_missing_value_comma(candidate, error.pos):
+                candidate = candidate[:error.pos] + "," + candidate[error.pos:]
+                repairs += 1
+                continue
+            if _looks_like_duplicate_closer(candidate, error.pos):
+                candidate = candidate[:error.pos] + candidate[error.pos + 1:]
+                repairs += 1
+                continue
+            if candidate[error.pos] in {'"', '}', ']', ',', ':'}:
+                raise
+            quote_index = candidate.rfind('"', 0, error.pos)
+            if quote_index < 0 or _is_escaped(candidate, quote_index):
+                raise
+            candidate = candidate[:quote_index] + '\\"' + candidate[quote_index + 1:]
+            repairs += 1
+
+
+def _looks_like_missing_value_comma(text: str, index: int) -> bool:
+    try:
+        _, consumed = json.JSONDecoder().raw_decode(text[index:])
+    except (json.JSONDecodeError, TypeError):
+        return False
+    if consumed <= 0:
+        return False
+    cursor = index - 1
+    while cursor >= 0 and text[cursor].isspace():
+        cursor -= 1
+    if cursor < 0:
+        return False
+    return text[cursor] in {'"', '}', ']'} or text[cursor].isdigit() or text[cursor] in {
+        'e', 'E', 'l',
+    }
+
+
+def _looks_like_duplicate_closer(text: str, index: int) -> bool:
+    if not 0 <= index < len(text) or text[index] not in {']', '}'}:
+        return False
+    previous = index - 1
+    while previous >= 0 and text[previous].isspace():
+        previous -= 1
+    if previous < 0 or text[previous] != text[index]:
+        return False
+    following = index + 1
+    while following < len(text) and text[following].isspace():
+        following += 1
+    return following == len(text) or text[following] in {',', ']', '}'}
+
+
+def _is_escaped(text: str, index: int) -> bool:
+    backslashes = 0
+    cursor = index - 1
+    while cursor >= 0 and text[cursor] == "\\":
+        backslashes += 1
+        cursor -= 1
+    return backslashes % 2 == 1
+
+
+def _json_error_signature(text: str, error: json.JSONDecodeError) -> str:
+    """Return structural characters only; never retain provider prose."""
+
+    def describe(index: int) -> str:
+        if not 0 <= index < len(text):
+            return "EOF"
+        char = text[index]
+        if char.isspace():
+            kind = "space"
+        elif char in '{}[],:"\\':
+            kind = f"syntax:{char}"
+        elif char.isdigit():
+            kind = "digit"
+        elif char.isascii() and char.isalpha():
+            kind = "ascii_letter"
+        else:
+            kind = "text"
+        return f"{kind}/U+{ord(char):04X}"
+
+    return (
+        f"parse_signature(pos={error.pos},prev={describe(error.pos - 1)},"
+        f"at={describe(error.pos)},next={describe(error.pos + 1)})"
+    )

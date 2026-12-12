@@ -68,6 +68,39 @@ class CatalogVectorStore:
             for (item_id, _), score in zip(pairs, scores, strict=True)
         }
 
+    def score_items_many(
+        self,
+        query_vectors,
+        allowed_item_ids: Sequence[str],
+    ) -> dict[str, tuple[float, ...]]:
+        """Score several normalized queries in one matrix multiplication."""
+        import numpy as np
+
+        queries = np.asarray(query_vectors, dtype=np.float32)
+        if queries.ndim != 2 or queries.shape[1] != self.dimension:
+            raise ValueError(
+                f"Expected query matrix (*, {self.dimension}), got {queries.shape}"
+            )
+        norms = np.linalg.norm(queries, axis=1, keepdims=True)
+        if np.any(norms <= 1e-12):
+            raise ValueError("Query vectors must be non-zero")
+        queries = queries / norms
+        pairs = [
+            (item_id, self.position_by_id[item_id])
+            for item_id in dict.fromkeys(allowed_item_ids)
+            if item_id in self.position_by_id
+        ]
+        if not pairs:
+            return {}
+        matrix = np.asarray(
+            self.embeddings[[position for _, position in pairs]],
+            dtype=np.float32,
+        )
+        scores = matrix @ queries.T
+        return {
+            item_id: tuple(float(value) for value in row)
+            for (item_id, _), row in zip(pairs, scores, strict=True)
+        }
 
 def normalize_relevance(scores: dict[str, float]) -> dict[str, float]:
     """Scale a slot-local score distribution to an interpretable 0-100 range."""

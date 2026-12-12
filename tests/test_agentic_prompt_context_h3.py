@@ -150,7 +150,12 @@ def test_wardrobe_segment_stays_tiny() -> None:
 def test_layered_preferences_from_retriever_render_in_order() -> None:
     state = _full_state()
     state["raw_preferences"] = [
-        _pref(lifecycle="short_term", confidence=0.5, value="休闲"),
+        _pref(
+            lifecycle="short_term",
+            confidence=0.5,
+            value="休闲",
+            source="explicit_statement",
+        ),
         _pref(value="黑色"),
         _pref(polarity="negative", confidence=0.8, value="运动鞋"),
     ]

@@ -36,9 +36,6 @@ from styleforge.agentic.context.grounding import (
     update_thread_grounding,
 )
 from styleforge.agentic.context.prompt_assembler import PromptAssembler, _format_grounding
-from styleforge.agentic.environment import Draft, Environment
-from styleforge.agentic.graph.main import build_h2a_main_graph
-from styleforge.agentic.runtime.agent_runtime import AgentRuntime
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
 from styleforge.agentic.tools.local_tools import (
     AGENT_STYLIST,
@@ -46,12 +43,10 @@ from styleforge.agentic.tools.local_tools import (
     CAP_WEB_SEARCH,
     register_local_tools,
 )
-from styleforge.models.agentic_contract import EnvironmentFacts, OutfitSnapshot
 from styleforge.models.task import TaskExecutionInput
 from styleforge.tools.weather.schemas import DeviceLocationContext
 
 from tests.helpers import make_item
-from tests.llm.fake_llm import FakeLlm
 
 _INSTRUCTIONS = Path(__file__).resolve().parent.parent / "apps/api/styleforge/agentic/instructions"
 _TODAY = date(2026, 8, 19)
@@ -93,6 +88,27 @@ def test_local_commute_is_not_treated_as_missing_event_grounding() -> None:
     assert ctx.decision == GroundingDecision.READY
     assert ctx.missing == []
     assert ctx.reason == "no_event_context"
+
+
+def test_generic_travel_style_request_does_not_force_external_research() -> None:
+    ctx = _resolver(default_location="上海").resolve(
+        "三天城市旅行，请给我适合步行的搭配",
+        capabilities=frozenset({CAP_WEB_SEARCH, CAP_WEATHER}),
+    )
+
+    assert ctx.decision == GroundingDecision.READY
+    assert ctx.missing == []
+    assert ctx.reason == "no_event_context"
+
+
+def test_dated_destination_trip_remains_grounding_sensitive() -> None:
+    ctx = _resolver().resolve(
+        "下周去北京旅行怎么穿",
+        capabilities=frozenset({CAP_WEB_SEARCH, CAP_WEATHER}),
+    )
+
+    assert ctx.decision == GroundingDecision.READY
+    assert ctx.reason == "fully_grounded"
 
 
 def test_unknown_latin_travel_target_searches_before_guessing() -> None:
@@ -159,7 +175,38 @@ def test_event_noun_is_never_a_destination() -> None:
     # "去婚礼的" is an activity, not a place — no false has_destination.
     ctx = _resolver().resolve("帮我搭一套去婚礼的", capabilities=frozenset({CAP_WEATHER}))
     assert ctx.destination_city is None
-    assert ctx.decision == GroundingDecision.NEED_USER
+    assert ctx.decision == GroundingDecision.READY
+    assert ctx.missing == []
+
+
+def test_generic_evening_wedding_does_not_require_unresolvable_event_search() -> None:
+    ctx = _resolver().resolve(
+        "参加傍晚婚礼，给我三套完整造型",
+        capabilities=frozenset({CAP_WEB_SEARCH, CAP_WEATHER}),
+    )
+
+    assert ctx.activity == "参加婚礼"
+    assert ctx.decision == GroundingDecision.READY
+    assert ctx.reason == "no_event_context"
+
+
+def test_current_turn_generic_conference_in_thread_does_not_trigger_research() -> None:
+    thread = update_thread_grounding(
+        {},
+        "参加行业会议，要从早到晚活动，请给我三套商务穿搭",
+        now=_NOW,
+    )
+
+    ctx = _resolver(default_location="上海").resolve(
+        "参加行业会议，要从早到晚活动，请给我三套商务穿搭",
+        thread_context={"thread_grounding": thread},
+        capabilities=frozenset({CAP_WEB_SEARCH, CAP_WEATHER}),
+    )
+
+    assert thread["activity"] == "参加会议"
+    assert ctx.decision == GroundingDecision.READY
+    assert ctx.reason == "no_event_context"
+    assert ctx.missing == []
 
 
 def test_weather_missing_never_forces_search_first_without_location() -> None:
@@ -268,109 +315,6 @@ def test_thread_grounding_prompt_render() -> None:
 
 
 # ── Main-Graph clarification_node writes pending_field ──────────────────────
-
-def _runtime(llm: FakeLlm) -> AgentRuntime:
-    items = [
-        make_item("top-1", "top", "白衬衫", "white"),
-        make_item("pants-1", "pants", "黑西裤", "black"),
-    ]
-    env = Environment(connection=None, wardrobe_items=items, facts=EnvironmentFacts())
-    registry = CapabilityRegistry()
-    register_local_tools(registry, env)
-    return AgentRuntime(
-        llm=llm,
-        registry=registry,
-        instructions_root=_INSTRUCTIONS,
-        runtime_capabilities=frozenset(),
-    )
-
-
-def _base_draft() -> Draft:
-    return Draft(outfit=OutfitSnapshot(outfit_id="draft", item_ids=[], items=[]), layers={})
-
-
-class _FakeEnvironment:
-    def check_environment(self, draft: Any) -> Any:
-        return type("R", (), {"valid": True, "issues": []})()
-
-
-def test_clarification_node_writes_pending_field() -> None:
-    llm = FakeLlm(
-        [
-            {
-                "decision_summary": "问城市",
-                "goal": "看剧穿搭",
-                "need_user": True,
-                "clarification": {"question": "你准备在哪个城市看？", "reason": "缺地点"},
-            }
-        ]
-    )
-    graph = build_h2a_main_graph(_runtime(llm), environment=_FakeEnvironment(), target_candidates=3)
-    out = graph.invoke(
-        {
-            "run_id": "r",
-            "request": "下半年去看风声音乐剧怎么穿",
-            "base_draft": _base_draft(),
-            "thread_context": {
-                "current_outfit_id": "",
-                "current_item_ids": [],
-                "thread_grounding": {"activity": "观看《风声》"},
-            },
-        }
-    )
-    assert out["status"] == "needs_clarification"
-    assert out["clarification_question"] == "你准备在哪个城市看？"
-    assert out["thread_context"]["thread_grounding"]["pending_field"] == "destination_city"
-
-
-def test_clarification_node_date_question_pending_field() -> None:
-    llm = FakeLlm(
-        [
-            {
-                "decision_summary": "问时间",
-                "goal": "看剧穿搭",
-                "need_user": True,
-                "clarification": {"question": "打算什么时候去？", "reason": "缺日期"},
-            }
-        ]
-    )
-    graph = build_h2a_main_graph(_runtime(llm), environment=_FakeEnvironment(), target_candidates=3)
-    out = graph.invoke(
-        {"run_id": "r", "request": "看音乐剧穿什么", "base_draft": _base_draft()}
-    )
-    assert out["status"] == "needs_clarification"
-    assert out["thread_context"]["thread_grounding"]["pending_field"] == "date"
-
-
-def test_clarification_node_non_grounding_question_keeps_none() -> None:
-    llm = FakeLlm(
-        [
-            {
-                "decision_summary": "问别的",
-                "goal": "搭配",
-                "need_user": True,
-                "clarification": {"question": "想换双什么鞋？", "reason": "缺信息"},
-            }
-        ]
-    )
-    graph = build_h2a_main_graph(_runtime(llm), environment=_FakeEnvironment(), target_candidates=3)
-    out = graph.invoke(
-        {
-            "run_id": "r",
-            "request": "帮我搭一套",
-            "base_draft": _base_draft(),
-            "thread_context": {
-                "current_outfit_id": "",
-                "current_item_ids": [],
-                "thread_grounding": {},
-            },
-        }
-    )
-    assert out["status"] == "needs_clarification"
-    assert out["thread_context"]["thread_grounding"].get("pending_field") is None
-
-
-# ── prompt-level: 【环境定位】 C-layer section ──────────────────────────────
 
 def test_format_grounding_renders_decision() -> None:
     ctx = _resolver().resolve(

@@ -1,0 +1,3019 @@
+{
+  "schema_version": "styleforge.wardrobe-quality-benchmark.v2",
+  "protocol": "p-outfit-current-compatibility-v1",
+  "description": "Current B3 execution on the frozen 100-case P-Outfit requests, 570-item union wardrobe, original 60-point judge threshold, and original complete-outfit hard constraint.",
+  "source": {
+    "path": "evals\\cases\\p_outfit.json",
+    "sha256": "79990670fc77c1d9a5924fa99c385673a8ad1044d50307d6c42b053c61d1b279",
+    "case_count": 100
+  },
+  "score_dimensions": [
+    "request_relevance",
+    "request_specificity",
+    "outfit_coordination",
+    "wearability",
+    "freshness"
+  ],
+  "cases": [
+    {
+      "id": "poutfit-0001",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套婚礼穿搭，正式、花卉、蕾丝、棕色，以连衣裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0002",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套休闲穿搭，放松、长款、灰色，以连衣裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0003",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套度假穿搭，休闲、牛仔、蕾丝、黄色，以连衣裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0004",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套盛夏造型，清爽、花卉、皮革、紫色是重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0005",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套婚礼穿搭，正式、丝质、皮革，以连衣裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0006",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，花卉、蕾丝、粉色，主打连衣裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0007",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，丝质、天鹅绒、黑色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0008",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套盛夏穿搭，清爽、牛仔、皮革、黑色，以上衣和短裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0009",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，皮革是重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0010",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为冬日准备一套穿搭，温暖、皮革、针织、黑色，主打连衣裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0011",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为度假准备一套穿搭，休闲、花卉、皮革、藏蓝，主打连衣裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0012",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，蕾丝、酒红，以连衣裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0013",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套休闲造型，放松、皮革、时尚、黑色是重点，单品围绕上衣和半身裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0014",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套晚宴穿搭，正式、宽松、高腰、黑色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0015",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，蕾丝、皮革、黑色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0016",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为约会准备一套穿搭，精致、丝质、花卉、白色，主打上衣和半身裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0017",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以连衣裙为核心，风格走花卉、迷你、米色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0018",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套度假穿搭，休闲、丝质、皮革、米色，以上衣和短裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0019",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套职场造型，正式、针织、短款、米色是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0020",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套盛夏穿搭，清爽、蕾丝、雪纺、蓝色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0021",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，蕾丝是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0022",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套职场造型，正式、皮革、短款是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0023",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套休闲造型，放松、复古、街头、白色是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0024",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合度假的穿搭，以连衣裙为核心，风格走休闲、皮革、酒红，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0025",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，牛仔、皮革、黑色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0026",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合约会的穿搭，以上衣和短裤为核心，风格走精致、牛仔、皮革、白色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0027",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，丝质、皮革、黑色，主打上衣和半身裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0028",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套晚宴造型，正式、皮革、黑色是重点，单品围绕上衣和半身裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0029",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套职场穿搭，正式、花卉、蕾丝、黑色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0030",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套职场造型，正式、丝质、皮革、酒红是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0031",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，花卉、牛仔、酒红，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0032",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，主打酒红色，以连体裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0033",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以上衣和长裤为核心，风格走极简、时尚，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0034",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套运动造型，活力、皮革、运动是重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0035",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，皮革、酒红，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0036",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以上衣和长裤为核心，风格走牛仔、短款、酒红，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0037",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套秋日穿搭，温柔、蕾丝、天鹅绒、黑色，以连衣裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0038",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以连衣裙为核心，风格走蕾丝、皮革、酒红，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0039",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套度假穿搭，休闲、短款、白色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0040",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以连衣裙为核心，主打蕾丝，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0041",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套晚宴造型，正式、丝质、牛仔、白色是重点，单品围绕上衣和半身裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0042",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套约会造型，精致、刺绣、皮革、白色是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0043",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合度假的穿搭，以上衣和短裤为核心，风格走休闲、刺绣、蕾丝、黑色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0044",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为休闲准备一套穿搭，放松、丝质、皮革、酒红，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0045",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为职场准备一套穿搭，正式、长款、白色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0046",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套晚宴造型，正式、皮革、针织、粉色是重点，单品围绕上衣和半身裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0047",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为冬日准备一套穿搭，温暖、蕾丝、短款、白色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0048",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，丝质、刺绣、黑色是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0049",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，天鹅绒、皮革、黑色，以上衣和半身裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0050",
+      "split": "validation",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合约会的穿搭，以上衣和长裤为核心，风格走精致、花卉、刺绣、酒红，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0051",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，迷你裙长为重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0052",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，皮革、华丽、黑色是重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0053",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，黑色是重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0054",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，高腰、短款、白色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0055",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为职场准备一套穿搭，正式、蕾丝、天鹅绒，主打连衣裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0056",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为晚宴准备一套穿搭，正式、皮革、白色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0057",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，蕾丝、绿色，主打连衣裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0058",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套晚宴穿搭，正式、高腰、酒红，以上衣和短裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0059",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套冬日穿搭，温暖、皮革、针织，以上衣和半身裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0060",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以上衣和长裤为核心，风格走丝质、花卉、白色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0061",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合职场的穿搭，以上衣和长裤为核心，风格走正式、蕾丝、针织、黑色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0062",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，牛仔、皮革、黑色是重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0063",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，蕾丝、皮革、粉色，主打上衣和半身裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0064",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，皮革、针织，主打连衣裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0065",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以上衣和半身裙为核心，风格走牛仔、蕾丝、白色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0066",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以上衣和长裤为核心，风格走皮革、华丽、黑色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0067",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合婚礼的穿搭，以连衣裙为核心，风格走正式、亮片、中长、黑色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0068",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套晚宴造型，正式、皮革、时尚、黑色是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0069",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套婚礼穿搭，正式、皮革、宽松、黑色，以上衣和半身裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0070",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套晚宴造型，正式、皮革、黑色是重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0071",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套婚礼穿搭，正式、花卉、皮革、米色，以上衣和半身裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0072",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为晚宴准备一套穿搭，正式、短款、时尚、黑色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0073",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套晚宴造型，正式、皮革、时尚、黑色是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0074",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合度假的穿搭，以连衣裙为核心，风格走休闲、蕾丝、针织、白色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0075",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合度假的穿搭，以上衣和半身裙为核心，风格走休闲、刺绣、皮革、黑色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0076",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，牛仔、黑色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0077",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合派对的穿搭，以上衣和半身裙为核心，风格走时髦、皮革、短款、黑色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0078",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，皮革、针织、黑色，以上衣和半身裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0079",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，蕾丝、天鹅绒、黑色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0080",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套婚礼造型，正式、花卉、皮革、绿色是重点，单品围绕连衣裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0081",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，耐看，以连衣裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0082",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套秋日穿搭，温柔、丝质、针织、棕色，以上衣和半身裙为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0083",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为度假准备一套穿搭，休闲、长款、极简、黑色，主打套装，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0084",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合度假的穿搭，以上衣和短裤为核心，风格走休闲、花卉、短款、白色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0085",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套秋日穿搭，温柔、丝质、针织、米色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0086",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，皮革、针织、酒红，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0087",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套职场穿搭，正式、皮革、米色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0088",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，牛仔、蕾丝是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0089",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合度假的穿搭，以上衣和长裤为核心，风格走休闲、花卉、牛仔、米色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0090",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套日常穿搭，牛仔、蕾丝、黑色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0091",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，蕾丝、针织、白色是重点，单品围绕上衣和半身裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0092",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合约会的穿搭，以上衣和长裤为核心，风格走精致、牛仔、短款、白色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0093",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合职场的穿搭，以上衣和长裤为核心，风格走正式、花卉、刺绣、藏蓝，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0094",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为盛夏准备一套穿搭，清爽、高腰、黑色，主打上衣和短裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0095",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套休闲造型，放松、牛仔、蕾丝、黑色是重点，单品围绕上衣和长裤，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0096",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "帮我搭一套日常造型，丝质、花卉、黑色是重点，单品围绕上衣和半身裙，整体协调完整。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0097",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "请推荐一套休闲穿搭，放松、牛仔、白色，以上衣和长裤为主体，搭配合适鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0098",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为日常准备一套穿搭，蕾丝、宽松、黑色，主打连衣裙，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0099",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "想要一套适合日常的穿搭，以上衣和长裤为核心，风格走亮片、黑色，整套配齐鞋履。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    },
+    {
+      "id": "poutfit-0100",
+      "split": "holdout",
+      "evaluation_group": "core",
+      "fixture": "p_outfit_all",
+      "request": "我想为度假准备一套穿搭，休闲、皮革、黑色，主打上衣和长裤，配好鞋子。",
+      "expected_route": "outfit_recommend",
+      "expected_status": "completed",
+      "execution_modes": [
+        "configured"
+      ],
+      "requested_task_type": "outfit_recommend",
+      "required_slot_alternatives": [
+        [
+          "top",
+          "bottom",
+          "footwear"
+        ],
+        [
+          "one_piece",
+          "footwear"
+        ]
+      ],
+      "min_outfit_count": 1,
+      "max_results": 3,
+      "min_judge_overall": 60.0,
+      "max_duration_ms": 180000,
+      "max_llm_calls": 10,
+      "quality_track": "primary"
+    }
+  ]
+}

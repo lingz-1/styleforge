@@ -106,7 +106,7 @@ def assert_wardrobe_page(page: Page, user_id: str) -> None:
 
 def execute_recommendation(page: Page, context: BrowserContext, user_id: str) -> dict:
     page.goto(f"{WEB_ROOT}/recommend", wait_until="networkidle")
-    expect(page.get_by_role("heading", name="把需求交给三位造型 Agent")).to_be_visible()
+    expect(page.get_by_role("heading", name="把需求交给造型 Agent 工作流")).to_be_visible()
     expect(page.locator('input[aria-label="用户 ID"]')).to_have_value(user_id)
 
     prompt = "请用白色衬衫、蓝色长裤和黑色皮鞋搭一套日常通勤穿搭"
@@ -117,7 +117,7 @@ def execute_recommendation(page: Page, context: BrowserContext, user_id: str) ->
         and response.request.method == "POST",
         timeout=120_000,
     ) as response_info:
-        page.get_by_role("button", name="让三位 Agent 处理").click()
+        page.get_by_role("button", name="让 Agent 工作流处理").click()
     response = response_info.value
     require(response.status == 200, f"Task execution failed: HTTP {response.status}")
     payload = response.json()
@@ -186,7 +186,7 @@ def assert_diagnostics_rendering(context: BrowserContext, payload: dict) -> None
     try:
         page.goto(f"{WEB_ROOT}/recommend", wait_until="networkidle")
         page.locator('textarea[placeholder^="例如"]').fill("验证检索诊断展示")
-        page.get_by_role("button", name="让三位 Agent 处理").click()
+        page.get_by_role("button", name="让 Agent 工作流处理").click()
         expect(page.get_by_text("衣橱检索", exact=True)).to_be_visible()
         expect(page.get_by_text("2 次 · 语义+关键词 · 18.5 ms", exact=True)).to_be_visible()
         expect(page.get_by_text("语义检索正常", exact=True)).to_be_visible()

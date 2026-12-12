@@ -165,6 +165,20 @@ def update_thread_preferences(
     """
     current = {key: list(prev.get(key) or []) for key in ("preferences", "constraints", "style_adjustments")}
     parsed = parse_thread_preferences(request)
+    # A new explicit value for an attribute replaces older thread state for
+    # that attribute. Multiple values stated in the same turn are retained.
+    touched_attributes = {
+        str(entry.get("attribute") or "")
+        for entries in parsed.values()
+        for entry in entries
+        if entry.get("attribute")
+    }
+    if touched_attributes:
+        for bucket in current:
+            current[bucket] = [
+                entry for entry in current[bucket]
+                if str(entry.get("attribute") or "") not in touched_attributes
+            ]
     for bucket, entries in parsed.items():
         for entry in entries:
             key = (entry["attribute"], entry["value"])

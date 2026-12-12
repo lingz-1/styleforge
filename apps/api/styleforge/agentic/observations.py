@@ -1,8 +1,7 @@
-"""Tool observation formatters shared by the Agentic loop and the Harness.
+"""Tool observation formatters shared by the bounded Agent workflow.
 
-Extracted verbatim from ``agent.py`` so the legacy loop and the new
-CapabilityRegistry handlers normalise the same facts to the same bounded
-observation strings. Facts stay facts — an unavailable search / skill /
+CapabilityRegistry handlers normalise facts to bounded observation strings.
+Facts stay facts — an unavailable search / skill /
 weather result is formatted as a fact the Agent works around, never a crash.
 """
 
@@ -10,6 +9,7 @@ from __future__ import annotations
 
 from styleforge.models.agentic_contract import OutfitSnapshot, SkillResult, WebSearchResult
 from styleforge.tools.weather.schemas import WeatherFacts
+from styleforge.services.item_evidence import item_fact_text
 
 MAX_OBSERVATION_CHARS = 2000
 
@@ -18,8 +18,7 @@ def outfit_text(outfit: OutfitSnapshot | None) -> str:
     if outfit is None:
         return "（无）"
     items = [
-        f"{item.item_id}({item.item_type or '?'}/{item.color or '?'}"
-        f"/features={','.join(item.features) or '-'})"
+        item_fact_text(item, description_limit=180)
         for item in outfit.items
     ]
     if not items:

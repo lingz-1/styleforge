@@ -1,0 +1,65 @@
+{
+  "schema_version": "styleforge.benchmark-v1.fairness-protocol.v1",
+  "role": "optional_secondary_ablation_only",
+  "architectures": {
+    "B2": "retrieval_plus_single_llm",
+    "B3": "bounded_multi_agent"
+  },
+  "shared_inputs": [
+    "case_spec",
+    "closet_snapshot",
+    "visual_facts",
+    "long_term_preferences",
+    "user_simulator_policy",
+    "oracle",
+    "judge_version"
+  ],
+  "experiments": {
+    "controlled_evidence": {
+      "purpose": "isolate planning_generation_and_review_quality",
+      "evidence_input": "same_frozen_evidence_bundle",
+      "retrieval_variance": false,
+      "tool_observations": "precomputed_and_identical",
+      "reported_separately": true
+    },
+    "autonomous_e2e": {
+      "purpose": "measure_real_business_completion_tools_state_and_cost",
+      "evidence_input": "same_data_and_tool_interfaces",
+      "retrieval_variance": true,
+      "tool_observations": "architecture_selected",
+      "reported_separately": true
+    }
+  },
+  "tool_policy_rules": [
+    "policies_specify_business_required_operations_permissions_and_safety_budgets",
+    "policies_must_not_require_agent_names_or_internal_nodes",
+    "multiple_valid_tool_paths_are_allowed",
+    "side_effecting_operations_must_be_idempotent_or_exactly_once",
+    "read_only_reexecution_requires_a_traced_reason"
+  ],
+  "resource_reporting": {
+    "production_configuration_comparison": true,
+    "budget_matched_sensitivity_analysis": true,
+    "report_model_calls": true,
+    "report_tokens": true,
+    "report_wall_time": true,
+    "report_tool_calls": true,
+    "report_failed_and_retry_costs": true
+  },
+  "common_business_success_excludes": [
+    "agent_count",
+    "specific_agent_order",
+    "internal_node_names",
+    "architecture_specific_checkpoint_presence"
+  ],
+  "architecture_internal_recovery": {
+    "reported_in": "agent_engineering_table",
+    "eligible_architectures_only": true,
+    "excluded_from_cross_architecture_business_success": true
+  },
+  "randomization": {
+    "seed_recorded": true,
+    "architecture_execution_order_randomized": true,
+    "human_and_judge_candidate_order_randomized": true
+  }
+}

@@ -22,7 +22,7 @@ from styleforge.common.observability import observability
 
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 16
 
 
 class SqliteLikeRow(dict):
@@ -154,6 +154,29 @@ ON catalog_items (main_category);
 
 CREATE INDEX IF NOT EXISTS idx_catalog_color
 ON catalog_items (color);
+
+CREATE TABLE IF NOT EXISTS catalog_vision_analyses (
+    item_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL CHECK (
+        status IN ('pending', 'running', 'completed', 'failed')
+    ),
+    image_sha256 TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    prompt_version TEXT NOT NULL DEFAULT '',
+    attributes_json TEXT NOT NULL DEFAULT '{}',
+    confidence REAL NOT NULL DEFAULT 0 CHECK (confidence >= 0 AND confidence <= 1),
+    attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+    latency_ms REAL NOT NULL DEFAULT 0 CHECK (latency_ms >= 0),
+    error_code TEXT NOT NULL DEFAULT '',
+    error_message TEXT NOT NULL DEFAULT '',
+    started_at TEXT,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT,
+    FOREIGN KEY (item_id) REFERENCES catalog_items(item_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_vision_status
+ON catalog_vision_analyses (status, updated_at);
 
 CREATE TABLE IF NOT EXISTS catalog_item_images (
     item_id TEXT NOT NULL,
@@ -444,11 +467,13 @@ CREATE TABLE IF NOT EXISTS task_runs (
         )
     ),
     request TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL CHECK (
         status IN ('running', 'completed', 'infeasible', 'needs_clarification', 'failed')
     ),
     context_pack_json TEXT NOT NULL DEFAULT '{}',
     result_json TEXT,
+    response_json TEXT,
     diagnostics_json TEXT NOT NULL DEFAULT '{}',
     error_message TEXT,
     created_at TEXT NOT NULL,
@@ -458,10 +483,15 @@ CREATE TABLE IF NOT EXISTS task_runs (
 CREATE INDEX IF NOT EXISTS idx_task_runs_user_created
 ON task_runs (user_id, created_at DESC);
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_task_runs_user_idempotency
+ON task_runs (user_id, idempotency_key)
+WHERE idempotency_key <> '';
+
 CREATE TABLE IF NOT EXISTS chat_sessions (
     session_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
     title TEXT NOT NULL DEFAULT '',
+    context_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -590,6 +620,18 @@ def initialize_database(dsn: str) -> None:
         connection.execute(
             "ALTER TABLE IF EXISTS task_runs "
             "ADD COLUMN IF NOT EXISTS diagnostics_json TEXT NOT NULL DEFAULT '{}'"
+        )
+        connection.execute(
+            "ALTER TABLE IF EXISTS task_runs "
+            "ADD COLUMN IF NOT EXISTS idempotency_key TEXT NOT NULL DEFAULT ''"
+        )
+        connection.execute(
+            "ALTER TABLE IF EXISTS task_runs "
+            "ADD COLUMN IF NOT EXISTS response_json TEXT"
+        )
+        connection.execute(
+            "ALTER TABLE IF EXISTS chat_sessions "
+            "ADD COLUMN IF NOT EXISTS context_json TEXT NOT NULL DEFAULT '{}'"
         )
         connection.execute(
             "ALTER TABLE IF EXISTS personal_item_embeddings "

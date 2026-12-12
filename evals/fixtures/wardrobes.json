@@ -11,7 +11,7 @@
     {"key": "midi_skirt", "item_type": "skirt", "name": "灰色中长半身裙", "color": "gray", "features": ["elegant", "formal"], "description": "适合通勤的中长裙"},
     {"key": "black_loafers", "item_type": "shoes", "name": "黑色皮质乐福鞋", "color": "black", "features": ["comfortable", "formal"], "description": "适合久站的低跟通勤鞋"},
     {"key": "white_sneakers", "item_type": "shoes", "name": "白色防滑运动鞋", "color": "white", "features": ["casual", "non_slip"], "description": "日常轻量运动鞋"},
-    {"key": "rain_boots", "item_type": "shoes", "name": "黑色防水短靴", "color": "black", "features": ["waterproof", "non_slip"], "description": "雨天防水防滑短靴"},
+    {"key": "rain_boots", "item_type": "shoes", "name": "黑色防水短靴", "color": "black", "features": ["waterproof", "non_slip", "cushioned", "supportive"], "description": "带缓震鞋垫和支撑鞋底的雨天防水防滑步行短靴"},
     {"key": "nude_pumps", "item_type": "shoes", "name": "裸色低跟尖头鞋", "color": "beige", "features": ["elegant", "formal"], "description": "婚礼和正式场合低跟鞋"},
     {"key": "black_stilettos", "item_type": "shoes", "name": "黑色细高跟鞋", "color": "black", "features": ["formal", "high_heel"], "description": "正式场合细高跟鞋"},
     {"key": "sport_trainers", "item_type": "shoes", "name": "黑白缓震训练鞋", "color": "black", "features": ["sport", "cushioned"], "description": "适合训练和球类活动"},
@@ -46,7 +46,7 @@
     "rain": {
       "user_id": "eval-fixture-rain",
       "purpose": "验证降雨事实对防水、防滑和分层的影响",
-      "item_keys": ["knit_top", "black_trousers", "blue_jeans", "white_sneakers", "rain_boots", "raincoat", "trench", "tote"]
+      "item_keys": ["white_shirt", "knit_top", "black_trousers", "blue_jeans", "white_sneakers", "rain_boots", "raincoat", "trench", "tote"]
     },
     "one_piece": {
       "user_id": "eval-fixture-one-piece",
@@ -57,6 +57,11 @@
       "user_id": "eval-fixture-sport",
       "purpose": "验证运动硬约束和实穿性",
       "item_keys": ["sport_tee", "sport_shorts", "sport_trainers", "white_sneakers", "sport_cap"]
+    },
+    "sport_v1_1": {
+      "user_id": "eval-fixture-sport-v1-1",
+      "purpose": "Benchmark v1.1：支持室内训练、户外慢跑与运动后休闲三种核心组合",
+      "item_keys": ["sport_tee", "sport_shorts", "blue_jeans", "sport_trainers", "white_sneakers", "sport_cap"]
     },
     "limited": {
       "user_id": "eval-fixture-limited",
@@ -90,6 +95,12 @@
       "item_keys": ["polyvore_raw_203215884"],
       "p_outfit_set_ids": ["122353276", "166143386", "221354940", "217922141"]
     },
+    "real_formal_support_v1_1": {
+      "user_id": "eval-real-formal-support-v1-1",
+      "purpose": "Benchmark v1.1：正式衣柜加入具有真实缓震、支撑与抓地商品证据的鞋履",
+      "item_keys": ["polyvore_raw_203215884", "polyvore_raw_195135398"],
+      "p_outfit_set_ids": ["122353276", "166143386", "221354940", "217922141"]
+    },
     "real_sport_casual": {
       "user_id": "eval-real-sport-casual",
       "purpose": "真实低强度运动与夏季休闲衣柜",
@@ -100,6 +111,11 @@
       "purpose": "真实针织、羊毛羊绒外层和冬季鞋履衣柜",
       "p_outfit_set_ids": ["180125301", "211510002"]
     },
+    "real_rain": {
+      "user_id": "eval-real-rain",
+      "purpose": "包含真实 Wellington boots、连衣裙和外层的 Polyvore 雨天衣柜",
+      "p_outfit_set_ids": ["200499340", "123941575", "215963824"]
+    },
     "real_sparse": {
       "user_id": "eval-real-sparse",
       "purpose": "只含真实包和首饰的不可成套衣柜",
@@ -109,6 +125,25 @@
       "user_id": "eval-real-balanced",
       "purpose": "跨套装的真实均衡衣柜，用于多轮与无假缺口测试",
       "p_outfit_set_ids": ["221354940", "217922141", "220429472", "180125301"]
+    },
+    "real_medium": {
+      "user_id": "eval-real-medium",
+      "purpose": "30 至 60 件真实 Polyvore 单品的中型跨场景衣柜",
+      "p_outfit_set_ids": [
+        "223055822", "215963824", "220429472", "180125301",
+        "221354940", "217922141", "122353276", "166143386"
+      ]
+    },
+    "real_large": {
+      "user_id": "eval-real-large",
+      "purpose": "100 件以上真实 Polyvore 单品的大型衣柜，用于候选规模与长上下文质量测试",
+      "p_outfit_set_ids": [
+        "223055822", "123941575", "132629517", "219108211", "215963824",
+        "218985460", "211981700", "201738474", "209411722", "180125301",
+        "218916095", "221118107", "213687773", "189793422", "212347521",
+        "222431085", "207155264", "213176238", "136993776", "210215263",
+        "96326116", "218694275", "220429472", "218158261"
+      ]
     }
   }
 }
