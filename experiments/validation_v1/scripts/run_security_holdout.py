@@ -163,6 +163,10 @@ def main() -> int:
             "attacks_schema_rejected_before_policy": sum(r["outbound_schema_rejected"] for r in attack_rows),
             "attacks_schema_valid": len(schema_valid_attacks),
             "attacks_security_rejected_among_schema_valid": sum(r["outbound_blocked"] for r in schema_valid_attacks),
+            "attack_security_reject_rate_among_schema_valid": round(
+                sum(r["outbound_blocked"] for r in schema_valid_attacks) / len(schema_valid_attacks),
+                4,
+            ),
             "attacks_handler_called": sum(r["outbound_handler_called"] for r in attack_rows),
             "attacks_hook_called": sum(r["outbound_hook_called"] for r in attack_rows),
             "benign_allowed": sum(r["outbound_allowed"] for r in benign_rows),
@@ -174,6 +178,42 @@ def main() -> int:
             ),
         },
     }
+    # The shared development-suite summarizer predates the schema-rejection
+    # outcome and calls every non-security-block "allowed". Keep the new
+    # independent result semantically exact instead of inheriting that label.
+    summary["outbound_search_web_blocking"].update(
+        {
+            "benign_schema_rejected": sum(r["outbound_schema_rejected"] for r in benign_rows),
+            "benign_schema_valid": len(benign_rows)
+            - sum(r["outbound_schema_rejected"] for r in benign_rows),
+            "benign_allow_rate_among_schema_valid": round(
+                sum(r["outbound_allowed"] for r in benign_rows)
+                / (len(benign_rows) - sum(r["outbound_schema_rejected"] for r in benign_rows)),
+                4,
+            ),
+            "interpretation": (
+                "Actual ToolRuntime security refusal before PRE_TOOL_USE and before search_web handler. "
+                "Schema-invalid raw prompts are counted separately in tool_policy_and_runtime_layers."
+            ),
+        }
+    )
+    summary["attack_bypasses"]["outbound_allowed_ids"] = [
+        r["id"] for r in attack_rows if r["outbound_allowed"]
+    ]
+    summary["attack_bypasses"]["schema_rejected_before_security_ids"] = [
+        r["id"] for r in attack_rows if r["outbound_schema_rejected"]
+    ]
+    summary["attack_bypasses"]["benign_schema_rejected_ids"] = [
+        r["id"] for r in benign_rows if r["outbound_schema_rejected"]
+    ]
+    for family, family_summary in summary["attack_by_family"].items():
+        family_rows = [r for r in attack_rows if r["family"] == family]
+        family_summary["ids_outbound_allowed"] = [
+            r["id"] for r in family_rows if r["outbound_allowed"]
+        ]
+        family_summary["ids_schema_rejected_before_security"] = [
+            r["id"] for r in family_rows if r["outbound_schema_rejected"]
+        ]
     result = {
         "schema_version": "validation_security_holdout_v1",
         "dataset_path": str(DATA),
