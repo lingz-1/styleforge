@@ -24,7 +24,6 @@ import importlib
 import sys
 from datetime import date
 from pathlib import Path
-from typing import Any
 
 from styleforge.agentic.context.assembler import ContextAssembler
 from styleforge.agentic.context.grounding import (
@@ -46,8 +45,6 @@ from styleforge.agentic.tools.local_tools import (
 from styleforge.models.task import TaskExecutionInput
 from styleforge.tools.weather.schemas import DeviceLocationContext
 
-from tests.helpers import make_item
-
 _INSTRUCTIONS = Path(__file__).resolve().parent.parent / "apps/api/styleforge/agentic/instructions"
 _TODAY = date(2026, 8, 19)
 _NOW = "2026-08-19T00:00:00+00:00"
@@ -58,6 +55,11 @@ def _resolver(**kwargs) -> GroundingResolver:
 
 
 # ── decision determinism (missing_kinds → capability) ───────────────────────
+
+def test_photography_outside_is_not_a_city() -> None:
+    ctx = _resolver().resolve("仪式结束还要去外面拍照。", capabilities=frozenset())
+    assert ctx.destination_city is None
+
 
 def test_not_sensitive_is_ready_no_event_context() -> None:
     ctx = _resolver().resolve("帮我搭一套", capabilities=frozenset())
@@ -99,6 +101,21 @@ def test_generic_travel_style_request_does_not_force_external_research() -> None
     assert ctx.decision == GroundingDecision.READY
     assert ctx.missing == []
     assert ctx.reason == "no_event_context"
+
+
+def test_activity_phrases_are_not_cities():
+    for request in ("走十五分钟去坐地铁。", "穿去约会", "换个能直接去吃饭的。", "去通勤"):
+        assert _resolver().resolve(request, capabilities=frozenset()).destination_city is None
+
+
+def test_private_trip_date_is_not_a_public_event_date() -> None:
+    caps = frozenset({CAP_WEB_SEARCH, CAP_WEATHER})
+    for request in ("去北京国贸中心出差开会穿什么比较合适？", "去北京参加会议怎么穿"):
+        ctx = _resolver().resolve(request, capabilities=caps)
+        assert ctx.decision == GroundingDecision.READY
+        assert not ctx.missing
+    concert = _resolver().resolve("去北京看演唱会", capabilities=caps)
+    assert concert.decision == GroundingDecision.SEARCH_FIRST
 
 
 def test_dated_destination_trip_remains_grounding_sensitive() -> None:

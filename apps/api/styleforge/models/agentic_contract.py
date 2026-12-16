@@ -70,6 +70,7 @@ class ItemSnapshot(BaseModel):
     features: list[str] = Field(default_factory=list)
     feature_sources: dict[str, list[str]] = Field(default_factory=dict)
     visual_description: str = ""
+    color_conflict: bool = False
     structure: GarmentStructure | None = None  # forward ref; see §8 ontology
 
 

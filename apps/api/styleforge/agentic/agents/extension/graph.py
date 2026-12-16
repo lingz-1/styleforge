@@ -197,6 +197,8 @@ def build_extension_subgraph(runtime: AgentRuntime):
             return _envelope("PROTOCOL_ERROR", state.get("trace", []))
 
         if result.protocol_error is not None:
+            if result.error_code == "AGENT_BUDGET_EXHAUSTED":
+                return _envelope("PROTOCOL_ERROR", state.get("trace", []))
             return {
                 "trajectory_protocol_errors": state.get("trajectory_protocol_errors", 0) + 1,
                 "tool_observations": state.get("tool_observations", [])
@@ -356,6 +358,8 @@ def make_extension_closing(runtime: AgentRuntime):
                 "不抄写整张商品卡或重复 summary；完整示例每套 140 字内说明组合依据。"
                 "\n风格建议的 wardrobe_matches 每项必须包含已提供的 item_id 和原始 name，"
                 "可另写 usage 说明如何落地；不得仅写泛称、编造颜色或把知识条目的示例当成已有衣物。"
+                "遇到 color_conflict=true 时，目录与图像颜色不一致，按款式说明用法并提示核对实物，"
+                "不可依赖争议颜色配色。color_source=visual_inference 时颜色只代表图片推断。"
                 "principles 和 summary 必须回应本次请求及已确认偏好；"
                 "若 facts.style_outfit_structurally_possible=true，sample_outfits 必须返回 1–3 套"
                 "可直接执行的完整组合：连衣裙与鞋，或上装、下装与鞋；可加真实配饰，不能只罗列单品。"
@@ -379,6 +383,14 @@ def make_extension_closing(runtime: AgentRuntime):
                 "每套 reasoning 只写该套的具体依据与未知，不写最终序号或相对排名，最多 120 字。"
                 "summary 只概括用户目标和搭配思路，不列全部候选方向、套数或未审校结论。"
             )
+            recent = agent1.facts.get("recent_item_looks")
+            if recent:
+                system += ("\n同一单品近期已经展示的组合 ID 如下。保留指定单品，至少提出一套不同的核心组合，"
+                           "优先更换外套或下装，条件有限时解释复用原因。" + str(recent))
+        if task_type is TaskType.WARDROBE_GAP:
+            system += ("\n用日常口语直接回答现在要不要买、优先补什么。先给判断，再用具体衣物解释，"
+                       "不确定时给一个有条件的建议。避免全库、槽位、结构缺品等术语。"
+                       "不要把排表、逐件核对等分析任务交还用户。")
         base_user = guard.bundle.model_user_message
         user = base_user
         validation_failures: list[str] = []
@@ -583,7 +595,7 @@ def _item_advice_core_signature(
         for item_id in item_ids
         if str(item_id) == anchor_id
         or infer_slot(str(cards.get(str(item_id), {}).get("item_type") or ""))
-        in {"top", "bottom", "one_piece", "footwear"}
+        in {"top", "bottom", "one_piece", "outerwear", "footwear"}
     ))
 
 
@@ -1281,6 +1293,26 @@ def _inflate_compatibility_result(
     """
     facts = agent1.facts
     sample_outfits = list(result.get("sample_outfits") or [])[:3]
+    if (not sample_outfits and status == "completed" and not facts.get("requested_scenarios")
+            and result.get("scenario_fit") in {None, "", "unknown"}):
+        # A structural example for an unspecified occasion is not an endorsement.
+        groups = facts.get("compatible_items_by_slot") or {}
+        for template in facts.get("available_support_templates") or []:
+            cards = [next((card for card in groups.get(slot, []) if card.get("item_id")), {})
+                     for slot in template]
+            ids = [card.get("item_id") for card in cards]
+            if not ids or not all(ids) or len(set(ids)) != len(ids) or not set(ids) <= set(agent1.candidate_item_ids):
+                continue
+            if (facts.get("candidate_item") or {}).get("item_id") in ids:
+                continue
+            names = "、".join(str(card.get("name") or card["item_id"]) for card in cards)
+            sample_outfits.append({
+                "outfit_id": "compatibility-preview-1",
+                "wardrobe_item_ids": ids,
+                "reasoning": f"把候选单品和衣橱里的{names}一起试穿。按品类可以搭成一套，"
+                             "具体场合还没确定，建议先看整体正式度和配色是否协调。",
+            })
+            break
     inflated = {
         "status": status,
         "candidate_item": dict(facts.get("candidate_item") or {}),
@@ -1303,7 +1335,8 @@ def _inflate_compatibility_result(
     }
     # Full legacy/fake responses remain accepted; the sanitizer still restores
     # every authoritative field after initial contract validation.
-    return {**inflated, **result, "status": status, "sample_outfits": sample_outfits}
+    return {**inflated, **result, "status": status, "sample_outfits": sample_outfits,
+            "complete_outfit_count": len(sample_outfits)}
 
 
 def _inflate_style_result(
@@ -1464,8 +1497,8 @@ def _inflate_gap_result(
         "gaps": missing,
         "gap_count": len(missing),
         "scenario_gaps": facts.get("scenario_gaps") or [],
-        "summary": "结构计数分析完成；场景适配需单独判断。",
-        "scenario_assessment": "已按当前衣橱事实完成结构检查，具体场景能力仍需对应证据。",
+        "summary": "已核对现有品类，具体场合是否合穿还需确认。",
+        "scenario_assessment": "衣橱记录能说明你有哪些衣服，穿着感受还需要结合实际情况判断。",
         "unknown_requirements": [],
         "actionable_suggestions": suggestions,
         "limitations": ["结构覆盖不等于材质、保暖或舒适性能已经验证。"],

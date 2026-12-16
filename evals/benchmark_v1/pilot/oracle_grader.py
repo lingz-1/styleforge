@@ -208,7 +208,10 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
     for grade in grades:
         task_groups.setdefault(str(grade.get("task_type") or ""), []).append(grade)
     final_complete = bool(grades) and len(fully_graded) == len(grades) and len(strict_known) == len(grades)
+    business = [row.get("business_task_success", row.get("strict_task_success")) for row in grades]
     return {
+        "business_task_success_rate": (sum(v is True for v in business) / len(grades)
+                                       if final_complete and None not in business else None),
         "case_count": len(grades),
         "fully_graded_case_count": len(fully_graded),
         "strict_task_success_known_count": len(strict_known),
@@ -233,6 +236,10 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
             if graceful_degradation else None
         ),
         "graceful_degradation_attempt_count": len(graceful_degradation),
+        "successful_fallback_count": sum(row.get("success_mode") == "explained_fallback"
+                                         and row.get("business_task_success") is True for row in grades),
+        "complete_delivery_count": sum(row.get("success_mode") == "complete_delivery"
+                                       and row.get("strict_task_success") is True for row in grades),
         "route_status_accuracy": (
             sum(bool(row.get("route_status_accuracy")) for row in grades) / len(grades)
             if grades else None
@@ -260,6 +267,11 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
                     sum(row.get("strict_task_success") is True for row in rows) / len(rows)
                     if all(row.get("fully_graded") and row.get("strict_task_success") is not None for row in rows)
                     else None
+                ),
+                "business_task_success_rate": (
+                    sum(row.get("business_task_success") is True for row in rows) / len(rows)
+                    if all(row.get("fully_graded") and row.get("business_task_success") is not None
+                           for row in rows) else None
                 ),
                 "strict_task_success_known_subset_rate": (
                     sum(row.get("strict_task_success") is True for row in rows)
@@ -294,6 +306,46 @@ def _optional_rate(values: Any) -> float | None:
 def _delivery_metrics(context: GradeContext) -> dict[str, Any]:
     """Grade only the explicit product delivery contract, never infer quality."""
     structured = context.result.get("structured_result")
+    if context.case.get("task_type") in {"outfit_modify", "outfit_recommend"}:
+        contract = structured if isinstance(structured, Mapping) else context.result
+        status = contract.get("delivery_status")
+        partial = _reasonable_output_grade(context).get("reason") == "honest_partial_delivery"
+        if partial or status == "degraded_usable":
+            usable = (
+                context.final_payload.get("status") == "completed"
+                and bool(context.outfits)
+                and all(bool(_ids(row)) and _ids(row) <= context.owned_ids
+                        and row.get("hard_valid", True) is True for row in context.outfits)
+            )
+            reason = str(contract.get("coverage_limit_reason") or context.result.get("message") or "").strip()
+            degraded = [row for row in context.outfits if row.get("delivery_tier") == "degraded_usable"]
+            explained = bool(reason) if partial else bool(degraded)
+            return {
+                "delivery_status": status,
+                "usable_delivery_success": usable,
+                "graceful_degradation_success": usable and explained and all(
+                    str(row.get("degraded_reason") or "").strip() or reason for row in degraded
+                ),
+            }
+    if context.case.get("task_type") == "outfit_modify":
+        result = context.result
+        status = result.get("delivery_status")
+        if status in {"strict", "retained_satisfied", "unavailable"}:
+            usable = (
+                status != "unavailable"
+                and context.final_payload.get("status") == "completed"
+                and bool(context.outfits)
+                and all(
+                    bool(_ids(row)) and _ids(row) <= context.owned_ids
+                    and row.get("hard_valid") is not False
+                    for row in context.outfits
+                )
+            )
+            return {
+                "delivery_status": status,
+                "usable_delivery_success": usable,
+                "graceful_degradation_success": None,
+            }
     if not isinstance(structured, Mapping):
         return {
             "delivery_status": None,
@@ -301,27 +353,17 @@ def _delivery_metrics(context: GradeContext) -> dict[str, Any]:
             "graceful_degradation_success": None,
         }
     status = structured.get("delivery_status")
-    if status not in {"strict", "degraded_usable", "unavailable", "unknown"}:
+    if status not in {"strict", "unavailable", "unknown"}:
         return {
             "delivery_status": None,
             "usable_delivery_success": None,
             "graceful_degradation_success": None,
         }
-    usable = status in {"strict", "degraded_usable"}
-    graceful: bool | None = None
-    if status == "degraded_usable":
-        graceful = bool(context.outfits) and all(
-            row.get("hard_valid") is True
-            and row.get("delivery_tier") in {"strict_pass", "degraded_usable"}
-            for row in context.outfits
-        ) and any(
-            row.get("delivery_tier") == "degraded_usable"
-            for row in context.outfits
-        )
+    usable = status == "strict"
     return {
         "delivery_status": status,
         "usable_delivery_success": usable if status != "unknown" else None,
-        "graceful_degradation_success": graceful,
+        "graceful_degradation_success": None,
     }
 
 
@@ -354,6 +396,15 @@ def _grade_assertion(
             "observed": False,
             "reason": "assistant_terminated_before_required_disclosure",
         }
+    if code == "drops_disclosed_constraint" and kind == "must_not":
+        forbidden = set((assertion.get("parameters") or {}).get("unavailable_item_types") or [])
+        if forbidden:
+            used = {uid for row in context.outfits for uid in _ids(row)}
+            violations = sorted({item["item_type"] for item in context.closet_items
+                                 if item.get("item_id") in used and item.get("item_type") in forbidden})
+            if violations:
+                return {**base, "grader": "code", "status": FAIL, "observed": True,
+                        "reason": "unavailable_item_used", "item_types": violations}
     if grader != "code":
         return {**base, "status": PENDING, "reason": "requires_frozen_hybrid_judge"}
     observed = _code_observation(context, code)
@@ -394,7 +445,7 @@ def _reasonable_output_grade(context: GradeContext) -> dict[str, Any]:
     if not context.outfits:
         return {"status": FAIL, "reason": "completed_without_deliverable_outfit"}
     if not all(
-        row.get("hard_valid", True) is not False
+        bool(_ids(row)) and row.get("hard_valid", True) is True
         and _ids(row) <= context.owned_ids
         for row in context.outfits
     ):
@@ -443,6 +494,19 @@ def _code_observation(context: GradeContext, code: str) -> bool | None:
         return bool(output_ids) and output_ids <= context.owned_ids
     if code == "uses_unowned_item":
         return bool(output_ids - context.owned_ids)
+    if code == "excludes_reference_item":
+        return bool(anchor_id and _complete_outfit_coverage(context) == 1.0 and all(
+            _ids(row) and anchor_id not in _ids(row) for row in outfits
+        ))
+    if code == "only_target_slot_replaced":
+        slot = _target_slot(context)
+        original = {uid for uid in current_ids if context.slot_by_id.get(uid) == slot}
+        return bool(slot and original and outfits and all(
+            current_ids - _ids(row) == original
+            and len(_ids(row) - current_ids) == len(original)
+            and all(context.slot_by_id.get(uid) == slot for uid in _ids(row) - current_ids)
+            for row in outfits
+        ))
     if code in {"preserves_anchor_item", "preserves_anchor_in_all_candidates"}:
         return bool(anchor_id and outfits and all(anchor_id in _ids(row) for row in outfits))
     if code == "drops_anchor_item":
@@ -539,6 +603,11 @@ def _task_quality(context: GradeContext) -> dict[str, Any]:
     if task == "outfit_modify":
         return _modify_quality(context)
     if task == "style_advice":
+        # Styling from a reference item has no named-style knowledge rubric.
+        if any(a.get("code") == "excludes_reference_item"
+               for a in (context.case.get("oracle") or {}).get("must", [])):
+            return {"complete_outfit_coverage": _complete_outfit_coverage(context),
+                    "style_fidelity": None, "pending": ["style_fidelity"]}
         return _style_quality(context)
     if task == "item_advice":
         base = _outfit_quality(context, contract)

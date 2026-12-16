@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 
 UNKNOWN_COLORS = frozenset({"", "unknown", "未知", "unspecified", "n/a", "none"})
 MIN_VISUAL_CONFIDENCE = 0.70
+VISIBLE_FIELDS = ("pattern", "fit", "silhouette", "neckline", "collar", "sleeve_length", "length")
 VISIBLE_FEATURES = frozenset({
     "pleats", "pleated", "ruffles", "ruffled", "embroidery", "embroidered",
     "sequins", "sequined", "beads", "beaded", "fringe", "fringed", "pockets",
@@ -29,6 +31,56 @@ class EffectiveCatalogFacts:
     attributes: dict[str, Any]
     feature_sources: dict[str, list[str]] = field(default_factory=dict)
     visual_description: str = ""
+    color_conflict: bool = False
+
+
+def normalized_color(value: str) -> str:
+    normalized = (value or "").strip().lower().replace("_", "-").replace(" ", "-")
+    aliases = {
+        "grey": "gray",
+        "dark-blue": "navy",
+        "light-grey": "gray",
+        "off-white": "cream",
+        "ivory": "cream",
+        "khaki": "tan",
+    }
+    return aliases.get(normalized, normalized)
+
+
+def catalog_color_labels(value: str) -> set[str]:
+    """Map free-form/multi-color source labels to comparable color tokens."""
+    text = re.sub(r"[_/,;+&-]+", " ", (value or "").strip().lower())
+    phrases = {
+        "light blue": "light-blue",
+        "dark blue": "navy",
+        "off white": "cream",
+        "blush": "pink",
+        "rose": "pink",
+        "mint": "green",
+        "maroon": "burgundy",
+        "grey": "gray",
+        "ivory": "cream",
+        "khaki": "tan",
+    }
+    labels = {canonical for phrase, canonical in phrases.items() if phrase in text}
+    palette = {
+        "black", "white", "gray", "navy", "blue", "red", "burgundy", "pink",
+        "green", "olive", "yellow", "orange", "purple", "brown", "tan", "beige",
+        "cream", "gold", "silver",
+    }
+    words = set(text.split())
+    labels.update(palette & words)
+    return {normalized_color(label) for label in labels}
+
+
+def visual_color_conflict(color: str, visual: dict[str, Any]) -> bool:
+    """Only flag disjoint known palettes, not missing or secondary colors."""
+    catalog = catalog_color_labels(color)
+    colors = visual.get("colors") or []
+    if not isinstance(colors, list):
+        colors = [colors]
+    predicted = catalog_color_labels(" ".join(str(c) for c in [visual.get("primary_color"), *colors] if c))
+    return bool(catalog and predicted and catalog.isdisjoint(predicted))
 
 
 def parse_attributes_json(raw: str | dict[str, Any] | None) -> dict[str, Any]:
@@ -95,11 +147,14 @@ def effective_catalog_facts(
     visible_features: list[str] = []
     visual_hints: list[str] = []
     visual_description = ""
+    color_conflict = False
 
     if confidence >= min_confidence:
         # Keep the caption separate from authoritative catalog descriptions.
         # It is useful to generation/retrieval, never proof of hidden function.
-        visual_description = str(visual.get("description") or "").strip()[:1000]
+        color_conflict = visual_color_conflict(effective_color, visual)
+        if not color_conflict:
+            visual_description = str(visual.get("description") or "").strip()[:1000]
         predicted_color = str(visual.get("primary_color") or "").strip()
         if effective_color.lower() in UNKNOWN_COLORS and predicted_color.lower() not in UNKNOWN_COLORS:
             effective_color = predicted_color
@@ -109,16 +164,7 @@ def effective_catalog_facts(
         # formality/style/occasion/season are model judgements, not image facts;
         # promoting them into ``features`` lets an uncertain VLM opinion alter
         # retrieval and deterministic Agent gates as if it were catalog truth.
-        visible_fields = (
-            "pattern",
-            "fit",
-            "silhouette",
-            "neckline",
-            "collar",
-            "sleeve_length",
-            "length",
-        )
-        visible_features.extend(_clean_tokens(visual.get(field) for field in visible_fields))
+        visible_features.extend(_clean_tokens(visual.get(field) for field in VISIBLE_FIELDS))
         values = visual.get("features")
         if isinstance(values, list):
             for token in _clean_tokens(values):
@@ -139,4 +185,5 @@ def effective_catalog_facts(
             "visual_hints": list(dict.fromkeys(visual_hints)),
         },
         visual_description=visual_description,
+        color_conflict=color_conflict,
     )

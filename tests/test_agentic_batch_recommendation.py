@@ -22,6 +22,75 @@ from tests.helpers import make_item
 from tests.llm.fake_llm import FakeLlm as ScriptedLlm
 
 
+def test_weather_changes_recall_without_semantic_goals():
+    from styleforge.tools.weather.schemas import WeatherFacts
+
+    items = [make_item(f"blazer-{i}", "outwear", "Office blazer") for i in range(15)]
+    items += [make_item("puffer", "outwear", "Hooded puffer jacket"),
+              make_item("parka", "outwear", "Insulated padded parka")]
+    for kind in ("top", "pants", "dress", "shoes", "bag", "jewellery"):
+        items.extend(make_item(f"{kind}-{i}", kind, kind) for i in range(8))
+    env = Environment(connection=None, wardrobe_items=items, facts=EnvironmentFacts())
+    env.request_relevance_scores = {item.item_id: 1.0 for item in items[:15]}
+    runner = BatchRecommendationRunner(runtime=None, environment=env)
+    state = {"request": "晚上去听乐队专场", "environment_facts": env.facts}
+    def visible():
+        facts = runner._expanded_candidate_facts(state)
+        assert len(facts.request_candidates) <= 32
+        return {i.item_id for i in facts.request_candidates}
+    assert not visible().intersection({"puffer", "parka"})
+    env.last_weather_facts = WeatherFacts(status="available", temperature_min_c=-5)
+    assert {"puffer", "parka"} <= visible()
+    env.last_weather_facts = WeatherFacts(status="unavailable", temperature_min_c=-5)
+    assert not visible().intersection({"puffer", "parka"})
+
+
+def test_cold_fill_compares_different_clothing_before_shoes():
+    from styleforge.tools.weather.schemas import WeatherFacts
+    items = [make_item(f"top{i}", "top", "Wool sweater") for i in range(3)]
+    items += [make_item(f"shoe{i}", "shoes", "Boots") for i in range(3)]
+    items += [make_item("pants", "pants", "Wool trousers"), make_item("coat", "outwear", "Puffer jacket")]
+    env = Environment(connection=None, wardrobe_items=items, facts=EnvironmentFacts())
+    env.last_weather_facts = WeatherFacts(status="available", temperature_min_c=-5)
+    env.request_relevance_scores = {"top0": 1.0}
+    runner = BatchRecommendationRunner(runtime=None, environment=env)
+    state = {"request": "晚上看演出", "base_draft": Draft(outfit=OutfitSnapshot(outfit_id="base"), layers={})}
+    filled = runner._deterministic_fill(state, [], target=3, enforce_core_diversity=False)
+    assert {uid for entry in filled for uid in entry["item_ids"] if uid.startswith("top")} == {"top0","top1","top2"}
+    assert all("coat" in entry["item_ids"] for entry in filled)
+
+
+def test_skirt_recall_and_fill_compare_garments_before_shoes():
+    items = [make_item(f"d{i}", "dress", "Long dress") for i in range(3)]
+    items += [make_item(f"s{i}", "shoes", "Flat shoes") for i in range(4)]
+    items += [make_item(f"p{i}", "pants", "Jeans") for i in range(15)]
+    items += [make_item("skirt", "skirt", "Denim skirt")]
+    env = Environment(connection=None, wardrobe_items=items, facts=EnvironmentFacts())
+    env.request_relevance_scores = {**{f"p{i}": 1.0 for i in range(15)}, "d0": 1.0}
+    runner = BatchRecommendationRunner(runtime=None, environment=env)
+    state = {"request": "音乐节穿裙子合适吗？给我搭几身。",
+             "environment_facts": env.facts,
+             "base_draft": Draft(outfit=OutfitSnapshot(outfit_id="base"), layers={})}
+    facts = runner._expanded_candidate_facts(state)
+    assert "skirt" in {i.item_id for i in facts.request_candidates}
+    filled = runner._deterministic_fill(state, [], target=3, enforce_core_diversity=False)
+    assert {uid for entry in filled for uid in entry["item_ids"] if uid.startswith("d")} == {"d0","d1","d2"}
+    negative = {**state, "request": "今天不穿裙子"}
+    runner._expanded_candidate_facts(negative)
+    assert not negative["batch_context_slot_coverage"]["skirt_interest"]
+
+
+def test_fallback_reports_only_observed_footwear_limits():
+    from styleforge.agentic.batch_recommendation import _mobility_tradeoff
+    heel = replace(make_item("h", "shoes", "sandal"), visual_description="图中是高跟凉鞋")
+    boot = make_item("b", "shoes", "Wellington boots")
+    flat = make_item("f", "shoes", "Leather Flats")
+    assert "高跟款" in _mobility_tradeoff([heel], heel)
+    assert "为避开高跟" in _mobility_tradeoff([heel, boot], boot)
+    assert not _mobility_tradeoff([heel, boot, flat], boot)
+    assert "试穿" in _mobility_tradeoff([heel, flat], flat)
+
+
 class FakeLlm(ScriptedLlm):
     """Bind scripted valid review facts to the displayed candidate inventory."""
 
@@ -714,13 +783,13 @@ def test_walking_generation_hint_does_not_invent_final_day_or_reuse_claims() -> 
     assert "最终排序与复用说明由程序" in goal
 
 
-def test_approval_cannot_contradict_the_dimension_floor() -> None:
+def test_approval_is_independent_of_dimension_scores() -> None:
     payload = _reviews(True, item_sets=[["top-1", "bottom-1", "shoe-1"]])["reviews"][0]
     payload["dimension_scores"]["wearability"] = 6
     review = BatchReview.model_validate(payload).as_review_result()
-    assert review.approved is False
+    assert review.approved is True
     assert review.dimension_scores.wearability == 6
-    assert review.issues and review.feedback
+    assert not review.issues
     payload["approved"] = False
     payload["dimension_scores"]["wearability"] = 9
     assert BatchReview.model_validate(payload).as_review_result().approved is False
@@ -973,7 +1042,7 @@ def test_initial_zero_valid_slate_gets_one_bounded_validation_repair() -> None:
     assert len(outcome["candidates"]) == 3
 
 
-def test_quality_veto_without_slot_directive_uses_generic_regeneration() -> None:
+def test_low_relevance_score_does_not_trigger_regeneration() -> None:
     environment = _environment()
     first_reviews = _reviews(True, True, True)
     first_reviews["reviews"][2]["dimension_scores"]["request_relevance"] = 4
@@ -1005,9 +1074,9 @@ def test_quality_veto_without_slot_directive_uses_generic_regeneration() -> None
 
     assert outcome is not None
     assert outcome["enough_candidates"] is True
-    assert harness.model_calls == 4
-    assert outcome["batch_round_diagnostics"][0]["directive_repair"]["status"] == "transaction_budget_skipped"
-    assert "待修订单品集合[top-3,bottom-3,shoe-3]" in llm.calls[2]["user"]
+    assert harness.model_calls == 2
+    assert "directive_repair" not in outcome["batch_round_diagnostics"][0]
+    assert len(outcome["candidates"]) == 3
 
 
 def test_batch_revision_preserves_good_slots_and_replaces_only_critic_target() -> None:

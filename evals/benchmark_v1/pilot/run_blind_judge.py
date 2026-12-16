@@ -15,8 +15,11 @@ for import_root in (ROOT, ROOT / "apps" / "api"):
         sys.path.insert(0, str(import_root))
 
 from evals.benchmark_v1._canonical import content_sha256  # noqa: E402
+from evals.benchmark_v1.pilot.judge_evidence import project
 from evals.benchmark_v1.pilot.blind_judge import (  # noqa: E402
     benchmark_judge_protocol_metadata,
+    blind_input_fingerprint,
+    build_blind_judge_input,
     judge_case,
 )
 from styleforge.core.config import Settings  # noqa: E402
@@ -35,6 +38,7 @@ def execute(
     manifest_path: Path = MANIFEST,
     artifacts_path: Path = ARTIFACTS,
     existing_results: list[dict[str, Any]] | None = None,
+    evidence_profile: str | None = None,
 ) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     artifacts = json.loads(artifacts_path.read_text(encoding="utf-8"))
@@ -54,7 +58,12 @@ def execute(
         if execution.get("execution_status") != "completed":
             continue
         case_id = str(execution.get("case_id") or "")
-        if case_id in completed_by_case:
+        cached = (completed_by_case.get(case_id) or {}).get("judge") or {}
+        protocol = benchmark_judge_protocol_metadata()
+        if (cached.get("prompt_version") == protocol["prompt_version"]
+                and cached.get("prompt_sha256") == protocol["prompt_sha256"]
+                and cached.get("input_sha256") == blind_input_fingerprint(
+                    project(build_blind_judge_input(cases[case_id], artifacts, execution), evidence_profile))):
             results.append(completed_by_case[case_id])
             continue
         try:
@@ -63,6 +72,7 @@ def execute(
                 case=cases[case_id],
                 artifacts=artifacts,
                 execution=execution,
+                **({"evidence_profile": evidence_profile} if evidence_profile else {}),
             )
             results.append({"case_id": case_id, "status": "completed", "judge": judged})
         except Exception as error:
@@ -72,13 +82,13 @@ def execute(
                 "error_type": type(error).__name__,
                 "error": str(error),
             })
-        partial = _report(report, manifest, results)
+        partial = _report(report, manifest, results, evidence_profile)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(
             json.dumps(partial, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-    final = _report(report, manifest, results)
+    final = _report(report, manifest, results, evidence_profile)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(
         json.dumps(final, ensure_ascii=False, indent=2) + "\n",
@@ -91,6 +101,7 @@ def _report(
     source: MappingLike,
     manifest: MappingLike,
     results: list[dict[str, Any]],
+    evidence_profile: str | None = None,
 ) -> dict[str, Any]:
     payload = {
         "schema_version": "styleforge.benchmark-v1.blind-judge-report.v1",
@@ -102,6 +113,8 @@ def _report(
         "error_case_count": sum(row.get("status") == "error" for row in results),
         "results": results,
     }
+    if evidence_profile:
+        payload["protocol"]["evidence_profile"] = evidence_profile
     payload["sha256"] = content_sha256(payload)
     return payload
 

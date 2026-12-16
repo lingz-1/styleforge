@@ -134,4 +134,9 @@ def test_frozen_context_providers_replay_success_and_unavailable_branches() -> N
     no_results = next(row for row in fixtures if row["event_search"]["status"] == "no_results")
     conflict = next(row for row in fixtures if row["event_search"]["status"] == "conflicting_results")
     assert FrozenBenchmarkWebSearchProvider(no_results).search("活动信息").results == []
-    assert len(FrozenBenchmarkWebSearchProvider(conflict).search("活动信息").results) == 2
+    search = FrozenBenchmarkWebSearchProvider(conflict)
+    assert search.search("活动信息").results == []
+    assert len(search.search(conflict["event_search"]["query"]).results) == 2
+    assert weather_ok.resolve_location("无关的城市") is None
+    assert weather_ok.resolve_location(available["location"]["city"]) is not None
+    assert weather_ok.forecast(weather_ok.location, date(2001, 1, 1)).status == "unavailable"

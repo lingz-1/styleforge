@@ -148,6 +148,7 @@ def item_summary(item: CatalogItem) -> dict[str, Any]:
         "features": list(item.features),
         "feature_sources": feature_sources(item),
         "color_source": item.color_source,
+        **({"color_conflict": True} if getattr(item, "color_conflict", False) else {}),
         "attribute_confidence": item.attribute_confidence,
         "subtypes": matching_subtypes(item),
         "image_status": item.image_status.value,

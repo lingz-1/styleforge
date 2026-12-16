@@ -11,9 +11,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from styleforge.agentic.context.prompt_security import secure_prompt_payload
+from styleforge.agentic.event_guidance import COLORS
 from styleforge.agentic.style_plan import LookBrief
 from styleforge.agentic.task_spec import TaskSpec
 from styleforge.core.categories import OUTFIT_SLOTS, OutfitSlot
+from styleforge.core.taxonomy import CATEGORY_LABELS
 from styleforge.llm.client import LlmCallDiagnostics, LlmInvalidJson, LlmSchemaViolation, LlmUnavailable
 from styleforge.orchestration.task_router import (
     TASK_CAPABILITIES,
@@ -23,7 +25,7 @@ from styleforge.orchestration.task_router import (
 )
 from styleforge.orchestration.semantic_constraints import (
     SemanticFitGoal, SemanticItemConstraint, SemanticSlotChoice,
-    constraint_source_anchors_slot, explicit_category_constraints,
+    constraint_source_anchors_slot, explicit_category_constraints, unavailable_categories,
     explicit_material_fit_goals, explicit_visible_fit_goals,
     is_one_piece_mini_length_request, normalize_evidence,
 )
@@ -88,7 +90,7 @@ def _has_global_preserve_replace_conflict(request: str, target_slot: str) -> boo
     global_preserve = bool(re.search(
         r"(?:(?:所有|全部|整套)(?:单品|衣物|衣服)?.{0,10}"
         r"(?:原样保留|保持原样|保持不变|都不变|不能动|不要动|都别动)|"
-        r"一件都不(?:要)?(?:换|动|改)|保持原样)",
+        r"一件都不(?:要)?(?:换|动|改))",
         text,
     ))
     replacement = bool(re.search(r"(?:换掉|替换|更换|换成|改成|换一下|换了)", text))
@@ -126,7 +128,8 @@ def _unspecified_style_element_rejection(request: str) -> str:
     text = re.sub(r"\s+", "", request.casefold())
     if not re.search(r"(?:常见的那些元素|典型的那些元素|这种风格的那些元素).*(?:都不用|都不要)", text):
         return ""
-    return "你不喜欢的风格元素还没有具体说明。请告诉我想避开的颜色、版型或单品。"
+    return ("把典型元素全部去掉，可能就看不出原来的风格了。"
+            "能具体说明你最想避开的颜色、版型或单品吗？我可以用其他细节保留这种感觉。")
 
 
 def _wardrobe_gap_without_inventory_conflict(request: str) -> str:
@@ -250,6 +253,48 @@ _ROUTER_SCHEMA: dict[str, Any] = {
         "clarification_question": {"type": "string"},
     },
 }
+
+
+def _move_outfit_color_preference(payload: Any, request: str) -> Any:
+    """Repair only literal overall color preferences grounded in this turn."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("item_constraints"), list):
+        return payload
+    goals = payload.get("fit_goals", [])
+    if not isinstance(goals, list):
+        return payload
+    goals = list(goals)
+    keep = []
+    for row in payload["item_constraints"]:
+        if (not isinstance(row, dict) or row.get("slot") != "outfit" or
+                set(row) - {"slot", "include_any", "exclude_any", "source_text"}):
+            keep.append(row)
+            continue
+        source = row.get("source_text")
+        if not isinstance(source, str) or not source or source not in request:
+            keep.append(row)
+            continue
+        match = next((m for m in re.finditer(
+            r"(?:不太想|不想|尽量不|希望少|偏好|喜欢|想要)(?:穿|用|戴|选)?(?:"
+            + "|".join(COLORS) + r")", request
+        ) if source in (m.group(), m.group()[-2:])), None)
+        if not match:
+            keep.append(row)
+            continue
+        text = match.group()
+        color = text[-2:]
+        negative = text.startswith(("不", "尽量不", "希望少"))
+        terms = row.get("exclude_any" if negative else "include_any")
+        other = row.get("include_any" if negative else "exclude_any")
+        if (other != [] or not isinstance(terms, list) or not terms or
+                not all(isinstance(t, str) and t.lower() in {color, color[0], COLORS[color]} for t in terms)):
+            keep.append(row)
+            continue
+        if not any(isinstance(g, dict) and g.get("slot")=="outfit" and g.get("source_text")==text for g in goals):
+            goals.append(dict(slot="outfit", source_text=text, goal=text,
+                              priority="preferred", evidence_basis="visible_assessment"))
+    if len(keep) == len(payload["item_constraints"]):
+        return payload
+    return {**payload, "fit_goals": goals, "item_constraints": keep}
 
 
 class SemanticRouteDecision(BaseModel):
@@ -403,6 +448,9 @@ class LlmTaskRouter:
             "不要从普通场景、喜好、天气猜测或造型建议自设硬条件。多个条件作用于同类时是同时满足。"
             "例如必须有 Wellington boots：footwear 的 include_any 为 [Wellington,wellingtons]，source_text 摘原话；"
             "明确指定力量训练鞋这一产品类型时，footwear 的 include_any 为 [training,cross-training,weightlifting,训练鞋]；"
+            "用户说自己没带、没有或不戴某类配件时，作为该品类的排除项，不得要求该槽位出现。"
+            "整套颜色偏好放入 fit_goals，使用 slot=outfit、priority=preferred 和 evidence_basis=visible_assessment，"
+            "source_text 保留原话。item_constraints.slot 只能是具体单品槽位，禁止填写 outfit。"
             "若要求鞋实际适合力量训练，则另外用 fit_goals 表达功能验证，不用商品字词匹配来保证功能。"
             "不要露趾高跟鞋：可提取 footwear 的 exclude_any 为 [open-toe,露趾]，不能把否定词放入 include_any。"
             "材质、版型未知不等于满足功能；不要提取图片无法验证的品牌推测或价格限制。"
@@ -430,6 +478,7 @@ class LlmTaskRouter:
             "同次输出 retrieval_query：用简短英文服饰检索短语表达用户明确的场景、季节、风格和品类，"
             "用于本地图文向量检索，不是新的硬约束；不重复‘从衣柜推荐’等流程词，不把禁用元素作为正向检索词，"
             "同次输出 scenarios：仅提取用户明确点名的使用场景，逐项摘录原话的连续片段，"
+            "连续活动应分别摘录，保留每个环节的需求和不得整套换装等跨场景限制。"
             "例如‘婚礼和约会’为 [婚礼,约会]；没有明确场景时为空，不增加天气、行业或地域假设。"
             "不自设天气、地区、材质或功能，无服饰检索目标时为空。"
             "语义路由阶段只冻结用户需求，不设计造型方向；所有任务均输出 look_briefs=[]。"
@@ -465,6 +514,7 @@ class LlmTaskRouter:
                         grounding_request=grounding_request,
                         requested_task_type=requested_task_type,
                         has_anchor_item=has_anchor_item,
+                        has_session_outfit=has_session_outfit,
                     )
                 except ValueError as error:
                     record.update(status="invalid_output", error_type=type(error).__name__)
@@ -505,6 +555,7 @@ class LlmTaskRouter:
         grounding_request: str | None = None,
         requested_task_type: TaskType | str | None = None,
         has_anchor_item: bool = False,
+        has_session_outfit: bool = False,
     ) -> TaskRoute:
         # Some JSON-mode providers occasionally use the schema word ``type``
         # for the sole enum field. Accept only this exact, unambiguous alias;
@@ -516,7 +567,7 @@ class LlmTaskRouter:
         ):
             payload = {**payload, "task_type": payload["type"]}
             payload.pop("type", None)
-        decision = SemanticRouteDecision.model_validate(payload)
+        decision = SemanticRouteDecision.model_validate(_move_outfit_color_preference(payload, request))
         provenance = grounding_request or request
         authoritative_type = (
             TaskType(requested_task_type)
@@ -530,6 +581,13 @@ class LlmTaskRouter:
                 else decision.task_type
             )
         )
+        reference_only = (
+            has_anchor_item and authoritative_type in (TaskType.ITEM_ADVICE, TaskType.STYLE_ADVICE)
+            and re.search(r"(?:按|照|参考).{0,6}(?:感觉|风格|调性)", request)
+            and re.search(r"(?:别(?:真的)?把它穿进去|不要用它|别放这件|不穿这件)", request)
+        )
+        if reference_only:
+            authoritative_type = TaskType.STYLE_ADVICE
         extracted: dict[str, Any] = {}
         if decision.item_reference is not None:
             reference = decision.item_reference
@@ -642,6 +700,18 @@ class LlmTaskRouter:
         # garment nouns receive a deterministic safety net. This prevents a
         # missed "shorts", "jumpsuit", or "outfit set" mention from being
         # silently widened to the generic bottom/one-piece slot.
+        unavailable = unavailable_categories(request) if authoritative_type == TaskType.OUTFIT_RECOMMEND else []
+        if unavailable:
+            existing = list(extracted.get("item_constraints") or [])
+            for ban in unavailable:
+                labels = {normalize_evidence(t) for t in (*ban.exclude_any, *CATEGORY_LABELS[ban.exclude_any[0]])}
+                existing = [r for r in existing if not (r["slot"] == ban.slot and
+                            any(normalize_evidence(t) in labels for t in r["include_any"]))]
+                if not any(r["slot"] == ban.slot and r["include_any"] for r in existing):
+                    extracted["required_slots"] = [s for s in extracted.get("required_slots", []) if s != ban.slot]
+                if not any(set(ban.exclude_any) <= set(r["exclude_any"]) and r["slot"] == ban.slot for r in existing):
+                    existing.append(ban.model_dump())
+            extracted["item_constraints"] = existing
         existing_constraints = list(extracted.get("item_constraints") or [])
         added_constraints: list[dict[str, Any]] = []
         fixed_item_language = bool(re.search(
@@ -653,6 +723,8 @@ class LlmTaskRouter:
             else []
         )
         for constraint in category_backstops:
+            if any(set(ban.exclude_any).intersection(constraint.include_any) for ban in unavailable):
+                continue
             if _category_reference_is_deferred_or_negated(
                 request, constraint.source_text,
             ):
@@ -786,7 +858,17 @@ class LlmTaskRouter:
                 "field": "look_briefs",
                 "count": len(decision.look_briefs),
             })
-        if decision.needs_clarification:
+        scoped_edit = (
+            has_session_outfit and authoritative_type == TaskType.OUTFIT_MODIFY and decision.target_slot
+            and re.search(r"(?:只换|只改|只把|其余.*不动|保持原样.*不过把)", request)
+            and re.search(r"(?:保留|不动|原样|只换|其余)", decision.clarification_question or "")
+            and not re.search(r"(?:哪|什么|怎么|是否有|能否提供|上传|颜色|款式|场合)", decision.clarification_question or "")
+            and not _has_global_preserve_replace_conflict(request, decision.target_slot)
+        )
+        if scoped_edit:
+            extracted["preserve_slots"] = [s for s in extracted.get("preserve_slots", [])
+                                           if s != decision.target_slot]
+        if decision.needs_clarification and not scoped_edit:
             extracted["needs_clarification"] = True
             extracted["clarification_question"] = (
                 decision.clarification_question
@@ -872,6 +954,8 @@ class LlmTaskRouter:
                 "field": "preserve_slots",
                 "count": 1,
             })
+        if reference_only:
+            extracted["style_reference_only"] = True
         extracted["task_spec"] = TaskSpec.from_semantics(
             request, authoritative_type.value, decision.goal, extracted,
         ).model_dump(mode="json")

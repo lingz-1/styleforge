@@ -151,6 +151,14 @@ def test_purchase_compatibility_delivers_with_unknown_usage_scenario():
     )
     assert first.needs_clarification is False
     assert first.facts["requested_scenarios"] == []
+    from styleforge.agentic.agents.extension.graph import _inflate_compatibility_result
+    preview = _inflate_compatibility_result(first, status="completed", summary="", result={})
+    assert preview["complete_outfit_count"] == 1
+    assert set(preview["sample_outfits"][0]["wardrobe_item_ids"]) == {"top", "shoes"}
+    assert preview["scenario_fit"] == "unknown"
+    rejected = _inflate_compatibility_result(first, status="completed", summary="",
+                                              result={"scenario_fit": "unsupported"})
+    assert not rejected["sample_outfits"]
 
     resumed = _analyze_compatibility(
         TaskExecutionInput(
@@ -194,6 +202,20 @@ def test_style_advice_cannot_mark_grounded_approximation_infeasible():
             agent2=agent2,
             wardrobe_ids={"top", "bottom", "shoes"},
         )
+
+
+def test_conflicting_color_cannot_be_reintroduced_by_style_usage():
+    from styleforge.agentic.context.prompt_assembler import _item_short
+    from styleforge.tools.extension_validation import _sanitize_style_result
+
+    hat = {"item_id": "hat", "name": "草帽", "color": "black", "color_conflict": True}
+    assert "color_conflict=true" in _item_short(hat)
+    assert "颜色为图像推断" in _item_short({"color": "gray", "color_source": "visual_inference"})
+    agent = Agent1TaskOutput(task_type=TaskType.STYLE_ADVICE, intent_summary="风格建议",
+                             candidate_item_ids=["hat"], facts={"wardrobe_matches": [hat]})
+    draft = {"status": "completed", "wardrobe_matches": [{"item_id": "hat", "usage": "米色宽檐草帽"}]}
+    row = _sanitize_style_result(agent, draft)["wardrobe_matches"][0]
+    assert row["color"] == "black" and "米色" not in row["usage"] and "实物" in row["usage"]
 
 
 def test_style_result_inflation_completes_grounded_outfit_and_recovers_status():
@@ -688,6 +710,30 @@ def test_commute_rotation_is_a_prioritized_capacity_gap_not_a_fake_missing_categ
         "reason": "已有上装、下装和鞋履品类不等于能满足目标周期的换洗、磨损与交叉复用。",
         "action": "先按目标周期排出每日组合并核对换洗频率；若无法覆盖，再优先补充复用率最高的上装或下装。",
     }]
+
+
+def test_style_reference_never_enters_outfit_pool():
+    class Knowledge:
+        def search(self, *args, **kwargs):
+            return [], []
+
+    route = TaskRoute(TaskType.STYLE_ADVICE, "style_advice_subgraph", 1,
+                      "llm_semantic_route:style", (), {"style_reference_only": True})
+    output = _analyze_style_or_item(
+        TaskExecutionInput(user_id="u", request="按这件的风格搭，不穿这件", item_id="ref"),
+        route, [make_item("ref", "top"), make_item("other", "top"),
+                make_item("pants", "pants"), make_item("shoes", "shoes")], Knowledge(),
+    )
+    assert output.facts["style_reference_only"]["item_id"] == "ref"
+    assert "ref" not in output.candidate_item_ids
+    assert "other" in output.candidate_item_ids
+
+
+def test_rain_capability_is_not_inferred_from_item_count():
+    from styleforge.tools.extension_analysis import _scenario_gap_requirements
+    rows = _scenario_gap_requirements("我主要想知道防雨外套、鞋和替换层齐不齐。")
+    assert {r["id"] for r in rows} >= {"scenario:rain:outerwear", "scenario:rain:footwear", "scenario:rain:spare"}
+    assert all(r["evidence_status"] == "unverified" for r in rows if r["id"].startswith("scenario:rain:"))
 
 
 def test_actionable_style_request_without_activity_context_requires_one_clarification():

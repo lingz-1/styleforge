@@ -555,36 +555,32 @@ def _sanitize_compatibility_result(
 
     candidate = dict(facts.get("candidate_item") or {})
     candidate_name = str(candidate.get("name") or candidate.get("item_type") or "候选单品")
+    labels = {"top":"上衣", "bottom":"下装", "one_piece":"连衣裙", "bag":"包",
+              "footwear":"鞋", "outerwear":"外套", "accessory":"配饰"}
     slot_counts = "、".join(
-        f"{slot} {len(items)} 件" for slot, items in sorted(grouped.items())
+        f"{labels.get(slot, '其他单品')} {len(items)} 件" for slot, items in sorted(grouped.items())
     ) or "没有可验证的互补单品"
     if similar:
         similar_names = "、".join(
             str(item.get("name") or item.get("item_type") or item.get("item_id"))
             for item in similar[:3]
         )
-        redundancy_text = f"找到 {len(similar)} 件有名称、颜色或子类型对照依据的相似单品：{similar_names}；不证明同一 SKU 或功能重复"
+        redundancy_text = f"你已有 {len(similar)} 件看起来相近的单品，包括{similar_names}"
     else:
-        redundancy_text = "未发现有名称、颜色或子类型对照依据的相似单品"
+        redundancy_text = "从现有记录看，暂时没发现很相似的款式"
     same_slot_count = int(facts.get("existing_same_slot_count", len(same_slot)))
     if same_slot:
         same_slot_names = "、".join(
             str(item.get("name") or item.get("item_id")) for item in same_slot[:3]
         )
         same_slot_text = (
-            f"全库已有 {same_slot_count} 件同槽位单品，展示 {len(same_slot)} 件对照样本"
-            f"（例如 {same_slot_names}）；同槽位或外观相似不证明功能重复，"
-            "补充或替代关系应根据场景、版型及实际功能判断"
+            f"你已有 {same_slot_count} 件同类单品（例如 {same_slot_names}）。"
+            "外观相似不证明功能重复，建议先比较它能补充哪些穿着场合"
         )
     else:
         same_slot_text = (
-            "冗余判断：衣橱中没有同槽位单品，候选更偏向补充结构性缺口"
+            "目前没找到可直接对比的同类款式"
         )
-    evidence_method = (
-        "候选商品图文语义与衣橱元数据联合检索"
-        if semantic_available
-        else "衣橱元数据检索"
-    )
     decision_text = {
         "recommended": f"总体判断：{candidate_name}与当前衣橱兼容性较高，建议加入衣橱。",
         "consider": (
@@ -598,10 +594,11 @@ def _sanitize_compatibility_result(
     if scenario_assessment:
         decision_text += f"场景判断：{scenario_assessment.rstrip('。')}。"
     recommendation_text = (
-        f"{decision_text}{candidate_name}在当前衣橱中找到{slot_counts}，"
-        f"可组成 {len(outfits)} 套已列出的候选搭配；{redundancy_text}。"
-        f"{same_slot_text}。本次依据为{evidence_method}。"
+        f"{decision_text}用现有衣服可以试搭 {len(outfits)} 套。{redundancy_text}。"
+        f"{same_slot_text}。"
     )
+    if scenario_fit == "unknown" and not facts.get("requested_scenarios"):
+        recommendation_text += "你主要打算在什么场合穿这件单品？"
     evidence = [
         {
             "source": (
@@ -630,10 +627,9 @@ def _sanitize_compatibility_result(
     ]
     limitations = [
         (
-            "候选新品当前以文字属性映射到 FashionCLIP 共享空间；若补充候选商品图片，"
-            "可进一步校验实际色差、材质质感和版型。"
+            "主要根据商品描述和已有衣物比较。可以补充候选商品图片，再对照实物确认色差和版型。"
             if semantic_available
-            else "兼容性仅依据候选品类、显式颜色或子类型及当前衣橱元数据；"
+            else "目前只能根据商品描述和衣橱记录判断。"
             "图片中的实际色差、材质质感和具体场合正式度仍需用户确认。"
         )
     ]
@@ -669,12 +665,35 @@ def _sanitize_gap_result(
     gaps = list(facts.get("missing_elements") or [])
     if gaps:
         labels = [str(gap.get("label") or gap.get("name") or gap.get("id")) for gap in gaps]
-        summary = "当前目标仍有结构性缺口：" + "、".join(value for value in labels if value)
+        summary = "按你的需求，衣橱里还缺" + "、".join(value for value in labels if value) + "。"
     else:
-        summary = "现有类别结构齐全；这不等于已验证具体场景、功能与实穿覆盖。"
+        summary = "暂时没发现明确缺少的品类。是否合穿还要看具体场合。"
     semantic_summary = str(result.get("summary") or "").strip()
-    if semantic_summary:
+    if semantic_summary and not any(term in semantic_summary for term in (
+        "结构缺品", "全库", "槽位", "结构计数", "场景风险", "结构性缺口", "元数据"
+    )):
         summary = semantic_summary
+    scenarios = {row.get("id") for row in facts.get("scenario_gaps") or []}
+    counts = facts.get("slot_counts") or {}
+    if not gaps and any(str(s).startswith("scenario:rain:") for s in scenarios):
+        summary = ("雨季出门先别急着添新衣。先看外套能不能挡雨、鞋底遇水会不会滑，再备一件干爽的内搭。"
+                   "如果外套不防雨，可以补一件轻薄带帽雨衣；如果鞋底打滑，优先换湿地防滑鞋。"
+                   "这几样都够用的话，就不用再买了。")
+    if not gaps and len(scenarios) == 1:
+        if "scenario:rotation_capacity" in scenarios and counts.get("top") == counts.get("bottom") == 1 and not counts.get("one_piece"):
+            summary = ("这一周最紧张的是换洗。你目前只有一件上衣和一件下装，能搭出一套，"
+                       "但洗衣当天就没有替换了。建议先补一件能配现有下装的上衣，再看是否需要第二条下装。")
+        elif "scenario:social" in scenarios and counts.get("footwear") and (
+            counts.get("one_piece") or (counts.get("top") and counts.get("bottom"))
+        ):
+            summary = ("周末普通聚会先不用急着买。你现有的衣服和鞋已经能组成基本搭配。"
+                       "如果是有着装要求的聚餐，再按场地确认是否需要更正式的衣服。")
+        elif "scenario:warmth" in scenarios and counts.get("outerwear"):
+            outer = [str(item["name"]) for item in facts.get("representative_wardrobe_items") or []
+                     if item.get("name") and infer_slot(item.get("item_type") or "") == "outerwear"]
+            examples = "、".join(outer[:2]) or "现有外套"
+            summary = (f"你有外套，但可能缺的是保暖层。仅凭衣橱记录无法判断{examples}的厚度。"
+                       "先试试里面加一层针织衫，如果手臂活动受限或仍然冷，再考虑更宽松的厚外套。")
     return {
         **result,
         "analysis_mode": str(
@@ -729,6 +748,10 @@ def _sanitize_style_result(
     if not selected:
         selected = list(by_id.values())[:8]
 
+    for item in selected:
+        if item.get("color_conflict"):
+            item["usage"] = "这件单品的目录颜色与图片识别结果不一致，先参考款式，配色请以实物为准。"
+
     if not ungrounded:
         usages = {
             str(item.get("item_id") or ""): str(item.get("usage") or "")
@@ -737,6 +760,7 @@ def _sanitize_style_result(
         return {
             **result,
             "wardrobe_matches": [
+                item if item.get("color_conflict") else
                 {**item, **({"usage": usages[item["item_id"]]} if usages.get(item["item_id"]) else {})}
                 for item in selected
             ],
@@ -929,7 +953,10 @@ def validate_extension_draft(
         requested_slots = facts.get("requested_support_slots") or []
         requested_available = all(compatible.get(slot) for slot in requested_slots)
         any_compatible = any(compatible.values())
-        facts_are_feasible = bool(anchor) and requested_available and any_compatible
+        facts_are_feasible = (
+            bool(anchor) and requested_available and any_compatible
+            and not facts.get("semantic_preflight_issues")
+        )
         expected_status = "completed" if facts_are_feasible else "infeasible"
         if agent2.status != expected_status:
             issues.append(

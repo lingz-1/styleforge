@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from evals.p_outfit_vision import (
     SCHEMA_VERSION,
     catalog_attributes_from_cache_entry,
@@ -161,16 +163,18 @@ def test_current_benchmark_schema_loads_all_fixture_items(tmp_path: Path) -> Non
     assert all(task.relative_path.startswith("nondisjoint/train/") for task in tasks)
 
 
-def test_seed_fixture_projects_visual_attributes_into_runtime_facts(db_conn) -> None:
+@pytest.mark.parametrize("conflict", [False, True])
+def test_seed_fixture_projects_visual_attributes_into_runtime_facts(db_conn, conflict) -> None:
     fixture = load_fixture("polyvore_one_piece")
-    target = next(
-        (item for item in fixture.items if item.color.lower() == "unknown"),
-        fixture.items[0],
-    )
+    target = fixture.items[0]
+    entry = _cache_entry()
+    if not conflict:
+        entry["attributes"] = dict(VISION_ATTRIBUTES, primary_color=target.color,
+                                   colors=[target.color], description="印花连衣裙")
     seed_fixture(
         db_conn,
         fixture.name,
-        visual_attributes={str(target.dataset_item_id): _cache_entry()},
+        visual_attributes={str(target.dataset_item_id): entry},
     )
 
     seeded = {item.item_id: item for item in list_items(db_conn, fixture.user_id)}
@@ -181,8 +185,9 @@ def test_seed_fixture_projects_visual_attributes_into_runtime_facts(db_conn) -> 
     subjective_only = {"romantic", "date-night"} - set(target.features)
     assert not subjective_only.intersection(actual.features)
     assert actual.item_type == target.item_type
-    assert actual.visual_description == "紫色印花连衣裙"
+    assert actual.color_conflict is conflict
+    assert actual.visual_description == ("" if conflict else "印花连衣裙")
+    assert actual.attributes["vision_analysis"]["attributes"]["description"] == entry["attributes"]["description"]
     assert actual.description == target.description
-    if target.color.lower() == "unknown":
-        assert actual.color == "purple"
-        assert actual.color_source == "visual_inference"
+    assert actual.color == target.color
+    assert actual.color_source == "catalog"

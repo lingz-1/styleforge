@@ -8,18 +8,22 @@ missing candidates get at most one batched revision round.
 
 from __future__ import annotations
 
+import re
 from itertools import product
 from typing import Any
 from copy import deepcopy
 
 from styleforge.agentic.agentic_contract import AgentHandoffResult, StylistDecision
 from styleforge.agentic.outfit_review import BatchOutfitReviewer
+from styleforge.agentic.event_guidance import event_guidance
+from styleforge.agentic.slate_diversity import clothing_profile, clothing_similarity, plan_cores, rank_slot
 from styleforge.agentic.intent_constraints import (
     cold_weather_item_conflict,
     desired_features_for_request,
     explicit_feature_requirements,
     is_professional_request,
     is_rain_request,
+    open_footwear_conflict,
     item_feature_evidence,
     missing_feature_requirements,
     missing_required_slots,
@@ -46,6 +50,7 @@ from styleforge.services.requirement_evidence import (
     select_product_evidence_candidates,
 )
 from styleforge.services.wardrobe_scope import diverse_items
+from styleforge.services.item_evidence import item_fact_text
 from styleforge.orchestration.semantic_constraints import (
     item_satisfies_constraints,
     product_verification_terms,
@@ -61,11 +66,7 @@ MAX_BATCH_CONTEXT_ITEMS = 32
 _OPTIONAL_DIVERSITY_SLOTS = {"accessory", "bag"}
 
 
-def _constraint_safe_degraded_candidate(
-    entry: dict[str, Any],
-    *,
-    allow_unknown_product_evidence: bool = False,
-) -> bool:
+def _constraint_safe_degraded_candidate(entry: dict[str, Any]) -> bool:
     """Allow low-quality fallback only after deterministic constraint verification."""
     assessment = entry.get("_review_assessment")
     return bool(
@@ -74,7 +75,7 @@ def _constraint_safe_degraded_candidate(
         and assessment.get("protocol_status") == "valid"
         and assessment.get("constraint_status") in (
             {"satisfied", "unknown"}
-            if allow_unknown_product_evidence
+            if entry.get("_only_product_evidence_missing") is True or entry.get("_only_visible_comfort_unknown") is True
             else {"satisfied"}
         )
     )
@@ -113,7 +114,7 @@ _COLD_CORE_POSITIVE_MARKERS = (
     "高领", "羊毛", "羊绒", "灯芯绒", "抓绒",
 )
 _COLD_CORE_RISK_MARKERS = (
-    "crop top", "cropped top", "cropped trouser", "cropped pant", "capri",
+    "crop top", "cropped", "capri",
     "7/8", "three-quarter", "ripped", "distressed", "destroyed", "frayed",
     "cutout", "cut-out", "off-the-shoulder", "off shoulder", "sleeveless",
     "mini skirt", "mini dress", "sheer", "露腰", "露肩", "无袖", "七分",
@@ -166,6 +167,45 @@ def _has_semantic_walking_goal(fit_goals: list[Any] | tuple[Any, ...] | None) ->
     return False
 
 
+def outdoor_needs(goals):
+    sources = [
+        g.get("source_text", "") for g in goals or []
+        if isinstance(g, dict) and g.get("priority", "required") == "required"
+    ]
+    def mentions(words):
+        return any(word in source and not any(
+            prefix + word in source for prefix in ("不用", "无需", "不需要", "不", "不会")
+        ) for source in sources for word in words)
+    return (mentions(("防晒", "遮阳")), mentions(("风大", "风会比较大", "大风", "防风", "降温", "风很大")),
+            mentions(("骑行", "骑车")))
+
+
+def _meal_requested(goals):
+    return any(
+        word in str(g.get("source_text") or "")
+        for g in goals or [] if isinstance(g, dict)
+        for word in ("吃饭", "聚餐", "餐厅", "聚会用餐")
+    )
+
+
+def _exposed_top(item):
+    return infer_slot(item.item_type) == "top" and any(
+        t in item.name.lower() for t in ("sports bra", "off-the-shoulder", "off shoulder", "运动内衣", "露肩")
+    )
+
+
+def cycling_meal_gap(goals, items):
+    return (outdoor_needs(goals)[2] and _meal_requested(goals)
+            and not any(infer_slot(i.item_type) == "outerwear" for i in items)
+            and any(map(_exposed_top, items)))
+
+
+def _exposed_layer(item):
+    return any(word in item.name.lower() for word in (
+        "sleeveless", "poncho", "waistcoat", "vest ", "无袖", "马甲", "斗篷",
+    ))
+
+
 def _is_walking_context(request: str, fit_goals: list[Any] | tuple[Any, ...] | None) -> bool:
     return _has_semantic_walking_goal(fit_goals) or _is_walking_travel_request(request)
 
@@ -179,6 +219,34 @@ def _item_text(item: Any) -> str:
             getattr(item, "description", ""),
         )
     )
+
+
+def _shoe_profile(item: Any) -> str:
+    text = _item_text(item)
+    for source in (text, str(getattr(item, "visual_description", "") or "").lower()):
+        if any(w in source for w in ("stiletto", "high heel", "high-heel", "高跟", "细跟")) or re.search(
+            r"\b[3-9](?:\.\d+)?[- ]?(?:inch|英寸).{0,10}(?:heel|跟)", source
+        ):
+            return "heel"
+        if any(w in source for w in ("wellington", "rain boot", "雨靴", "雨鞋")):
+            return "rain"
+        if any(w in source for w in ("flats", "flat shoe", "low heel", "低跟", "平底")):
+            return "flat"
+    return "unknown"
+
+
+def _mobility_tradeoff(shoes: list[Any], selected: Any) -> str:
+    profiles = [_shoe_profile(shoe) for shoe in shoes]
+    profile = _shoe_profile(selected)
+    if not profiles or selected.item_id not in {shoe.item_id for shoe in shoes}:
+        return ""
+    if all(value == "heel" for value in profiles):
+        return f"按商品信息和图片判断，候选的{len(shoes)}双鞋都是高跟款。这套只能作为造型参考，频繁走动时建议另配平底鞋"
+    if profile == "rain" and "heel" in profiles and set(profiles) <= {"rain", "heel"}:
+        return "现有候选只有雨靴和高跟款。为避开高跟选了雨靴，但靴筒可能影响活动，且无法确认长时间步行的舒适度"
+    if profile == "flat":
+        return "这套选用看起来较平底的鞋来减少跟高带来的负担，实际支撑性仍需试穿确认"
+    return ""
 
 
 def _walking_item_signal(
@@ -195,7 +263,8 @@ def _walking_item_signal(
     if slot in {"top", "bottom", "one_piece"}:
         positive += sum(marker in text for marker in _WALKING_CORE_POSITIVE_MARKERS)
         risk += 2 * sum(marker in text for marker in _WALKING_CORE_RISK_MARKERS)
-        risk += int("high_heels" in evidence) * 3
+    elif slot == "footwear":
+        risk += 3 * int("high_heels" in evidence or _shoe_profile(item) == "heel")
     elif slot == "bag":
         if any(marker in text for marker in ("crossbody", "backpack", "斜挎", "双肩")):
             positive += 4
@@ -205,6 +274,65 @@ def _walking_item_signal(
             )
         risk += 2 * sum(marker in text for marker in _TRAVEL_BAG_RISK_MARKERS)
     return positive, risk
+
+
+def _cold_forecast(environment: Any) -> bool:
+    """A cool overnight low is a ranking hint, never a product guarantee."""
+    weather = getattr(environment, "last_weather_facts", None)
+    if not weather or weather.status != "available" or weather.default_applied:
+        return False
+    lows = [weather.temperature_min_c, *(day.temperature_min_c for day in weather.days)]
+    return any(low is not None and low <= 8 for low in lows)
+
+
+def _rain_forecast(environment: Any) -> bool:
+    weather = getattr(environment, "last_weather_facts", None)
+    if not weather or weather.status != "available" or weather.default_applied:
+        return False
+    for day in (weather, *weather.days):
+        condition = getattr(day, "condition", "") or ""
+        if re.search(r"无雨|无降水|no rain|dry", condition, re.I):
+            continue
+        if (getattr(day, "precipitation_probability_percent", None) or 0) >= 60 or re.search(
+            r"雨|rain|shower|drizzle", condition, re.I
+        ):
+            return True
+    return False
+
+
+def _weather_penalty(item, cold, rainy):
+    if cold and open_footwear_conflict(item):
+        return 0.75
+    if not (cold or rainy) or infer_slot(item.item_type) not in {"bottom", "one_piece"}:
+        return 0
+    text = _item_text(item)
+    # Length is a soft travel risk, not proof of exposure or a wet hem.
+    if rainy and re.search(r"\bmaxi\b|floor[- ]length|拖地|及地", text):
+        return 0.45
+    if cold and re.search(r"\bmini[- ]?(dress|skirt)\b|迷你裙|超短裙", text):
+        return 0.45
+    return 0
+
+
+def _skirt_interest(request: str) -> bool:
+    """Soft recall only. Leave exclusions and fixed garments to the constraint layer."""
+    return bool(re.search(r"裙子|半身裙|连衣裙|裙装|长裙|短裙", request)) and not re.search(
+        r"(?:不|别|拒绝|排除|避免|换掉|不要).{0,6}裙|裙.{0,4}(?:换掉|不穿|不要)", request
+    )
+
+
+def _distinct_skirt_cores(cores: list[list[Any]], existing_ids: set[str]) -> list[list[Any]]:
+    """Keep the strongest combination per garment before shoe-only variants."""
+    used = set(existing_ids)
+    first, rest = [], []
+    for core in cores:
+        garment = next((str(i.item_id) for i in core if i.item_type in {"dress", "skirt"}), None)
+        if garment and garment not in used:
+            first.append(core)
+            used.add(garment)
+        else:
+            rest.append(core)
+    return first + rest
 
 
 def _cold_scene_item_signal(item: Any, evidence: set[str]) -> tuple[int, int]:
@@ -218,6 +346,11 @@ def _cold_scene_item_signal(item: Any, evidence: set[str]) -> tuple[int, int]:
     positive += sum(marker in text for marker in _COLD_CORE_POSITIVE_MARKERS)
     risk = sum(marker in text for marker in _COLD_CORE_RISK_MARKERS)
     if slot == "outerwear":
+        if any(marker in text for marker in (
+            "puffer", "padded", "down jacket", "down coat", "insulated", "primaloft",
+            "shearling", "羽绒", "棉服", "棉衣", "棉袄", "加绒",
+        )):
+            positive += 3
         positive += int(any(marker in text for marker in ("coat", "parka", "jacket", "大衣", "外套")))
     return positive, risk
 
@@ -285,7 +418,7 @@ class BatchRecommendationRunner:
         self.runtime = runtime
         self.environment = environment
         self._candidate_pool_cache: dict[
-            tuple[str, tuple[str, ...] | None, tuple[str, ...]],
+            tuple[str, tuple[str, ...] | None, tuple[str, ...], bool, bool],
             tuple[dict[str, list[Any]], list[list[Any]]],
         ] = {}
         self.review_diagnostics: list[dict[str, Any]] = []
@@ -302,6 +435,7 @@ class BatchRecommendationRunner:
         state.setdefault("environment_facts", getattr(self.environment, "facts", None))
         target = max(2, min(3, int(target_candidates)))
         state["batch_target_count"] = target
+        event = event_guidance(state)
         approved: list[dict[str, Any]] = []
         degraded_pool: list[tuple[dict[str, Any], ReviewResult]] = []
         feedback_parts: list[str] = []
@@ -311,15 +445,6 @@ class BatchRecommendationRunner:
         walking_travel = _is_walking_context(
             str(state.get("request") or ""),
             state.get("semantic_fit_goals") or [],
-        )
-        required_fit_goals = [
-            goal for goal in state.get("semantic_fit_goals") or []
-            if str(self._value(goal, "priority", "required")) == "required"
-        ]
-        allow_unknown_product_evidence = bool(required_fit_goals) and all(
-            str(self._value(goal, "evidence_basis", "visible_assessment"))
-            == "product_verification"
-            for goal in required_fit_goals
         )
         initial_facts = state.get("environment_facts")
         original_ids = [item.item_id for item in getattr(initial_facts, "request_candidates", [])]
@@ -359,6 +484,7 @@ class BatchRecommendationRunner:
                 "original_count": len(original_ids), "visible_count": len(context_ids),
                 "added_count": len(set(context_ids) - set(original_ids)),
                 "slot_coverage": state.get("batch_context_slot_coverage") or {},
+                "core_blueprints": core_blueprints if round_index == 0 else [],
                 "product_evidence": state.get("batch_context_product_evidence") or {},
                 "revision_retrieval": state.get("batch_revision_retrieval") or {},
             })
@@ -387,9 +513,14 @@ class BatchRecommendationRunner:
                             or [self._revision_target(entry) for entry in revision_baseline]
                         ),
                     } if round_index else None),
-                    "goal": (
+                    "batch_instruction": (
                         f"本轮一次生成 {generation_count} 套完整候选供审校比较；最终只返回最佳 {target} 套。"
                         "优先保证场景适配，再保证方向差异。"
+                        + event.review_rule()
+                        + (f"用户不想穿的颜色：{', '.join(event.avoid)}。避免选用这些主色。"
+                           if event.avoid else "")
+                        + (f"优先用以下主题色单品呼应活动：{', '.join(event.colors)}。"
+                           if event.colors else "")
                         + (
                             "程序可行核心参考（均来自本轮预取候选）："
                             + "；".join(
@@ -397,9 +528,9 @@ class BatchRecommendationRunner:
                                 for index, item_ids in enumerate(core_blueprints, 1)
                             )
                             + (
-                                "。首轮优先按不同方向分配核心单品；若替换其中单品，仍须保持核心组合明显不同。"
-                                if enforce_core_diversity
-                                else "。优先适配度，允许跨套复用合适的核心单品；各套至少变化一件单品。"
+                                "。按复用需求保留合适单品，改变叠穿和搭配方式。"
+                                if walking_travel or self._reuse_requested(state)
+                                else "。首轮先覆盖不同方向，再生成备选。第一方向重场景适配，第二方向换主体或轮廓，第三方向换配色或层次。若方向不合适，以用户约束和场合要求为先，不能仅靠换鞋包制造差异。"
                             )
                             if round_index == 0 and core_blueprints
                             else ""
@@ -416,6 +547,14 @@ class BatchRecommendationRunner:
                 decision_model=StylistDecision,
                 allow_protocol_retry=not bool(round_index),
             )
+            if getattr(call, "bundle", None) is not None:
+                message = call.bundle.model_user_message
+                sent = [item.item_id for item in round_state["environment_facts"].request_candidates
+                        if item_fact_text(item, description_limit=160) in message]
+                generation_contexts[-1].update(
+                    prompt_card_ids=sent, prompt_card_count=len(sent),
+                    missing_card_ids=[uid for uid in context_ids if uid not in sent],
+                )
             if call.protocol_error is not None:
                 round_diagnostic["status"] = "protocol_error"
                 feedback_parts = ["批量 Stylist 输出未通过协议校验"]
@@ -460,6 +599,8 @@ class BatchRecommendationRunner:
                 if item.get("outfit") is not None
             }
             for draft_index, draft in enumerate(round_state.get("batch_drafts") or []):
+                if not round_index:
+                    draft = self._complete_unique_support(state, draft)
                 issues = self._validation_issues(
                     state,
                     draft,
@@ -668,7 +809,7 @@ class BatchRecommendationRunner:
                 break
             if round_index + 1 < MAX_BATCH_ROUNDS:
                 missing_actions = [entry for entry, review in rejected
-                                   if entry.get("_review_policy_veto")
+                                   if entry.get("_constraint_veto")
                                    and entry.get("_review_assessment", {}).get("next_action") == "revise"
                                    and not self._has_revision_directive(entry)]
                 if missing_actions:
@@ -767,15 +908,15 @@ class BatchRecommendationRunner:
             ranked_degraded = sorted(
                 (
                     value for value in degraded_pool
-                    if _constraint_safe_degraded_candidate(
-                        value[0],
-                        allow_unknown_product_evidence=allow_unknown_product_evidence,
-                    )
+                    if _constraint_safe_degraded_candidate(value[0])
                 ),
-                key=lambda value: self._candidate_quality(
-                    {**value[0], "review": value[1].model_dump(mode="json")},
-                    state.get("evaluation_weights"),
-                    request=str(state.get("request") or ""),
+                key=lambda value: (
+                    self._candidate_travel_utility(value[0]) if walking_travel else 0,
+                    self._candidate_quality(
+                        {**value[0], "review": value[1].model_dump(mode="json")},
+                        state.get("evaluation_weights"),
+                        request=str(state.get("request") or ""),
+                    ),
                 ),
                 reverse=True,
             )
@@ -838,27 +979,68 @@ class BatchRecommendationRunner:
                         entry["_review_source"] = (
                             "neutral_fallback" if entry.get("_review_fact_status") == "invalid" else "critic"
                         )
-                        if review.approved or _constraint_safe_degraded_candidate(
-                            entry,
-                            allow_unknown_product_evidence=allow_unknown_product_evidence,
-                        ):
+                        if review.approved or _constraint_safe_degraded_candidate(entry):
                             safe_terminal_candidates.append(entry)
                         last_review = review
                     approved = safe_terminal_candidates
                     filled = []
             # Do not rank unreviewed fillers against an existing scored cohort.
             # With no original candidates, neutral degraded recovery remains explicit.
-            if not approved:
+            if not approved and not event.black_tie:
                 approved.extend(filled)
 
         if not approved:
-            return None
+            last_stage = round_diagnostics[-1]["status"] if round_diagnostics else "not_started"
+            budget = self.runtime.budget_exhausted_reason
+            if (event.black_tie and last_stage in {"reviewed", "comparison_failed_preserved_original"}
+                    and any(r.get("status") == "reviewed" and r.get("rejected_count") for r in round_diagnostics)):
+                rule = "苏格兰裙或 Black Tie 正式晚装" if event.kilt_option else "Black Tie 正式晚装"
+                return {
+                    **state, "candidates": [], "status": "needs_clarification",
+                    "clarification_question": (
+                        f"这场活动要求{rule}。普通商务装通常不够正式，现有候选也没能确认符合要求。"
+                        "你有想穿的长礼服或晚礼服套装吗？发张照片或描述一下款式，我可以帮你判断。"
+                    ),
+                    "batch_round_diagnostics": round_diagnostics,
+                    "batch_review_diagnostics": list(self.review_diagnostics),
+                    "batch_generation_contexts": generation_contexts, "trace": trace,
+                }
+            if budget:
+                failure = "budget_exhausted"
+            elif last_stage in {"no_tool_calls", "protocol_error", "review_unavailable"}:
+                failure = last_stage
+            elif any(r.get("status") == "failed" for r in self.review_diagnostics):
+                failure = "review_unavailable"
+            elif int(self.runtime.failed_tool_calls) > runtime_failed_tool_calls_before:
+                failure = "tool_failure"
+            elif degraded_pool or last_review is not None:
+                failure = "quality_rejected"
+            else:
+                failure = "no_valid_candidates"
+            return {
+                **state, "candidates": [], "status": "batch_failed",
+                "batch_failure_reason": failure, "batch_round_diagnostics": round_diagnostics,
+                "batch_budget_exhausted": bool(budget), "batch_budget_exhausted_reason": budget,
+                "batch_review_diagnostics": list(self.review_diagnostics),
+                "batch_generation_contexts": generation_contexts, "trace": trace,
+            }
         approved = self._select_candidate_set(
             approved,
             target,
             request=str(state.get("request") or ""),
             evaluation_weights=state.get("evaluation_weights"),
+            fixed_ids=self._fixed_ids(state),
+            prefer_reuse=walking_travel or self._reuse_requested(state),
+            cold_forecast=_cold_forecast(self.environment),
+            rain_forecast=_rain_forecast(self.environment),
         )
+        if walking_travel:
+            shoes = [item for item in getattr(state.get("environment_facts"), "request_candidates", [])
+                     if infer_slot(item.item_type) == "footwear"]
+            for entry in approved:
+                selected = next((item for item in shoes if item.item_id in entry["item_ids"]), None)
+                if selected is not None:
+                    entry["_mobility_tradeoff"] = _mobility_tradeoff(shoes, selected)
         return {
             **state,
             "status": "done",
@@ -921,8 +1103,7 @@ class BatchRecommendationRunner:
         pinned_ids = list(dict.fromkeys(
             item_id for entry in reviewed or [] for item_id in entry.get("item_ids") or []
         ))
-        if facts.selected_item is not None:
-            pinned_ids.insert(0, facts.selected_item.item_id)
+        pinned_ids = [*self._fixed_ids(state), *pinned_ids]
         pinned_ids = list(dict.fromkeys(pinned_ids))
         evidence_selection = select_product_evidence_candidates(
             items=eligible_items,
@@ -938,6 +1119,10 @@ class BatchRecommendationRunner:
             for item_id in replacement.get("candidate_item_ids") or []
             if item_id not in pinned_ids
         ))[:12]
+        # Keep the first-round capacity for ordinary options on a large revision.
+        previous = {item.item_id for item in original}
+        extra = min(6, len(set(revision_ids) - previous)) if len(eligible_items) >= 128 else 0
+        context_limit = MAX_BATCH_CONTEXT_ITEMS + extra
         evidence_ids = [
             item_id for item_id in evidence_selection.item_ids
             if item_id not in pinned_ids and item_id not in revision_ids
@@ -957,13 +1142,21 @@ class BatchRecommendationRunner:
         # remaining reserved space; ordinary per-slot expansion follows.
         ordered = list(pinned_ids[:15])
         for item_id in [*revision_ids, *evidence_ids]:
-            if len(ordered) >= MAX_BATCH_CONTEXT_ITEMS:
+            if len(ordered) >= context_limit:
                 break
             if item_id not in ordered:
                 ordered.append(item_id)
         # Reserve actual alternatives for each available slot, not a dump of
         # the entire wardrobe. The original semantic/keyword slate is retained.
         quotas = {"top": 5, "bottom": 5, "one_piece": 4, "footwear": 5, "bag": 3, "accessory": 6, "outerwear": 4}
+        cold = _cold_forecast(self.environment)
+        skirts = _skirt_interest(str(state.get("request") or ""))
+        rainy = _rain_forecast(self.environment) or is_rain_request(str(state.get("request") or ""))
+        event = event_guidance(state)
+        for focus, enabled in (("outerwear", cold), ("one_piece", skirts)):
+            if enabled and by_slot.get(focus):
+                quotas[focus] += 2
+                quotas["accessory"] -= 2
         required = [slot for slot in dict.fromkeys(state.get("semantic_required_slots") or []) if slot in quotas]
         primary = list(required)
         choice_slots = list(dict.fromkeys(slot for choice in state.get("semantic_slot_choices") or []
@@ -984,12 +1177,16 @@ class BatchRecommendationRunner:
                 quotas[slot] += 1
         # Expose every OR option without turning it into a mandatory slot.
         secondary = [*choice_slots, *(["outerwear", "bag", "accessory", *quotas] if primary else list(quotas))]
-        slot_order = list(dict.fromkeys([*primary, *secondary]))
+        focus_slots = (["outerwear"] if cold else []) + (["one_piece", "bottom"] if skirts else [])
+        if event.black_tie:
+            focus_slots = ["one_piece", "footwear", *focus_slots]
+        slot_order = list(dict.fromkeys([*primary, *choice_slots, *focus_slots, *secondary]))
         available_by_slot = {
             slot: len({item.item_id for item in [*original, *by_slot.get(slot, [])]
                        if infer_slot(item.item_type) == slot})
             for slot in quotas
         }
+        prior_visible = {item.item_id for item in original} if reviewed else set()
         for slot in slot_order:
             quota = quotas.get(slot, 0)
             visible = sum(
@@ -997,7 +1194,9 @@ class BatchRecommendationRunner:
                 for item in self.environment.wardrobe_items_for(ordered)
             )
             original_slot = [item for item in original if infer_slot(item.item_type) == slot]
-            if capability_ranked:
+            if capability_ranked or (cold and slot in {"outerwear", "top", "bottom", "one_piece", "footwear"}) or (
+                rainy and slot in {"outerwear", "bottom", "one_piece"}
+            ):
                 # ``by_slot`` already combines semantic capability suitability,
                 # product evidence and request relevance. Do not overwrite that
                 # ordering with approximate similarity at the final boundary.
@@ -1009,9 +1208,33 @@ class BatchRecommendationRunner:
                 relevance = getattr(self.environment, "request_relevance_scores", {})
                 if relevance:
                     pool.sort(key=lambda item: -relevance.get(item.item_id, -1.0))
-            pool = list({item.item_id: item for item in pool}.values())[:max(4, quota * 2)]
-            for item in diverse_items(pool, quota):
-                if visible >= quota or len(ordered) >= MAX_BATCH_CONTEXT_ITEMS:
+            pool = list({item.item_id: item for item in pool}.values())
+            reserve = []
+            if slot == "footwear" and (
+                any(isinstance(g, dict) and g.get("capability") == "mobility"
+                    for g in state.get("semantic_fit_goals") or [])
+                or re.search(r"好活动|方便活动|要跳舞|适合跳舞|方便走路|走很多路", str(state.get("request") or ""))
+            ):
+                reserve = [i.item_id for i in pool if i.item_id not in ordered
+                           and _shoe_profile(i) == "flat" and not (cold and open_footwear_conflict(i))][:2]
+            if cold and slot == "outerwear":
+                reserve = [item.item_id for item in by_slot.get(slot, [])
+                           if item.item_id not in ordered][:2]
+            if skirts and slot in {"one_piece", "bottom"}:
+                family = "dress" if slot == "one_piece" else "skirt"
+                reserve = [item.item_id for item in pool if item.item_type == family
+                           and item.item_id not in ordered][:2]
+            if prior_visible and reserve and all(uid in prior_visible for uid in reserve):
+                # A repair should have an unseen option alongside its pinned baseline.
+                fresh = next((i.item_id for i in pool if i.item_id not in prior_visible
+                              and i.item_id not in ordered and i.item_id not in reserve
+                              and (slot == "outerwear" or i.item_type in {"dress", "skirt"})), None)
+                if fresh:
+                    reserve.append(fresh)
+            prior = [i for i in self.environment.wardrobe_items_for(ordered) if infer_slot(i.item_type) == slot]
+            penalties = {i.item_id: _weather_penalty(i, cold, rainy) for i in pool}
+            for item in rank_slot(pool, quota - visible, reserve, prior, event, penalties):
+                if visible >= quota or len(ordered) >= context_limit:
                     break
                 if item.item_id not in ordered:
                     ordered.append(item.item_id)
@@ -1020,17 +1243,22 @@ class BatchRecommendationRunner:
         # previously visible alternatives when only a few slots exist.
         remaining = [*original, *[item for items in by_slot.values() for item in items]]
         for item in diverse_items(remaining, len(remaining)):
-            if len(ordered) >= MAX_BATCH_CONTEXT_ITEMS:
+            if len(ordered) >= context_limit:
                 break
             if item.item_id not in ordered:
                 ordered.append(item.item_id)
-        ordered = ordered[:MAX_BATCH_CONTEXT_ITEMS]
+        ordered = ordered[:context_limit]
         ordered = [item.item_id for item in self.environment.wardrobe_items_for(ordered)
                    if item_satisfies_constraints(item, constraints)]
         # Reuse the authoritative snapshot projection (including color source)
         # rather than hand-creating a second catalog-to-prompt conversion.
         snapshots = self.environment.snapshot_outfit("batch-context", ordered).items
         state["batch_context_slot_coverage"] = {
+            "selection_policy": "slot_attribute_mmr_v1",
+            "cold_forecast": cold,
+            "skirt_interest": skirts,
+            "event_colors": list(event.colors), "avoid_colors": list(event.avoid),
+            "black_tie": event.black_tie,
             "primary_slots": primary,
             "eligible_count_by_slot": available_by_slot,
             "visible_count_by_slot": {
@@ -1070,6 +1298,25 @@ class BatchRecommendationRunner:
     def _has_revision_directive(entry: dict[str, Any]) -> bool:
         review = ReviewResult.model_validate(entry.get("review") or {"approved": False})
         return bool(review.revision_directive and review.revision_directive.replace_slots)
+
+    def _complete_unique_support(self, state: dict[str, Any], draft: Any) -> Any:
+        """Resolve a forced accessory choice before normal validation and review."""
+        missing = missing_required_slots(draft.outfit.items, state.get("semantic_required_slots") or [])
+        if len(missing) != 1 or missing[0] not in {"bag", "accessory"}:
+            return draft
+        options = [
+            item.item_id for item in self.environment.wardrobe_items
+            if infer_slot(item.item_type) == missing[0]
+            and item_satisfies_constraints(item, state.get("semantic_item_constraints"))
+        ]
+        if len(options) != 1:
+            return draft
+        completed = deepcopy(draft)
+        completed.outfit = self.environment.snapshot_outfit(
+            draft.outfit.outfit_id, [*draft.outfit.item_ids, *options],
+            reasoning=draft.outfit.reasoning,
+        )
+        return completed
 
     def _validation_feedback(self, state: dict[str, Any], draft: Any, issues: list[str]) -> dict[str, Any]:
         """Expose validator category bindings without reparsing natural language."""
@@ -1117,7 +1364,7 @@ class BatchRecommendationRunner:
                 "phase": "validation_repair", "targets": deepcopy(targets),
                 "accepted_item_sets": [entry["item_ids"] for entry in accepted],
             },
-            "goal": f"本轮只修复指定的 {len(targets)} 套候选；按序提交完整搭配，保持原有合理设计并纠正环境校验错误。",
+            "batch_instruction": f"本轮只修复指定的 {len(targets)} 套候选；按序提交完整搭配，保持原有合理设计并纠正环境校验错误。",
         }
         diagnostic["scheduled_count"] = len(targets)
         try:
@@ -1278,7 +1525,9 @@ class BatchRecommendationRunner:
                 groups.append(group)
                 bindings.append((target_index, replacement_index))
 
-        outcomes = self.environment.search_wardrobe_many(queries, groups, limit=3) if queries else []
+        # Share the twelve reserved alternatives across simultaneous targets.
+        limit = max(3, min(6, 12 // max(1, len(groups)))) if len(self.environment.wardrobe_items) >= 128 else 3
+        outcomes = self.environment.search_wardrobe_many(queries, groups, limit=limit) if queries else []
         priority_ids: list[str] = []
         retrieval_rows: list[dict[str, Any]] = []
         for query, outcome, (target_index, replacement_index) in zip(
@@ -1426,6 +1675,11 @@ class BatchRecommendationRunner:
         target: int,
         request: str = "",
         evaluation_weights: dict[str, Any] | None = None,
+        *,
+        fixed_ids: tuple[str, ...] = (),
+        prefer_reuse: bool = False,
+        cold_forecast: bool = False,
+        rain_forecast: bool = False,
     ) -> list[dict[str, Any]]:
         """Select a quality-first slate, then reward useful cross-outfit diversity."""
 
@@ -1433,6 +1687,13 @@ class BatchRecommendationRunner:
         remaining = list(entries)
         walking_travel = _is_walking_travel_request(request)
         formal_event = _is_formal_event_request(request)
+        profiles = {id(entry): clothing_profile(entry["outfit"].items, fixed_ids) for entry in entries}
+        rainy = rain_forecast or is_rain_request(request)
+        weather_cost = {
+            id(entry): max((_weather_penalty(i, cold_forecast, rainy)
+                            for i in entry["outfit"].items if i.item_id not in fixed_ids), default=0)
+            for entry in entries
+        }
         # Relative preferences are only comparable inside one review call.
         cohorts = {entry.get("_critic_review_cohort") for entry in entries}
         use_preference = len(cohorts) == 1 and None not in cohorts and all(
@@ -1455,6 +1716,7 @@ class BatchRecommendationRunner:
                 )
                 diversity = 0.0
                 reuse = 0.0
+                clothing_overlap = 0.0
                 if selected:
                     current = set(cls._core_signature(entry["outfit"].items))
                     similarities = []
@@ -1464,6 +1726,9 @@ class BatchRecommendationRunner:
                             len(current & previous) / max(1, len(current | previous))
                         )
                     diversity = 1.0 - max(similarities, default=0.0)
+                    if not walking_travel and not prefer_reuse:
+                        clothing_overlap = max(clothing_similarity(profiles[id(entry)], profiles[id(s)])
+                                               for s in selected)
                     if walking_travel:
                         reusable = {
                             str(item.item_id)
@@ -1490,7 +1755,8 @@ class BatchRecommendationRunner:
                 )
                 return (
                     float(approved),
-                    quality,
+                    quality - 0.45 * clothing_overlap - weather_cost[id(entry)],
+                    float(not selected or diversity > 0),
                     formal_utility,
                     -float(entry["_critic_preference_rank"]) if use_preference else 0.0,
                     secondary,
@@ -1532,16 +1798,25 @@ class BatchRecommendationRunner:
         if slot_choice_issues({slot for slot, items in by_slot.items() if items}, choices):
             return []
 
+        from styleforge.orchestration.scenario_stages import consecutive_stages
+        stages = consecutive_stages(request)
+        active_transition = bool(stages and stages[0] in {"健身", "运动", "训练", "跑步", "骑行"})
+        sun, windy, cycling = outdoor_needs(state.get("semantic_fit_goals"))
+        meal = cycling and _meal_requested(state.get("semantic_fit_goals"))
         outerwear = by_slot.get("outerwear", [])
+        if sun or windy:
+            outerwear = [item for item in outerwear if not _exposed_layer(item)] or outerwear
         travel_bags = by_slot.get("bag", [])
         walking_travel = _is_walking_context(
             request,
             state.get("semantic_fit_goals") or [],
         )
         needs_outerwear = bool(
-            {"warm", "waterproof", "windproof"} & desired
+            sun or windy or _cold_forecast(self.environment) or {"warm", "waterproof", "windproof"} & desired
             or any(marker in request.lower() for marker in ("外层", "外套", "coat", "outerwear"))
         )
+        if re.search(r"(?:不穿|不带|不要|不用|别加|去掉)(?:任何|穿|带|加)?(?:外套|外层|外搭)", request):
+            needs_outerwear = False
         seen = {
             *{tuple(sorted(entry.get("item_ids") or [])) for entry in existing},
             *(excluded_signatures or set()),
@@ -1565,6 +1840,41 @@ class BatchRecommendationRunner:
         )
         required_core = [slot for slot in required_slots if slot in {"top", "bottom", "one_piece", "footwear"}]
         remaining_cores = [core for core in cores if not missing_required_slots(core, required_core)]
+        event = event_guidance(state)
+        self._rank_event_cores(remaining_cores, event)
+        diversify = not walking_travel and not self._reuse_requested(state)
+        if diversify and _skirt_interest(request):
+            used = {str(uid) for entry in existing for uid in entry.get("item_ids", [])}
+            remaining_cores = _distinct_skirt_cores(remaining_cores, used)
+        elif diversify:
+            # Compare one footwear choice per clothing combination before repeats.
+            seen_clothes = {
+                tuple(sorted(str(i.item_id) for i in entry["outfit"].items
+                             if infer_slot(i.item_type) in {"top", "bottom", "one_piece"}))
+                for entry in existing if entry.get("outfit") is not None
+            }
+            distinct, repeats = [], []
+            for core in remaining_cores:
+                clothes = tuple(sorted(str(i.item_id) for i in core if infer_slot(i.item_type) != "footwear"))
+                (repeats if clothes in seen_clothes else distinct).append(core)
+                seen_clothes.add(clothes)
+            remaining_cores = distinct + repeats
+        active = walking_travel or any(
+            isinstance(g, dict) and g.get("capability") in {"comfort", "mobility"}
+            for g in state.get("semantic_fit_goals") or []
+        )
+        if active and not is_rain_request(request):
+            # Every core ends in footwear. Preserve all candidates for explicit slot checks.
+            remaining_cores.sort(key=lambda core: {"flat": 0, "unknown": 1, "rain": 2, "heel": 3}[
+                _shoe_profile(core[-1])
+            ])
+        if sun or windy or cycling:
+            def exposure(core):
+                return sum(any(word in item.name.lower() for word in (
+                    "off shoulder", "off-the-shoulder", "strappy", "cutout", "shorts",
+                    "sports bra", "露肩", "镂空",
+                )) for item in core)
+            remaining_cores.sort(key=exposure)
         if not enforce_core_diversity:
             # Review actual optional-item variants of a strong core before
             # forcing a worse core. Each resulting full item set is validated.
@@ -1600,7 +1910,7 @@ class BatchRecommendationRunner:
             support_variant = variant if walking_travel else len(existing) + len(filled)
             selected = list(core)
             # Core alternatives cannot be concatenated (dress + separates).
-            if needs_outerwear and outerwear:
+            if outerwear and (needs_outerwear or active_transition or (meal and any(map(_exposed_top, core)))):
                 selected.append(outerwear[variant % len(outerwear)])
             if walking_travel and travel_bags and variant % 2 == 0:
                 # Optional support items yield distinct full-set variants when
@@ -1640,9 +1950,31 @@ class BatchRecommendationRunner:
             signature = tuple(sorted(draft.outfit.item_ids))
             seen.add(signature)
             seen_core.add(self._core_signature(draft.outfit.items))
+            goals = [str(goal.get("source_text") or "").strip() for goal in state.get("semantic_fit_goals") or []
+                     if isinstance(goal, dict) and goal.get("source_text")]
+            limitation = "符合全部要求的方案不足，这套仅供参考，具体场合和穿着舒适度仍需确认"
+            if goals:
+                limitation = "这套可用现有衣物搭出，但仅凭衣物信息无法确认「" + "、".join(goals[:2]) + "」"
+                if any(isinstance(g, dict) and g.get("capability") == "mobility"
+                       for g in state.get("semantic_fit_goals") or []):
+                    limitation += "，建议先试穿并做下蹲、抬手动作，检查是否束缚"
+                elif walking_travel:
+                    limitation += "，建议先短距离试走，确认鞋底支撑和合脚程度"
+            if active:
+                tradeoff = _mobility_tradeoff(by_slot.get("footwear", []), core[-1])
+                if tradeoff:
+                    limitation = tradeoff + "。" + limitation
+            if active_transition:
+                layer = next((item for item in selected if infer_slot(item.item_type) == "outerwear"), None)
+                if layer:
+                    limitation = (f"{stages[0]}时先脱下{layer.name}，{stages[-1]}前再加穿，内搭和鞋不换。"
+                                  "现有信息无法确认运动支撑和排汗效果，建议先试穿检查活动范围。")
+                else:
+                    limitation = (f"这套只能沿用同一套衣物从{stages[0]}转到{stages[-1]}，"
+                                  "当前候选中缺少可加穿的外层，不能兼顾活动后的遮挡和正式度。")
             review = ReviewResult(
                 approved=False,
-                issues=["批量 Agent 未生成足够候选，使用确定性安全补位"],
+                issues=[limitation],
                 feedback="建议用户结合场景再次确认该降级候选。",
                 dimension_scores=neutral_scores,
             )
@@ -1692,7 +2024,9 @@ class BatchRecommendationRunner:
             )
             if value
         ))
-        cache_key = (request, source_key, goal_key)
+        cold = _cold_forecast(self.environment)
+        rainy = is_rain_request(request) or _rain_forecast(self.environment)
+        cache_key = (request, source_key, goal_key, cold, rainy)
         cached = self._candidate_pool_cache.get(cache_key)
         if cached is not None:
             return cached
@@ -1704,9 +2038,8 @@ class BatchRecommendationRunner:
                 continue
             by_slot.setdefault(infer_slot(str(item.item_type)), []).append(item)
 
-        rainy = is_rain_request(request)
         walking_travel = _is_walking_context(request, fit_goals)
-        cold_scene = semantic_capability_covers_feature("warm", fit_goals)
+        cold_scene = cold or semantic_capability_covers_feature("warm", fit_goals)
         evidence_by_id = {
             str(item.item_id): item_feature_evidence(item)
             for items in by_slot.values()
@@ -1763,7 +2096,8 @@ class BatchRecommendationRunner:
             evidence = evidence_by_id[item_id]
             positive = professional_item_signal(item)[0] if professional else 0
             style_risk = professional_style_risk(item) if professional else 0
-            risk = rain_item_risk(item) if rainy else 0
+            # Visible material risks outweigh a potential length issue.
+            risk = (2 * rain_item_risk(item) if rainy else 0) + int(bool(_weather_penalty(item, cold, rainy)))
             result = (
                 risk,
                 style_risk,
@@ -1826,69 +2160,71 @@ class BatchRecommendationRunner:
         self._candidate_pool_cache[cache_key] = result
         return result
 
+    @staticmethod
+    def _rank_event_cores(cores, event):
+        if not (event.black_tie or event.colors or event.avoid):
+            return
+        ranks = {i.item_id: event.rank(i) for i in {i.item_id:i for core in cores for i in core}.values()}
+        # Formal footwear cannot qualify the clothes for an evening dress code.
+        cores.sort(key=lambda core: (
+            all(ranks[i.item_id][0] for i in core),
+            max((ranks[i.item_id][1] for i in core if infer_slot(i.item_type) != "footwear"), default=0),
+            any(ranks[i.item_id][2] for i in core),
+        ), reverse=True)
+
+    @staticmethod
+    def _fixed_ids(state: dict[str, Any]) -> tuple[str, ...]:
+        selected = getattr(state.get("environment_facts"), "selected_item", None)
+        ids = list(state.get("fixed_item_ids") or [])
+        if selected is not None:
+            ids.append(selected.item_id)
+        return tuple(dict.fromkeys(ids))
+
+    @staticmethod
+    def _reuse_requested(state: dict[str, Any]) -> bool:
+        return bool(re.search(r"一衣多穿|一条多搭|一件多搭|只换|保持不变|围绕这|胶囊衣橱|尽量复用|重复利用",
+                              str(state.get("request") or "")))
+
     def _diverse_core_blueprints(
         self,
         state: dict[str, Any],
         target: int,
     ) -> list[list[str]]:
-        """Offer ranked grounded references without forcing core differences."""
+        """Offer only available and compatible starting points from the current prompt."""
         facts = state.get("environment_facts")
         prefetched = list(getattr(facts, "request_candidates", None) or [])
-        _, cores = self._candidate_core_pool(
-            str(state.get("request") or ""),
-            prefetched or None,
-            fit_goals=state.get("semantic_fit_goals") or [],
-        )
-        selected = cores[:target]
+        if not prefetched:
+            return []
+        request = str(state.get("request") or "")
+        goals = state.get("semantic_fit_goals") or []
+        _, cores = self._candidate_core_pool(request, prefetched, fit_goals=goals)
+        fixed = self._fixed_ids(state)
+        if set(fixed) - {i.item_id for i in prefetched}:
+            return []
+        slots = {"top", "bottom", "one_piece", "footwear"}
+        anchors = {i.item_id for i in prefetched if i.item_id in fixed and infer_slot(i.item_type) in slots}
+        required = slots.intersection(state.get("semantic_required_slots") or [])
+        choices = [set(choice["slots"]) for choice in state.get("semantic_slot_choices") or []
+                   if set(choice["slots"]) <= slots]
+        def compatible(core):
+            present = {infer_slot(i.item_type) for i in core}
+            return (required <= present and all(choice & present for choice in choices)
+                    and anchors.issubset(i.item_id for i in core))
+        ranked = [core for core in cores if compatible(core)]
+        event = event_guidance(state)
+        self._rank_event_cores(ranked, event)
+        if event.black_tie:
+            formal = [core for core in ranked if any(
+                infer_slot(i.item_type) != "footwear" and event.formal_rank(i) >= 2 for i in core)]
+            if formal:
+                ranked = formal
+        if _is_walking_context(request, goals) or self._reuse_requested(state):
+            selected = ranked[:target]
+        else:
+            if _skirt_interest(request):
+                ranked = _distinct_skirt_cores(ranked, set())
+            selected = plan_cores(ranked, target, fixed)
         return [[str(item.item_id) for item in core] for core in selected]
-
-    @staticmethod
-    def _select_diverse_cores(
-        cores: list[list[Any]],
-        target: int,
-    ) -> list[list[Any]]:
-        """Greedily select grounded cores with the least repeated items."""
-        selected: list[list[Any]] = []
-        used_ids: set[str] = set()
-        remaining = list(cores)
-        while remaining and len(selected) < target:
-            if not selected:
-                best = remaining[0]
-            else:
-                best = max(
-                    remaining,
-                    key=lambda core: (
-                        sum(str(item.item_id) not in used_ids for item in core)
-                        / len(core),
-                        -max(
-                            len(
-                                {str(item.item_id) for item in core}
-                                & {str(item.item_id) for item in chosen}
-                            )
-                            for chosen in selected
-                        ),
-                        # max() already keeps the first equally ranked core.
-                    ),
-                )
-            selected.append(best)
-            used_ids.update(str(item.item_id) for item in best)
-            remaining.remove(best)
-        return selected
-
-    @staticmethod
-    def _blueprints_support_low_overlap(
-        blueprints: list[list[str]],
-        target: int,
-    ) -> bool:
-        """Only enforce strong diversity when the grounded pool can supply it."""
-        if len(blueprints) < target:
-            return False
-        selected = [set(value) for value in blueprints[:target]]
-        return all(
-            len(left & right) / max(1, min(len(left), len(right))) <= 0.5
-            for index, left in enumerate(selected)
-            for right in selected[index + 1 :]
-        )
 
     def _style_accent_goal(self, state: dict[str, Any]) -> str:
         """Ask for grounded styling layers when the request explicitly wants personality."""
@@ -2007,6 +2343,13 @@ class BatchRecommendationRunner:
         if not physical.valid:
             return ["物理校验未通过：" + "；".join(physical.issues)]
         selected = self.environment.wardrobe_items_for(list(draft.outfit.item_ids))
+        _, _, cycling = outdoor_needs(state.get("semantic_fit_goals"))
+        if cycling and any(
+            infer_slot(item.item_type) == "footwear" and any(
+                token in item.name.lower() for token in ("sandal", "flip flop", "stiletto", "凉鞋", "拖鞋", "细高跟")
+            ) for item in selected
+        ):
+            return ["骑行需要固定脚部的包头鞋，请替换凉鞋、拖鞋或细高跟鞋"]
         request = str(state.get("request") or "")
         if requires_professional_core_evidence(request):
             conflicts = [

@@ -72,7 +72,7 @@ Page({
         || []
     } else if (taskType === 'outfit_modify') {
       sourceOutfits = result.alternatives || []
-    } else if (taskType === 'item_advice' || taskType === 'wardrobe_compatibility') {
+    } else if (taskType === 'item_advice' || taskType === 'style_advice' || taskType === 'wardrobe_compatibility') {
       sourceOutfits = result.sample_outfits || []
     }
     const outfits = sourceOutfits.map((outfit, index) => {
@@ -80,7 +80,7 @@ Page({
       return {
         ...outfit,
         label: `方案 ${index + 1}`,
-        score_display: typeof outfit.score === 'number' ? outfit.score.toFixed(1) : '',
+        score_display: Number.isFinite(outfit.score) && !['neutral_fallback', 'unscored'].includes(outfit.score_source) ? outfit.score.toFixed(1) : '',
         images: ids.map((itemId) => ({
           itemId,
           url: `${baseUrl}/items/${itemId}/image`,

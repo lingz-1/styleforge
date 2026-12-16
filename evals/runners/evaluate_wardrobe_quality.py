@@ -59,7 +59,6 @@ from styleforge.core.categories import infer_slot  # noqa: E402
 from styleforge.core.config import Settings  # noqa: E402
 from styleforge.integrations.embeddings.text_embedder import TextEmbedder  # noqa: E402
 from styleforge.llm.client import llm_client_from_settings  # noqa: E402
-from styleforge.vision.vision_client import vision_client_from_settings  # noqa: E402
 from styleforge.llm.system_judge import (  # noqa: E402
     judge_protocol_metadata,
     judge_request_fingerprint,

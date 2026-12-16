@@ -92,6 +92,7 @@ def list_items(connection: Connection, user_id: str) -> list[CatalogItem]:
             attribute_confidence=facts.confidence,
             feature_sources=facts.feature_sources,
             visual_description=facts.visual_description,
+            color_conflict=facts.color_conflict,
         ))
     return items
 

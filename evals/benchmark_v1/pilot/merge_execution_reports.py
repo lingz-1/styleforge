@@ -1,4 +1,4 @@
-"""Merge pilot execution reports, with later inputs replacing earlier cases."""
+"""Merge disjoint planned reports, retaining legacy retry semantics for old reports."""
 
 from __future__ import annotations
 
@@ -25,6 +25,12 @@ def merge_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
     results_by_id: dict[str, dict[str, Any]] = {}
     order: list[str] = []
     for report in reports:
+        for field in ("vision_cache_sha256", "artifacts_content_sha256", "visual_evidence_version"):
+            if (report.get("preflight") or {}).get(field) != (reports[0].get("preflight") or {}).get(field):
+                raise ValueError(f"Cannot merge different {field} values")
+        ids = [row["case_id"] for row in report.get("results") or []]
+        if len(set(ids)) != len(ids) or report.get("selected_case_ids", ids) != ids or report.get("selected_case_count", len(ids)) != len(ids):
+            raise ValueError("Incomplete or duplicate execution selection")
         if report.get("schema_version") != "styleforge.benchmark-v1.pilot-execution.v1":
             raise ValueError("Unsupported execution report schema")
         for result in report.get("results") or []:
@@ -33,6 +39,8 @@ def merge_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
                 raise ValueError("Execution result lacks case_id")
             if case_id not in results_by_id:
                 order.append(case_id)
+            elif report.get("selected_case_ids") is not None:
+                raise ValueError(f"Duplicate case across execution reports: {case_id}")
             results_by_id[case_id] = dict(result)
     results = [results_by_id[case_id] for case_id in order]
     completed = [row for row in results if row.get("execution_status") == "completed"]
@@ -44,7 +52,9 @@ def merge_reports(reports: list[dict[str, Any]]) -> dict[str, Any]:
         "preflight": dict(reports[-1].get("preflight") or reports[0].get("preflight") or {}),
         "source_report_sha256s": [str(report.get("sha256") or "") for report in reports],
         "selected_case_count": len(results),
+        "selected_case_ids": order,
         "completed_case_count": len(completed),
+        "execution_error_count": len(results) - len(completed),
         "route_pass_count": sum(bool(row.get("route_pass")) for row in completed),
         "allowed_outcome_pass_count": sum(
             bool(row.get("allowed_outcome_pass")) for row in completed

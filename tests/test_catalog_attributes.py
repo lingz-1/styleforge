@@ -117,3 +117,15 @@ def test_multicolor_catalog_labels_are_normalized_for_evaluation() -> None:
     assert _catalog_color_labels("Black Gold") == {"black", "gold"}
     assert _catalog_color_labels("Light blue, Mint green") == {"light-blue", "blue", "green"}
     assert _catalog_color_labels("Blush Rose") == {"pink"}
+
+
+def test_visual_conflict_suppresses_caption_but_retains_structured_facts():
+    attributes = {"primary_color": "tan", "colors": ["tan", "brown", "beige"],
+                  "description": "米色宽檐草帽", "pattern": "geometric", "confidence": .9}
+    facts = effective_catalog_facts(color="black", features=(), attributes_json=attributes)
+    assert facts.color_conflict and not facts.visual_description
+    assert facts.color == "black" and facts.feature_sources["visual"] == ["geometric"]
+    assert facts.attributes["description"] == "米色宽檐草帽"
+    for color in ("unknown", "Beige", "black/brown", "khaki"):
+        facts = effective_catalog_facts(color=color, features=(), attributes_json=attributes)
+        assert not facts.color_conflict and facts.visual_description == "米色宽檐草帽"

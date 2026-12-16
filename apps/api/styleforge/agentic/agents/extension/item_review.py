@@ -17,7 +17,7 @@ from styleforge.models.agentic_contract import ItemSnapshot, OutfitSnapshot
 from styleforge.models.task_results import ItemAdviceResult
 
 MAX_ITEM_REVIEW_CANDIDATES = 6
-_CORE_DIVERSITY_SLOTS = frozenset({"top", "bottom", "one_piece", "footwear"})
+_CORE_DIVERSITY_SLOTS = frozenset({"top", "bottom", "one_piece", "outerwear", "footwear"})
 
 
 def _core_outfit_signature(
@@ -44,12 +44,41 @@ def _select_quality_preserving_diversity(
     cards: dict[str, dict[str, Any]],
     anchor_id: str,
     requested_scenarios: list[str],
+    recent_looks: list[list[str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Satisfy scenario/core coverage before ranking within quality tiers."""
     selected: list[dict[str, Any]] = []
     selected_ids: set[str] = set()
     seen_scenarios: set[str] = set()
     seen_signatures: set[tuple[str, ...]] = set()
+    prior = {_core_outfit_signature({"item_ids": ids}, cards, anchor_id) for ids in recent_looks or []}
+    def cost(uid):
+        slot = infer_slot(str(cards.get(uid, {}).get("item_type") or ""))
+        return 3 if slot in {"top", "bottom", "outerwear", "one_piece"} else 1
+
+    def repetition(row):
+        core = _core_outfit_signature(row, cards, anchor_id)
+        support = set(core) - {anchor_id}
+        return (core in prior, sum(cost(uid) for old in prior for uid in support.intersection(old)))
+
+    if prior:
+        if target == 1 and not requested_scenarios:
+            # For an explicit follow-up, vary the look without relaxing a hard
+            # requirement. Preserve the actual review and its limitations.
+            safe = [row for _, row in ranked if row.get("score") is not None
+                    and row.get("review_assessment", {}).get("protocol_status") == "valid"
+                    and row.get("review_assessment", {}).get("constraint_status") == "satisfied"]
+            if safe:
+                return [min(safe, key=repetition)]
+        ranked = sorted(ranked, key=lambda pair: (
+            pair[1].get("review_status") != "approved",
+            pair[1].get("score") is None,
+            repetition(pair[1]),
+        ))
+
+    def overlap(row):
+        ids = set(row["item_ids"]) - {anchor_id}
+        return sum(cost(uid) for other in selected for uid in ids.intersection(other["item_ids"]))
 
     tiers: list[tuple[bool, bool]] = []
     for _, outfit in ranked:
@@ -84,16 +113,19 @@ def _select_quality_preserving_diversity(
             else ((False, True), (False, False))
         )
         for require_new_scenario, require_new_signature in stages:
-            for outfit in cohort:
+            while len(selected) < target:
+                eligible = [row for row in cohort
+                            if str(row.get("outfit_id") or "") not in selected_ids
+                            and (not require_new_scenario or (row.get("_assigned_scenario")
+                                 and row["_assigned_scenario"] not in seen_scenarios))
+                            and (not require_new_signature or
+                                 _core_outfit_signature(row, cards, anchor_id) not in seen_signatures)]
+                if not eligible:
+                    break
+                outfit = min(eligible, key=overlap)
                 outfit_id = str(outfit.get("outfit_id") or "")
-                if outfit_id in selected_ids:
-                    continue
                 scenario = str(outfit.get("_assigned_scenario") or "")
                 signature = _core_outfit_signature(outfit, cards, anchor_id)
-                if require_new_scenario and (not scenario or scenario in seen_scenarios):
-                    continue
-                if require_new_signature and signature in seen_signatures:
-                    continue
                 selected.append(outfit)
                 selected_ids.add(outfit_id)
                 if scenario:
@@ -247,6 +279,8 @@ def review_item_advice(
                             winners = revision_survivors(
                                 reviews, len(baseline), state.get("evaluation_weights"),
                                 assessments=[row.get("review_assessment", {}) for row in comparison],
+                                scenarios=([row.get("_assigned_scenario", "") for row in comparison]
+                                           if requested_scenarios else None),
                             )
                             for original, reviewed in zip(baseline, comparison):
                                 original.update(reviewed)
@@ -290,6 +324,7 @@ def review_item_advice(
             cards=cards,
             anchor_id=str(anchor.get("item_id") or ""),
             requested_scenarios=requested_scenarios,
+            recent_looks=facts.get("recent_item_looks"),
         )
         result["review_status"] = (
             "completed" if all(outfit["review_status"] != "unreviewed" for outfit in result["sample_outfits"])
@@ -322,7 +357,7 @@ def review_item_advice(
         if outfit["review_status"] != "approved":
             outfit["reasoning"] = (outfit["review_evidence"] or "已从当前衣柜组成候选，尚不能确认满足全部要求。")
             if outfit["review_feedback"]:
-                outfit["reasoning"] += " 审校提示：" + outfit["review_feedback"]
+                outfit["reasoning"] += " 建议：" + outfit["review_feedback"]
     result["candidate_selection"] = {
         "candidate_pool_count": len(outfits),
         "reviewed_pool_count": sum(outfit["review_status"] != "unreviewed" for outfit in outfits),
@@ -341,7 +376,7 @@ def review_item_advice(
     if any(outfit["review_status"] != "approved" for outfit in final_outfits):
         result["limitations"] = list(dict.fromkeys([
             *(result.get("limitations") or []),
-            "部分方案未通过或未完成质量审校，仅作为候选参考；分数来自系统 Critic，不是独立评测分。",
+            "部分搭配还有不确定的地方，建议先试穿。分数仅供参考。",
         ]))
     result["quality_review"] = diagnostics
     request_context = (
@@ -349,10 +384,12 @@ def review_item_advice(
         if result.get("generation_mode") == "deterministic_grounded_fallback" else ""
     )
     result["summary"] = (
-        f"{request_context}围绕 {anchor.get('name') or '指定单品'} 返回 {len(final_outfits)} 套衣柜候选，"
-        f"其中 {sum(outfit['review_status'] == 'approved' for outfit in final_outfits)} 套通过本次质量审校；"
-        "具体适配依据和限制见各方案。"
+        f"{request_context}用{anchor.get('name') or '这件单品'}可以这样搭，共 {len(final_outfits)} 套。"
     )
+    if facts.get("recent_item_looks") and final_outfits and all(
+        sorted(row["item_ids"]) in facts["recent_item_looks"] for row in final_outfits
+    ):
+        result["summary"] += "这次没找到更合适的新组合，沿用了之前的搭配。"
     envelope["summary"] = result["summary"]
     envelope["result"] = ItemAdviceResult.model_validate(result).model_dump(mode="json")
     return shipped

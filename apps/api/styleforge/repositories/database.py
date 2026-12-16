@@ -468,6 +468,7 @@ CREATE TABLE IF NOT EXISTS task_runs (
     ),
     request TEXT NOT NULL,
     idempotency_key TEXT NOT NULL DEFAULT '',
+    request_fingerprint TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL CHECK (
         status IN ('running', 'completed', 'infeasible', 'needs_clarification', 'failed')
     ),
@@ -624,6 +625,10 @@ def initialize_database(dsn: str) -> None:
         connection.execute(
             "ALTER TABLE IF EXISTS task_runs "
             "ADD COLUMN IF NOT EXISTS idempotency_key TEXT NOT NULL DEFAULT ''"
+        )
+        connection.execute(
+            "ALTER TABLE IF EXISTS task_runs "
+            "ADD COLUMN IF NOT EXISTS request_fingerprint TEXT NOT NULL DEFAULT ''"
         )
         connection.execute(
             "ALTER TABLE IF EXISTS task_runs "

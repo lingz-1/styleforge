@@ -92,7 +92,8 @@ def compile_master_plan(
             mode="direct_styling",
             agents=("stylist", "critic"),
             target_candidates=1,
-            max_model_calls=4,
+            # Three stylist calls, one review and one bounded protocol repair.
+            max_model_calls=5,
             reason="modify_current_outfit_without_manager_replanning",
         )
     if task_type == "outfit_recommend":
@@ -229,8 +230,8 @@ class BoundedMasterOrchestrator:
             if outcome is None:
                 return {
                     **working,
-                    "status": "infeasible",
-                    "infeasible_reason": "bounded_batch_produced_no_valid_candidate",
+                    "status": "batch_failed",
+                    "batch_failure_reason": "missing_batch_result",
                     "candidates": [],
                     "master_plan": plan_payload,
                 }

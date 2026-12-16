@@ -240,6 +240,25 @@ class PromptAssembler:
                 "本轮用户原话与 TaskSpec > 已验证事实 > 当前会话偏好 > 长期偏好 > Agent 计划。"
                 "发生冲突时只执行更高层信息；记忆只能个性化，不能新增或否定本轮要求。"
             )
+        if view.enabled("user_request") and context.batch_instruction:
+            sections.append("【本轮生成指令】\n" + context.batch_instruction)
+        if view.enabled("user_request") and len(context.scenarios) > 1:
+            from styleforge.orchestration.scenario_stages import consecutive_stages
+            stages = consecutive_stages(context.user_request)
+            if stages:
+                sections.append(
+                    "【同一套的连续活动】" + " → ".join(stages)
+                    + "。先选能实际完成第一项活动的基础穿着，再检查第二项活动。"
+                    "优先保留同一套内搭、下装和鞋，用本套已列出的外层完成转换。"
+                    "不能把两项活动分给不同方案，也不能把用户不愿携带的整套替换衣物作为前提。"
+                    "如运动后社交，避免用限制动作的上衣健身；只有运动内衣时检查是否有可加穿的上衣。"
+                )
+            sections.append(
+                "【多场景核对】\n" + json.dumps(context.scenarios, ensure_ascii=False)
+                + "\n区分连续活动与备选场景。连续活动逐套检查每个环节；"
+                "如需增减衣物，指出本套中可实际使用的单品和切换时机。"
+                "备选场景可分套覆盖。未覆盖的环节要说明限制，不能用未选中的单品充当已满足的证据。"
+            )
         if view.enabled("user_request") and context.semantic_required_slots:
             sections.append(
                 "【用户明确必需类别（LLM 语义解析）】\n"
@@ -745,6 +764,10 @@ def _format_extension_fact_body(facts: dict[str, Any]) -> str:
     if candidate_item:
         slot = facts.get("candidate_slot") or "?"
         body.append(f"候选新品：{_candidate_short(candidate_item)}（槽位：{slot}）")
+        if facts.get("available_support_templates"):
+            body.append("候选新品可补全的衣橱组合：" + json.dumps(facts["available_support_templates"], ensure_ascii=False)
+                        + "。即便未指定场合，也请从其中一种组合的每个槽位选一件真实衣物给出试搭，"
+                        "说明配色、轮廓或正式度的取舍。不能据此假定用户场合或功能已满足。")
         if candidate_item.get("description"):
             body.append("候选原始描述：" + str(candidate_item["description"])[:320])
     for key in ("support_retrieval", "compatibility_evidence"):
@@ -831,6 +854,11 @@ def _item_short(item: dict[str, Any]) -> str:
     item_id = str(item.get("item_id") or "")
     summary = (f"[{item_id}] " if item_id else "") + "(" + "/".join(parts) + ")"
     caption = str(item.get("visual_description") or "").replace("\n", " ")[:160]
+    if item.get("color_conflict"):
+        summary += " color_conflict=true（目录与图像颜色不一致，配色需核对实物）"
+        caption = ""
+    elif item.get("color_source") == "visual_inference":
+        summary += " color_source=visual_inference（颜色为图像推断）"
     if caption:
         summary += f" 视觉描述(图像推断，非功能保证)={caption}"
     description = str(item.get("description") or "").replace("\n", " ")[:220]

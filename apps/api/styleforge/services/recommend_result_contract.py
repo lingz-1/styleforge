@@ -95,7 +95,7 @@ def normalize_outfit_recommend_result(
                 f"少于期望的 {resolved_target} 套；"
                 "未使用重复或未通过约束校验的候选凑数。"
             )
-        elif resolved_status != "needs_clarification":
+        elif resolved_status not in {"needs_clarification", "failed"}:
             coverage_limit_reason = (
                 "当前衣橱没有找到满足核心约束且达到最低可用质量的方案。"
             )

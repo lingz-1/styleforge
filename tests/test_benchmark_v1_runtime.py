@@ -2,7 +2,19 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from evals.benchmark_v1.pilot.runtime import PilotConversationRunner
+from evals.benchmark_v1.pilot.runtime import PilotConversationRunner, PilotUserSimulator
+
+
+def test_answer_anchor_confirmation_before_unrelated_scenario():
+    ask = "assistant_asks_for_missing_fact"
+    done = "assistant_returns_terminal_result"
+    sim = PilotUserSimulator({"user_simulator": {"scripted_transitions": [
+        {"source_trigger": "assistant_response", "on_events": [ask, done], "content": text}
+        for text in ("想穿去约会。", "这件别换掉就行。")
+    ]}})
+    assert sim.respond(ask, {"result": {"pending_field": "anchor_description_conflict"}}) == "这件别换掉就行。"
+    assert sim.respond(done) == "想穿去约会。"
+    assert sim.respond(done) is None
 
 
 class FakeExecutor:
@@ -70,6 +82,19 @@ def _case(interaction_type: str) -> dict[str, Any]:
             ],
         },
     }
+
+
+def test_unrelated_question_does_not_consume_scripted_preference():
+    case = _case("multi_turn")
+    case["user_simulator"]["scripted_transitions"] = [{
+        "on_events": ["assistant_asks_for_missing_fact"],
+        "content": "不要太正式。",
+    }]
+    executor = FakeExecutor([{"status": "needs_clarification",
+                              "result": {"clarification_question": "在哪个城市？"}}])
+    result = PilotConversationRunner().run(case, executor)
+    assert result.termination_reason == "unanswered_field:destination_city"
+    assert len(executor.messages) == 1
 
 
 def test_multi_turn_discloses_only_after_clarification_event() -> None:

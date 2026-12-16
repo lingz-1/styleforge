@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import statistics
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
@@ -21,6 +20,10 @@ from typing import Any
 from styleforge.common.console import configure_utf8_console
 from styleforge.common.files import write_json_atomic
 from styleforge.core.config import Settings
+from styleforge.services.catalog_attributes import (
+    catalog_color_labels as _catalog_color_labels,
+    normalized_color as _normalized_color,
+)
 from styleforge.core.categories import infer_slot
 from styleforge.repositories.catalog_vision_repository import (
     analysis_counts,
@@ -210,45 +213,6 @@ def _analyze(
             error_code=type(error).__name__,
             error_message=str(error),
         )
-
-
-def _normalized_color(value: str) -> str:
-    normalized = (value or "").strip().lower().replace("_", "-").replace(" ", "-")
-    aliases = {
-        "grey": "gray",
-        "dark-blue": "navy",
-        "light-grey": "gray",
-        "off-white": "cream",
-        "ivory": "cream",
-        "khaki": "tan",
-    }
-    return aliases.get(normalized, normalized)
-
-
-def _catalog_color_labels(value: str) -> set[str]:
-    """Map free-form/multi-color source labels to comparable color tokens."""
-    text = re.sub(r"[_/,;+&-]+", " ", (value or "").strip().lower())
-    phrases = {
-        "light blue": "light-blue",
-        "dark blue": "navy",
-        "off white": "cream",
-        "blush": "pink",
-        "rose": "pink",
-        "mint": "green",
-        "maroon": "burgundy",
-        "grey": "gray",
-        "ivory": "cream",
-        "khaki": "tan",
-    }
-    labels = {canonical for phrase, canonical in phrases.items() if phrase in text}
-    palette = {
-        "black", "white", "gray", "navy", "blue", "red", "burgundy", "pink",
-        "green", "olive", "yellow", "orange", "purple", "brown", "tan", "beige",
-        "cream", "gold", "silver",
-    }
-    words = set(text.split())
-    labels.update(palette & words)
-    return {_normalized_color(label) for label in labels}
 
 
 def _quality_metrics(results: list[AnalysisResult]) -> dict[str, Any]:

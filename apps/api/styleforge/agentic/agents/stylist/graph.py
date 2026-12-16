@@ -227,6 +227,9 @@ def build_stylist_subgraph(runtime: AgentRuntime):
                     "revision_failure": "revision_generation_unavailable"}
 
         if result.protocol_error is not None:
+            if result.error_code == ErrorCode.AGENT_BUDGET_EXHAUSTED.value:
+                return {**_envelope("PROTOCOL_ERROR", state.get("trace", [])),
+                        "revision_failure": "budget_exhausted"}
             # Optional quality revision must not multiply provider retries.
             # The parent restores the last reviewed candidate on this envelope.
             if state.get("revision_baseline") and result.error_code == ErrorCode.LLM_UNAVAILABLE.value:

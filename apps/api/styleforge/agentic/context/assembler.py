@@ -32,6 +32,8 @@ class PromptContext:
 
     view: AgentContextView | None = None
     authoritative_task_spec: bool = False
+    batch_instruction: str = ""
+    scenarios: list[str] = field(default_factory=list)
     user_request: str = ""
     task_type: str = ""
     semantic_required_slots: list[str] = field(default_factory=list)
@@ -92,6 +94,11 @@ class ContextAssembler:
         state = {**state, **task_spec_state(state.get("task_spec"))}
         context = PromptContext(view=view, authoritative_task_spec=has_task_spec)
         if view.user_request:
+            if agent == "stylist_batch":
+                context.batch_instruction = str(state.get("batch_instruction") or "")
+            if agent in {"stylist_batch", "critic_batch"}:
+                from styleforge.orchestration.scenario_stages import scene_list
+                context.scenarios = scene_list(state.get("request") or "", state.get("scenarios") or [])
             context.user_request = state.get("request", "")
             context.semantic_required_slots = list(state.get("semantic_required_slots") or [])
             context.semantic_slot_choices = list(state.get("semantic_slot_choices") or [])

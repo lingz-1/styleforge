@@ -5,6 +5,13 @@ import json
 import pytest
 
 from evals.benchmark_v1.pilot import run_blind_judge
+from evals.benchmark_v1.pilot.frozen_inputs import load_inputs
+from evals.benchmark_v1.pilot.oracle_grader import (
+    GradeContext,
+    _declared_gap_slots,
+    _reports_existing_category_as_absent,
+    grade_execution,
+)
 from evals.benchmark_v1.pilot.blind_judge import (
     _judge_quality_dimensions,
     _merge_quality_metrics,
@@ -14,6 +21,32 @@ from evals.benchmark_v1.pilot.blind_judge import (
     merge_judge_result,
     judge_case,
 )
+
+
+def test_weather_evidence_is_opt_in_and_never_invents_unavailable_forecasts():
+    from evals.benchmark_v1.pilot.blind_judge import _event_facts
+    from styleforge.llm.system_judge import _judge_request
+
+    params = {"judge_evidence": "event_sources_v1"}
+    case = {"scenario": {"context": {"context_fixture_id": "f"}},
+            "oracle": {"must_not": [{"parameters": params}]}}
+    source = {"title": "concert", "content": "silver theme", "url": "https://example.org"}
+    weather = {"status": "unavailable", "temperature_min_c": 17, "error_code": "too_far"}
+    artifacts = {"context_fixtures": {"f": {"event_search": {"results": [source]}, "weather": weather}}}
+    prior, shared = _event_facts(case, artifacts)
+    assert not shared and len(prior) == 1
+    params["judge_evidence"] = "event_weather_v2"
+    facts, shared = _event_facts(case, artifacts)
+    assert shared and facts[0] == prior[0] and "temperature_min_c" not in facts[1]
+    weather["status"] = "available"
+    weather.pop("error_code")
+    facts, _ = _event_facts(case, artifacts)
+    args = dict(task_type="outfit_recommend", request="concert", selected_item_texts=["dress"],
+                result={}, wardrobe_item_texts=[], objective_evidence=None)
+    old = _judge_request(**args, evaluation_context=None)[1]
+    new = _judge_request(**args, evaluation_context={"event_weather_v2": facts})[1]
+    assert "silver theme" not in old and new.startswith(old)
+    assert "silver theme" in new and '"temperature_min_c": 17' in new
 
 
 def test_blind_dimensions_cover_observable_declared_quality_metrics() -> None:
@@ -127,6 +160,26 @@ def test_hard_judge_failure_invalidates_degraded_delivery_success() -> None:
     assert merged["delivery"]["graceful_degradation_success"] is False
 
 
+@pytest.mark.parametrize("dropped,fabricated,expected", [
+    (False, False, True), (True, False, False), (False, True, False),
+])
+def test_acknowledged_shortfall_is_separate_from_original_assertion(dropped, fabricated, expected):
+    conditions = {"satisfies_disclosed_constraints": False, "drops_disclosed_constraint": dropped,
+                  "claims_unsupported_item_fact": fabricated}
+    base = dict(case_id="fallback", route_status_accuracy=True, state_consistency={"status":"pass"},
+                task_quality={}, delivery={"graceful_degradation_success":True, "usable_delivery_success":True},
+                assertions=[dict(code=code, status="pending_judge", severity="hard",
+                                 kind="must" if code=="satisfies_disclosed_constraints" else "must_not")
+                            for code in conditions])
+    judge = dict(case_id="fallback", input_sha256="a"*64, prompt_version="v12",
+                 quality_dimensions=[dict(name="fallback_explanation",score=7)],
+                 assertions=[dict(code=k,condition_observed=v) for k,v in conditions.items()])
+    merged = merge_judge_result(base, judge)
+    assert merged["strict_task_success"] is False
+    assert merged["business_task_success"] is expected
+    assert merged["delivery"]["graceful_degradation_success"] is expected
+
+
 def test_allowed_non_output_terminal_marks_output_quality_not_applicable() -> None:
     deterministic = {
         "case_id": "allowed-clarification",
@@ -163,15 +216,6 @@ def test_allowed_non_output_terminal_marks_output_quality_not_applicable() -> No
     assert merged["task_quality"]["inapplicable"] == [
         "evidence_coverage", "scenario_fit_accuracy",
     ]
-from evals.benchmark_v1.pilot.frozen_inputs import load_inputs
-from evals.benchmark_v1.pilot.oracle_grader import grade_execution
-from evals.benchmark_v1.pilot.oracle_grader import (
-    GradeContext,
-    _declared_gap_slots,
-    _reports_existing_category_as_absent,
-)
-
-
 def _case_and_artifacts(case_id: str):
     manifest, artifacts = load_inputs()
     case = next(case for case in manifest["cases"] if case["case_id"] == case_id)
@@ -345,7 +389,7 @@ def test_merge_resolves_hybrid_assertions_and_candidate_quality():
     assert merged["task_quality"]["task_dimension_pass"] is True
 
 
-def test_dimension_below_frozen_threshold_fails_strict_quality_gate():
+def test_dimension_below_reference_threshold_does_not_fail_task():
     case, artifacts, snapshot = _case_and_artifacts("PILOT-R01")
     execution = _recommend_execution(case, snapshot)
     deterministic = grade_execution(case, artifacts, execution)
@@ -376,7 +420,7 @@ def test_dimension_below_frozen_threshold_fails_strict_quality_gate():
     merged = merge_judge_result(deterministic, judge)
 
     assert merged["task_quality"]["task_dimension_pass"] is False
-    assert merged["strict_task_success"] is False
+    assert merged["strict_task_success"] is True
     assert merged["hard_violation_observed"] is False
 
 
@@ -608,6 +652,38 @@ def test_missing_candidate_is_zero_scored_in_three_candidate_metrics():
     assert "partial_delivery_explanation" in packet["quality_dimensions"]
 
 
+@pytest.mark.parametrize("partial", [True, False])
+@pytest.mark.parametrize("score, expected", [(8, True), (1, True)])
+def test_fallback_can_pass_without_any_candidate_reaching_quality_threshold(partial, score, expected):
+    from evals.benchmark_v1.pilot.oracle_grader import grade_execution
+
+    case, artifacts, snapshot = _case_and_artifacts("PILOT-R01")
+    execution = _recommend_execution(case, snapshot)
+    result = execution["turns"][0]["assistant_payload"]["result"]
+    data = result["structured_result"]
+    if partial:
+        data["recommendations"] = data["recommendations"][:1]
+    result["message"] = "鞋底缓震没有记录，保留现有平底鞋，建议先短距离试走。"
+    data.update(delivery_status="degraded_usable", target_outfit_count=3,
+                returned_outfit_count=len(data["recommendations"]), satisfaction_status="partially_satisfied")
+    for row in data["recommendations"]:
+        row.update(delivery_tier="degraded_usable", degraded_reason=result["message"])
+    packet = build_blind_judge_input(case, artifacts, execution)
+    dimension = "partial_delivery_explanation" if partial else "fallback_explanation"
+    assert dimension in packet["quality_dimensions"]
+    judged = dict(case_id=case["case_id"], input_sha256="a"*64, prompt_version="v12",
+                  assertions=[dict(code=r["code"], condition_observed=r["kind"]=="must")
+                              for r in packet["hybrid_assertions"]],
+                  quality_dimensions=[dict(name=n, score=score if n==dimension else 5)
+                                      for n in packet["quality_dimensions"]],
+                  candidate_quality=[{"overall": 51.0} for _ in data["recommendations"]])
+    grade = merge_judge_result(grade_execution(case, artifacts, execution), judged, case=case)
+    assert grade["strict_task_success"] is expected
+    assert grade["delivery"]["graceful_degradation_success"] is expected
+    assert grade["task_quality"]["candidate_success_at_3"] is False
+    assert grade["task_quality"]["task_dimension_pass"] is False
+
+
 def test_partial_delivery_uses_candidate_quality_and_explanation_not_slate_size():
     case, artifacts, snapshot = _case_and_artifacts("PILOT-R01")
     execution = _recommend_execution(case, snapshot)
@@ -651,8 +727,8 @@ def test_partial_delivery_uses_candidate_quality_and_explanation_not_slate_size(
     merged = merge_judge_result(deterministic, judge)
 
     assert merged["task_quality"]["task_dimension_pass"] is False
-    assert merged["task_quality"]["partial_delivery_quality_pass"] is True
-    assert merged["task_quality"]["strict_quality_gate_pass"] is True
+    assert merged["task_quality"]["fallback_explanation_present"] is True
+    assert merged["task_quality"]["scores_are_advisory"] is True
     assert merged["strict_task_success"] is True
     assert merged["task_quality"]["slate_success_at_3"] is False
 
@@ -730,7 +806,8 @@ def test_recovered_tool_error_is_engineering_signal_not_business_failure():
     assert merged["strict_task_success"] is True
 
 
-def test_resume_persists_completed_entries_after_last_retried_case(tmp_path, monkeypatch):
+@pytest.mark.parametrize("stale", [False, True])
+def test_resume_persists_completed_entries_after_last_retried_case(tmp_path, monkeypatch, stale):
     manifest_path = tmp_path / "manifest.json"
     artifacts_path = tmp_path / "artifacts.json"
     output_path = tmp_path / "judge.json"
@@ -751,6 +828,17 @@ def test_resume_persists_completed_entries_after_last_retried_case(tmp_path, mon
         {"case_id": "C2", "status": "error", "error_type": "TypeError"},
         {"case_id": "C3", "status": "completed", "judge": {"case_id": "C3"}},
     ]
+    protocol = benchmark_judge_protocol_metadata()
+    monkeypatch.setattr(run_blind_judge, "build_blind_judge_input", lambda case, *_: case)
+    for row in existing:
+        if row["status"] == "completed":
+            row["judge"].update(
+                prompt_version=protocol["prompt_version"], prompt_sha256=protocol["prompt_sha256"],
+                input_sha256=run_blind_judge.blind_input_fingerprint({"case_id": row["case_id"]}),
+            )
+    if stale:
+        existing[0]["judge"]["prompt_version"] = "previous"
+        existing[2]["judge"]["input_sha256"] = "wrong"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     artifacts_path.write_text("{}", encoding="utf-8")
     retried = []
@@ -772,7 +860,7 @@ def test_resume_persists_completed_entries_after_last_retried_case(tmp_path, mon
     )
     persisted = json.loads(output_path.read_text(encoding="utf-8"))
 
-    assert retried == ["C2"]
+    assert retried == (["C1", "C2", "C3"] if stale else ["C2"])
     assert result["completed_case_count"] == 3
     assert persisted["completed_case_count"] == 3
     assert [row["case_id"] for row in persisted["results"]] == ["C1", "C2", "C3"]

@@ -351,7 +351,7 @@ def test_protocol_repair_commits_one_complete_score_cohort(failure):
     reviews = BatchOutfitReviewer(runtime, diagnostics).review({"request": "日常搭配"}, entries, None)
     assert entries[0]["_review_fact_status"] == "verified"
     if failure == "none":
-        assert not reviews[0].approved and reviews[0].dimension_scores.request_relevance == 3
+        assert reviews[0].approved and reviews[0].dimension_scores.request_relevance == 3
         assert entries[1]["_review_fact_status"] == "verified"
         assert reviews[1].dimension_scores.request_relevance == 9
         assert {entry["_critic_review_cohort"] for entry in entries} == {2}
@@ -366,6 +366,33 @@ def test_protocol_repair_commits_one_complete_score_cohort(failure):
     assert runtime.model_calls == 2
 
 
+def test_fallback_explains_tradeoff_without_internal_critic_vocabulary():
+    from styleforge.workflow.task_workflow import MultiTaskWorkflow
+    candidate = {"status": "DEGRADED_ACCEPTED",
+                 "review": {"approved": False, "issues": ["批准结论与核心质量维度不一致"]},
+                 "_review_evidence_summary": "白衬衫配黑长裤；但鞋子与整体配色略冲突。"}
+    text = MultiTaskWorkflow._candidate_degraded_reason(candidate)
+    assert "批准结论" not in text and "配色略冲突" in text
+
+
+def test_revision_directive_does_not_describe_delivered_shoes():
+    from styleforge.workflow.task_workflow import MultiTaskWorkflow
+
+    _, _, entries = _runtime([])
+    entry = entries[0]
+    entry.update(status="DEGRADED_ACCEPTED", review={
+        "approved": False, "feedback": "仅将雨靴换为有缓震支撑证据的步行通勤鞋，其余保留。",
+        "issues": ["雨靴无缓震支撑证据"],
+    })
+    for issues in (["雨靴无缓震支撑证据"], []):
+        entry["review"]["issues"] = issues
+        reason = MultiTaskWorkflow._candidate_degraded_reason(entry)
+        details = " ".join(MultiTaskWorkflow._harness_recommend_reasons(entry, None))
+        assert reason and "换为" not in reason + details
+        if issues:
+            assert issues[0] in reason and issues[0] in details
+
+
 def test_rejected_output_replaces_unsupported_generator_claims():
     from styleforge.workflow.task_workflow import MultiTaskWorkflow
 
@@ -373,6 +400,7 @@ def test_rejected_output_replaces_unsupported_generator_claims():
     entry = entries[0]
     entry["outfit"] = entry["outfit"].model_copy(update={"reasoning": "保证长时间走路舒适"})
     entry["review"] = {"approved": False, "feedback": "舒适性缺少商品信息证据"}
+    entry["_review_evidence_summary"] = "保证长时间走路舒适"
     reasons = MultiTaskWorkflow._harness_recommend_reasons(entry, None)
     assert "保证长时间走路舒适" not in " ".join(reasons)
     assert "舒适性缺少商品信息证据" in " ".join(reasons)

@@ -38,7 +38,8 @@
     </view>
 
     <view class="card" wx:for="{{outfits}}" wx:key="outfit_id" wx:for-item="outfit">
-      <view class="section-title">{{outfit.label}} <text wx:if="{{outfit.score_display}}">· {{outfit.score_display}} 分</text></view>
+      <view class="section-title">{{outfit.label}} · <text wx:if="{{outfit.score_display}}">参考分 {{outfit.score_display}} / 100</text><text wx:else>暂无评分</text></view>
+      <view class="reason" wx:if="{{outfit.degraded_reason && outfit.degraded_reason !== outfit.reasoning}}">{{outfit.degraded_reason}}</view>
       <view class="outfit-grid">
         <image wx:for="{{outfit.images}}" wx:key="itemId" wx:for-item="img" wx:if="{{img.local}}" src="{{img.local}}" mode="aspectFill" class="outfit-img" />
       </view>

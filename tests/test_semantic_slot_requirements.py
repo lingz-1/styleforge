@@ -140,6 +140,18 @@ def test_generation_and_critic_see_user_owned_required_slots(agent: str) -> None
     assert "accessory" in bundle.model_user_message
 
 
+@pytest.mark.parametrize("agent", ["stylist_batch", "critic_batch"])
+def test_scenario_context_is_shared_but_generation_directive_is_private(agent):
+    state = {**_state(), "task_spec": {"request": "骑行后聚餐", "task_type": "outfit_recommend",
+             "goal": "兼顾运动与用餐", "scenarios": ["骑行", "聚餐"]},
+             "batch_instruction": "本轮只修复指定的 2 套候选"}
+    context = ContextAssembler().assemble(agent, state)
+    prompt = PromptAssembler(instructions_root=INSTRUCTIONS).build(agent, context, tools=[]).model_user_message
+    assert "兼顾运动与用餐" in prompt
+    assert "多场景核对" in prompt
+    assert ("本轮只修复指定的 2 套候选" in prompt) == (agent == "stylist_batch")
+
+
 def test_semantic_required_slots_survive_the_full_recommendation_workflow(db_dsn: str) -> None:
     initialize_database(db_dsn)
     env = _environment()

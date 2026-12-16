@@ -100,6 +100,27 @@ def test_delivery_metrics_are_reported_separately_from_strict_success() -> None:
     assert aggregate["graceful_degradation_success_rate"] == 1.0
 
 
+def test_modify_delivery_requires_owned_items_and_disclosed_limit():
+    case, artifacts, snapshot = _case_and_artifacts("PILOT-M01")
+    alternative = {
+        "item_ids": [item["item_id"] for item in snapshot["items"][:3]],
+        "delivery_tier": "degraded_usable",
+        "degraded_reason": "无法确认厚度",
+    }
+    payload = {"status": "completed", "task_type": "outfit_modify", "result": {
+        "delivery_status": "degraded_usable", "alternatives": [alternative],
+    }}
+    execution = {"turns": [{"assistant_payload": payload}], "state_observation": _state(snapshot)}
+    def delivery():
+        return grade_execution(case, artifacts, execution)["delivery"]
+
+    assert delivery()["graceful_degradation_success"] is True
+    alternative["degraded_reason"] = ""
+    assert delivery()["graceful_degradation_success"] is False
+    alternative["item_ids"].append("not-owned")
+    assert delivery()["usable_delivery_success"] is False
+
+
 def _case_and_artifacts(case_id: str):
     manifest, artifacts = load_inputs()
     case = next(case for case in manifest["cases"] if case["case_id"] == case_id)

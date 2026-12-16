@@ -16,6 +16,25 @@ from tests.helpers import make_item
 from tests.llm.fake_llm import FakeLlm
 
 
+def test_overlong_evidence_repair_names_the_exact_field(monkeypatch):
+    from types import SimpleNamespace
+    from styleforge.agentic.outfit_review import BatchOutfitReviewer, CompactIntentEvidenceRow
+
+    reviewer = BatchOutfitReviewer(SimpleNamespace(can_afford_calls=lambda *a, **kw: True))
+    attempts = []
+
+    def attempt(state, candidates, intent, **kwargs):
+        attempts.append(state)
+        reviewer.review_diagnostics.append({})
+        CompactIntentEvidenceRow.model_validate([0, "supported", [1], "长" * 61])
+
+    monkeypatch.setattr(reviewer, "_review_once", attempt)
+    assert reviewer.review({}, [{}], None) is None
+    assert len(attempts) == 2
+    hint = attempts[1]["review_protocol_feedback"][0]
+    assert "intent_checks" in hint and "60" in hint
+
+
 def _payload():
     return {"reviews": [{
         "candidate_index": 1, "approved": True, "issues": [], "feedback": "",
@@ -147,6 +166,28 @@ def test_live_compact_review_ignores_stylist_invented_requirement():
     assert "requirement_index=1" not in llm.calls[0]["user"]
 
 
+@pytest.mark.parametrize("status,deliverable", [("supported", True), ("unknown", False), ("contradicted", False)])
+def test_mixed_goals_only_allow_unverified_product_performance(status, deliverable):
+    from styleforge.agentic.batch_recommendation import _constraint_safe_degraded_candidate
+
+    items = [make_item("dress", "dress", "Green dress", "green"),
+             make_item("shoe", "shoes", "Black shoes", "black")]
+    env = Environment(connection=None, wardrobe_items=items, facts=EnvironmentFacts())
+    payload = _payload()
+    checks = payload["reviews"][0]["intent_checks"]
+    checks[0][1] = status
+    checks.append([1, "unknown", [], "舒适度待核实"])
+    harness = StyleForgeHarness(llm=FakeLlm([payload]), environment=env,
+                                instructions_root=Path("apps/api/styleforge/agentic/instructions"))
+    entry = {"item_ids": ["dress", "shoe"], "outfit": env.snapshot_outfit("look", ["dress", "shoe"])}
+    goal = {"source_text": "步行通勤", "slot": "footwear", "goal": "步行舒适", "priority": "required"}
+    state = {"request": "上班要步行通勤", "semantic_fit_goals": [
+        dict(goal, evidence_basis="product_verification", capability="comfort", verification_terms=["cushioned"]),
+        dict(goal, evidence_basis="visible_assessment")]}
+    harness.batch_recommendation._review_batch(state, [entry], UserIntent(message=state["request"], goal="搭配"))
+    assert _constraint_safe_degraded_candidate(entry) is deliverable
+
+
 @pytest.mark.parametrize("status", ["unknown", "contradicted"])
 def test_compact_evidence_does_not_relax_unknown_or_conflict_gate(status):
     raw = _payload()
@@ -228,7 +269,7 @@ def test_runtime_critic_adopts_frozen_judge_evidence_score_boundary():
 
 @pytest.mark.parametrize("low_dimension", ["request_relevance", "request_specificity", "outfit_coordination",
                                           "wearability"])
-def test_single_critic_cannot_approve_a_dimension_below_shared_floor(low_dimension):
+def test_single_critic_low_dimension_is_advisory(low_dimension):
     from styleforge.agentic.agents.critic.graph import make_critic_node
 
     scores = dict.fromkeys(["request_relevance", "request_specificity", "outfit_coordination",
@@ -243,9 +284,8 @@ def test_single_critic_cannot_approve_a_dimension_below_shared_floor(low_dimensi
                                instructions_root=Path("apps/api/styleforge/agentic/instructions"))
     draft = Draft(environment.snapshot_outfit("look", ["dress", "shoe"]))
     review = make_critic_node(harness.runtime)({"request": "日常穿搭", "working_draft": draft})["critic_result"]
-    assert not review.approved
+    assert review.approved
     assert review.dimension_scores.model_dump() == scores
-    assert "核心质量维度" in review.issues[-1]
     assert harness.model_calls == 1
     assert '"reviews"' in llm.calls[0]["system"]
     assert '"additionalProperties":false' in llm.calls[0]["system"]

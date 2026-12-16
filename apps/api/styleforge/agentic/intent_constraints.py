@@ -452,6 +452,11 @@ def cold_weather_item_conflict(request: str, item: Any) -> bool:
     request_text = (request or "").lower()
     if not any(marker in request_text for marker in _COLD_WEATHER_REQUEST_MARKERS):
         return False
+    return open_footwear_conflict(item)
+
+
+def open_footwear_conflict(item: Any) -> bool:
+    """Check catalog evidence without inferring the user's weather."""
     if infer_slot(str(getattr(item, "item_type", ""))) != "footwear":
         return False
     item_text = " ".join(

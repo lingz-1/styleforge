@@ -158,7 +158,6 @@ def test_global_preserve_and_replace_conflict_forces_clarification() -> None:
     [
         "整套都别动，只把外套换掉。",
         "一件都不要换，但鞋我不喜欢，换一下。",
-        "保持原样就行，不过把鞋换了。",
     ],
 )
 def test_natural_global_preserve_conflicts_force_clarification(user_text: str) -> None:
@@ -173,6 +172,49 @@ def test_natural_global_preserve_conflicts_force_clarification(user_text: str) -
         row["code"] == "global_preserve_replace_conflict"
         for row in outcome.route.extracted["semantic_metadata_warnings"]
     )
+
+
+def test_continuous_stages_are_reviewed_individually():
+    from styleforge.agentic.outfit_review import review_requirements
+    from styleforge.orchestration.scenario_stages import scene_list
+    request = "健身后见朋友，不想带整套衣服"
+    assert scene_list(request, ["健身后见朋友"]) == ["健身", "见朋友"]
+    assert review_requirements({"request": request}) == [request, "健身", "见朋友"]
+    assert scene_list("婚礼或约会", ["婚礼", "约会"]) == ["婚礼", "约会"]
+    assert scene_list("不是健身后见朋友", []) == []
+
+
+def test_do_not_reconfirm_an_explicit_edit_exception():
+    route = LlmTaskRouter(FakeLlm([{
+        "task_type": "outfit_modify", "goal": "换鞋", "target_slot": "footwear",
+        "needs_clarification": True, "clarification_question": "是否保留其他单品只换鞋？",
+    }])).route("其余不动，只换鞋。", has_session_outfit=True).route
+    assert not route.extracted.get("needs_clarification")
+
+
+def test_scoped_edit_keeps_missing_context_questions():
+    for present, question in [(False, "是否保留其他单品只换鞋？"), (True, "只换鞋的话，想换成哪双？")]:
+        route = LlmTaskRouter(FakeLlm([{
+            "task_type": "outfit_modify", "goal": "换鞋", "target_slot": "footwear",
+            "needs_clarification": True, "clarification_question": question,
+        }])).route("其余不动，只换鞋。", has_session_outfit=present).route
+        assert route.extracted["clarification_question"] == question
+
+
+def test_general_preservation_allows_specific_edit():
+    route = LlmTaskRouter(FakeLlm([{
+        "task_type": "outfit_modify", "goal": "只换鞋", "target_slot": "footwear",
+    }])).route("保持原样就行，不过把鞋换了。").route
+    assert not route.extracted.get("needs_clarification")
+    assert route.extracted["target_slot"] == "footwear"
+
+
+def test_style_reference_is_not_a_required_anchor():
+    route = LlmTaskRouter(FakeLlm([{
+        "task_type": "item_advice", "goal": "借鉴风格",
+    }])).route("能按这件的感觉来搭，但别真的把它穿进去吗？", has_anchor_item=True).route
+    assert route.task_type == TaskType.STYLE_ADVICE
+    assert route.extracted["style_reference_only"]
 
 
 def test_complete_outfit_without_shoes_forces_clarification() -> None:
@@ -231,6 +273,7 @@ def test_unnamed_style_element_rejection_forces_clarification() -> None:
 
     assert outcome.route.extracted["needs_clarification"] is True
     assert "具体说明" in outcome.route.extracted["clarification_question"]
+    assert "看不出原来的风格" in outcome.route.extracted["clarification_question"]
 
 
 def test_definite_gap_without_inventory_forces_clarification() -> None:

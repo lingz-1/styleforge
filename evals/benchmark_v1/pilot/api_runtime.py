@@ -45,7 +45,19 @@ class FrozenBenchmarkWebSearchProvider:
         include_answer: bool = False,
     ) -> WebSearchResult:
         payload = dict(self.fixture.get("event_search") or {})
+        record = {"tool":"event_search","query":query,"status":"unmatched"}
+        if hasattr(self,"observations"):
+            self.observations.append(record)
+        activity = (self.fixture.get("activity") or {}).get("name") or ""
+        location = self.fixture.get("location") or {}
+        tokens = [activity, location.get("venue"), *re.findall(r"《([^》]+)》", activity)]
+        def normalized(text: str) -> str:
+            return re.sub(r"\W+", "", text).casefold()
+        terms = [normalized(t) for t in tokens if t and normalized(t)]
+        if not terms or not any(t in normalized(query) for t in terms):
+            return WebSearchResult(query=query, results=[], answer="")
         status = str(payload.get("status") or "no_results")
+        record["status"] = status
         results = [
             WebSearchHit(
                 title=str(row.get("title") or ""),
@@ -86,7 +98,11 @@ class FrozenBenchmarkWeatherProvider:
         return date.fromisoformat(value[:10])
 
     def resolve_location(self, query: str) -> ResolvedLocation | None:
-        return self.location.model_copy(deep=True) if query.strip() else None
+        location = self.fixture.get("location") or {}
+        keys = (location.get("city"), location.get("venue"), self.location.name)
+        if any(key and key.casefold() in query.strip().casefold() for key in keys):
+            return self.location.model_copy(deep=True)
+        return None
 
     def forecast(self, location: ResolvedLocation, target_date: date) -> WeatherFacts:
         return self.forecast_range(location, target_date, target_date)
@@ -102,6 +118,16 @@ class FrozenBenchmarkWeatherProvider:
     ) -> WeatherFacts:
         raw = dict(self.fixture.get("weather") or {})
         requested = start_date.isoformat()
+        record = {"tool":"weather","date":requested,"city":location.name,"status":"unmatched"}
+        if hasattr(self,"observations"):
+            self.observations.append(record)
+        if (location.name != self.location.name or end_date != start_date
+                or requested != (raw.get("requested_date") or raw.get("forecast_date") or requested)):
+            return WeatherFacts.unavailable(
+                requested_location=location.name, requested_date=requested,
+                error_code="forecast_unavailable", error_message="请求地点或日期未命中冻结天气记录",
+            )
+        record["status"] = raw.get("error_code") or raw.get("status")
         if raw.get("status") != "available":
             return WeatherFacts.unavailable(
                 requested_location=str(raw.get("requested_location") or location.name),
@@ -150,11 +176,18 @@ class ApiPilotExecutor:
         *,
         base_dsn: str,
         artifacts: Mapping[str, Any],
+        visual_attributes: dict[str, dict[str, Any]] | None = None,
     ) -> None:
         if not base_dsn.strip():
             raise ValueError("Pilot API runtime requires STYLEFORGE_DATABASE_DSN")
         self.base_dsn = base_dsn
         self.artifacts = artifacts
+        self.visual_attributes = visual_attributes
+        self.visual_items_seeded = 0
+        self.image_vectors_seeded = 0
+        self.context_observations = []
+        self._public_vectors = None
+        self.prior_business_history = []
         self.settings = Settings.from_env()
         self.schema = f"benchmark_v1_pilot_{uuid.uuid4().hex[:12]}"
         self.dsn = self._scoped_dsn(base_dsn, self.schema)
@@ -189,7 +222,33 @@ class ApiPilotExecutor:
             initialize_database(self.dsn)
             fixture_name = self._fixture_name(case)
             with database_session(self.dsn) as connection:
-                seed_fixture(connection, fixture_name, user_id=self.user_id)
+                seeded = seed_fixture(connection, fixture_name, user_id=self.user_id,
+                                      visual_attributes=self.visual_attributes)
+                if fixture_name == "real_public":
+                    from evals.benchmark_v1.public582.vectors import public_vector_store
+                    self._public_vectors = public_vector_store(seeded.items)
+                    self.image_vectors_seeded = len(self._public_vectors.item_ids)
+                snapshot = next(s for s in self.artifacts["closet_snapshots"]
+                                if s["snapshot_id"] == case["environment"]["closet_snapshot_id"])
+                frozen_items = {row["item_id"]: row for row in snapshot["items"]}
+                if len(frozen_items) != len(snapshot["items"]) or set(seeded.item_ids) != set(frozen_items):
+                    raise ValueError("Seeded item IDs differ from frozen closet")
+                for item in seeded.items:
+                    frozen_item = frozen_items[item.item_id]
+                    for key in ("name", "item_type", "color", "description", "dataset_item_id", "source", "features"):
+                        actual = list(item.features) if key == "features" else getattr(item, key)
+                        if key in frozen_item and actual != frozen_item[key]:
+                            raise ValueError(f"Frozen wardrobe mismatch: {item.item_id} {key}")
+                if self.visual_attributes is not None:
+                    expected = [i.item_id for i in seeded.items if i.source == "polyvore"]
+                    if expected:
+                        self.visual_items_seeded = connection.execute(
+                            "SELECT count(*) AS n FROM catalog_items WHERE item_id = ANY(%s) "
+                            "AND attributes_json::jsonb -> 'vision_analysis' -> 'attributes' <> '{}'::jsonb",
+                            (expected,),
+                        ).fetchone()["n"]
+                        if self.visual_items_seeded != len(expected):
+                            raise ValueError("Incomplete visual coverage for Polyvore items")
             self._open_runtime()
             if self.client is None:
                 raise RuntimeError("Pilot API client was not initialized")
@@ -304,6 +363,8 @@ class ApiPilotExecutor:
         self.restart_log.append(
             {
                 "checkpoint": checkpoint,
+                "restart_scope": "between_http_turns",
+                "internal_checkpoint_injected": False,
                 "state_fixture_id": state_fixture_id,
                 "durable_context_present": bool(durable_context),
                 "durable_context_keys": sorted(durable_context),
@@ -340,6 +401,7 @@ class ApiPilotExecutor:
         retriever = WardrobeHybridRetriever(
             embedding_dir=self.settings.embedding_dir,
             model_dir=self.settings.artifact_root / "models",
+            catalog_store_factory=(lambda: self._public_vectors) if self._public_vectors is not None else None,
         )
         context_fixture = self._context_fixture()
         web_provider = (
@@ -352,6 +414,9 @@ class ApiPilotExecutor:
             if context_fixture is not None
             else None
         )
+        for provider in (weather_provider,web_provider):
+            if provider is not None:
+                provider.observations = self.context_observations
         self.workflow = MultiTaskWorkflow(
             database_path=self.dsn,
             knowledge_root=self.settings.knowledge_root,
@@ -359,6 +424,7 @@ class ApiPilotExecutor:
             wardrobe_retriever=retriever,
             web_search_provider=web_provider,
             weather_provider=weather_provider,
+            today_provider=(lambda: weather_provider.current_date("Asia/Shanghai")) if weather_provider else None,
             skills_root=self.settings.knowledge_root / "skills",
             default_location=self.settings.weather_default_location,
             defer_memory_extraction=True,
@@ -505,6 +571,10 @@ class ApiPilotExecutor:
             return
         state = self._execution_state()
         history = state.get("prior_turns") or self.case["conversation"].get("prior_turns") or []
+        self.prior_business_history = [
+            {"role": turn["role"], "content": str(turn.get("content") or "")}
+            for turn in history if turn.get("role") in {"user", "assistant"}
+        ]
         raw_context = dict(state.get("session_context") or {})
         execution = self.case.get("execution_input") or {}
         current_keys = raw_context.pop("current_item_keys", None)

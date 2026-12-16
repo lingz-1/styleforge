@@ -857,7 +857,7 @@ def test_compatibility_sanitizer_preserves_agent_look_and_separates_category_cou
     look = cleaned.result["sample_outfits"][0]
     assert look["wardrobe_item_ids"] == ["dress-1"]
     assert look["reasoning"] == "灰鞋配绿色连衣裙。"
-    assert "已有 1 件同槽位单品" in cleaned.result["recommendation_text"]
+    assert "已有 1 件同类单品" in cleaned.result["recommendation_text"]
     assert "Black loafers" in cleaned.result["recommendation_text"]
     assert "补充" in cleaned.result["recommendation_text"]
     assert cleaned.result["compatibility_score"] == 80.0

@@ -153,8 +153,9 @@ def test_batch_failure_terminates_without_free_loop_fallback() -> None:
     outcome = orchestrator.invoke({}, plan)
 
     assert events == ["batch:3"]
-    assert outcome["status"] == "infeasible"
-    assert outcome["infeasible_reason"] == "bounded_batch_produced_no_valid_candidate"
+    assert outcome["status"] == "batch_failed"
+    assert outcome["batch_failure_reason"] == "missing_batch_result"
+    assert "infeasible_reason" not in outcome
 
 
 def test_extension_task_uses_only_extension_agent() -> None:

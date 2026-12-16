@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+
 from pydantic import BaseModel, Field, model_validator
 
 from styleforge.orchestration.task_router import TaskType
@@ -21,6 +24,7 @@ class CandidateItem(BaseModel):
 
 
 class TaskExecutionInput(BaseModel):
+    allow_wardrobe_read: bool | None = None
     user_id: str = Field(min_length=1, max_length=128)
     request: str = Field(min_length=1, max_length=2000)
     max_results: int = Field(default=3, ge=1, le=10)
@@ -34,6 +38,13 @@ class TaskExecutionInput(BaseModel):
     location_context: DeviceLocationContext | None = None
     session_id: str = Field(default="", max_length=128)
     idempotency_key: str = Field(default="", max_length=128)
+
+    def request_fingerprint(self) -> str:
+        if not self.idempotency_key:
+            return ""
+        raw = json.dumps(self.model_dump(mode="json", exclude={"idempotency_key"}),
+                         sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     @model_validator(mode="after")
     def _deduplicate_item_ids(self) -> "TaskExecutionInput":

@@ -42,6 +42,7 @@ class CatalogItem:
     attribute_confidence: float = 0.0
     feature_sources: dict[str, list[str]] = field(default_factory=dict)
     visual_description: str = ""
+    color_conflict: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)

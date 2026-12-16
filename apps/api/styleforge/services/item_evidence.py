@@ -34,14 +34,21 @@ def item_fact_text(item: Any, *, description_limit: int | None = None) -> str:
     if description_limit is not None:
         description = description[:description_limit]
     visual_description = str(getattr(item, "visual_description", "") or "").replace("\n", " ")
+    conflict = bool(getattr(item, "color_conflict", False))
+    if conflict:
+        visual_description = ""
     if description_limit is not None:
         visual_description = visual_description[:description_limit]
     confidence = getattr(item, "color_confidence", None)
     if confidence is None:
         confidence = getattr(item, "attribute_confidence", None)
+    layers = getattr(getattr(item, "structure", None), "allowed_layers", None) or []
+    layer_text = ",".join(str(getattr(layer, "value", layer)) for layer in layers)
     return (
         f"{item.item_id} | {item.item_type} | {item.name} | {item.color} | "
-        f"color_source={getattr(item, 'color_source', 'catalog')};"
-        f"color_confidence={confidence} | {feature_evidence_text(item)} | {description}"
+        + (f"allowed_layers={layer_text} | " if layer_text else "")
+        + f"color_source={getattr(item, 'color_source', 'catalog')};"
+        + ("color_conflict=true（配色请核对实物）;" if conflict else "")
+        + f"color_confidence={confidence} | {feature_evidence_text(item)} | {description}"
         + (f" | visual_description(图像推断，非功能保证)={visual_description}" if visual_description else "")
     )

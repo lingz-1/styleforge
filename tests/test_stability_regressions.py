@@ -166,41 +166,21 @@ def test_directive_completion_obeys_call_budget():
     assert llm.call_count == 0
 
 
-def test_policy_veto_gets_a_directive_before_end_to_end_revision():
+@pytest.mark.parametrize("score", [1, 6])
+def test_low_score_alone_never_triggers_repair_or_revision(score):
     first_reviews = _reviews(True, True, True)
-    first_reviews["reviews"][2]["dimension_scores"]["wearability"] = 6
-    first_reviews["reviews"][2]["feedback"] = "鞋履实穿性不足"
-    changed = ["top-3", "bottom-3", "shoe-1"]
+    first_reviews["reviews"][2]["dimension_scores"]["wearability"] = score
     llm = BatchLlm([
         ({"control": "CONTINUE", "decision_summary": "生成"}, [_tool(ids) for ids in FIRST_SETS[:3]]),
-        first_reviews, repair_payload(),
-        ({"control": "CONTINUE", "decision_summary": "只换鞋"}, [_tool(changed)]),
-        _reviews(True, True, False, True),
-    ])
-    harness = StyleForgeHarness(llm=llm, environment=_environment(), instructions_root=_INSTRUCTIONS, max_model_calls=5)
-    result = harness.invoke_batch_recommend(_state(), target_candidates=3)
-    assert llm.call_count == 5
-    assert result["batch_round_diagnostics"][0]["directive_repair"]["status"] == "completed"
-    assert changed in [entry["item_ids"] for entry in result["candidates"]]
-    assert all(entry["review"]["approved"] for entry in result["candidates"])
-    assert {entry["_critic_review_cohort"] for entry in result["candidates"]} == {2}
-
-
-def test_failed_policy_veto_repair_does_not_trigger_undirected_generation():
-    from styleforge.llm.client import LlmUnavailable
-
-    first_reviews = _reviews(True, True, True)
-    first_reviews["reviews"][2]["dimension_scores"]["wearability"] = 6
-    llm = BatchLlm([
-        ({"control": "CONTINUE", "decision_summary": "生成"}, [_tool(ids) for ids in FIRST_SETS[:3]]),
-        first_reviews, LlmUnavailable("unavailable"),
+        first_reviews,
     ])
     harness = StyleForgeHarness(llm=llm, environment=_environment(), instructions_root=_INSTRUCTIONS)
     result = harness.invoke_batch_recommend(_state(), target_candidates=3)
-    assert llm.call_count == 3
-    assert result["batch_round_diagnostics"][0]["directive_repair"]["status"] == "failed_preserved_original"
+    assert llm.call_count == 2
     assert result["batch_rounds"] == 1
     assert len(result["candidates"]) == 3
+    assert all(entry["review"]["approved"] for entry in result["candidates"])
+    assert min(entry["review"]["dimension_scores"]["wearability"] for entry in result["candidates"]) == score
 
 
 @pytest.mark.parametrize("budget,expected_count,expected_cohort", [(3, 3, 2), (2, 1, 1)])

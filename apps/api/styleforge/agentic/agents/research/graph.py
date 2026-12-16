@@ -17,6 +17,7 @@ has no tools and never continues research (frozen #22).
 
 from __future__ import annotations
 
+import re
 from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -27,7 +28,7 @@ from styleforge.agentic.agentic_contract import (
     ResearchEvidence,
 )
 from styleforge.agentic.agents.research.synthesize import make_evidence_synthesizer
-from styleforge.agentic.context.grounding import grounding_progress_for_tool
+from styleforge.agentic.context.grounding import grounding_progress_for_tool, required_searchable_kinds
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime, ContextLimitError
 from styleforge.agentic.task_spec import intent_update as canonical_intent_update
 
@@ -86,6 +87,45 @@ class ResearchState(TypedDict, total=False):
     research_evidence: ResearchEvidence | None
 
 
+def _event_tools(state: ResearchState, available: set[str]) -> list[dict[str, Any]]:
+    """Resolve dated destinations and named public events within the tool allow-list."""
+    text = state.get("request") or ""
+    fan = "fan_support_outfit" in (state.get("loaded_skills") or []) and re.search(r"演唱会|粉丝见面会|应援|握手会", text)
+    grounding = state.get("grounding_context") or {}
+    if grounding.get("decision") != "ready" or grounding.get("missing"):
+        return []
+    tools = []
+    def add(name, **arguments):
+        if name in available:
+            tools.append({"name": name, "arguments": arguments})
+    if fan:
+        add("load_skill", skill_name="fan_support_outfit")
+    if fan and not re.search(r"(?:别|不要|不用|禁止).{0,5}(?:查|搜|用).{0,4}知识库", text):
+        add("search_knowledge", query="演唱会应援穿搭 场内外叠穿 久站", kind="style")
+    if re.search(r"(?:别|不要|不用|禁止|无需).{0,6}(?:查|搜|联网|网络)|离线|仅用本地", text):
+        return tools
+    city = grounding.get("destination_city") or ""
+    day = grounding.get("explicit_date") or ""
+    activity = (grounding.get("activity") or "").removeprefix("观看《").removesuffix("》")
+    event = next((word for word in ("演唱会", "粉丝见面会", "握手会") if word in text), "")
+    if event and activity and activity + event in text and city and city in text:
+        add("search_web", query=f"{activity}{event} {city} {day}".strip())
+    elif city and city in text and day:
+        title = re.search(r"《[^《》\n]{1,32}》",text)
+        event_text = re.sub(
+            rf"\d{{1,2}}月\d{{1,2}}[日号](?:上午|下午|晚上|晚)?(?:那场|去|在)?(?:{re.escape(city)})?(?:的|看|参加|逛)?",
+            " ", text,
+        )
+        public = re.search(r"[\u4e00-\u9fffA-Za-z]{1,8}(?:音乐节|动漫展|摄影展|演唱会|乐队专场|读书会|开发者大会|设计展|器物展)",event_text)
+        named = re.search(r"\b(?:[A-Z][A-Za-z.’'-]* +){1,5}(?:Ball|Awards|Social|Gala|Festival)\b", text)
+        target = title or named or public
+        if target:
+            add("search_web",query=f"{target.group()} {city} {day}")
+    if city and city in text and day:
+        add("get_weather", location=city, date_expression=day)
+    return tools
+
+
 def build_research_subgraph(runtime: AgentRuntime):
     """Compile the Research subgraph over one AgentRuntime."""
 
@@ -102,7 +142,17 @@ def build_research_subgraph(runtime: AgentRuntime):
         }
 
     def research_agent(state: ResearchState) -> dict[str, Any]:
+        if not state.get("trajectory_step_count") and not state.get("tool_observations"):
+            allowed = {tool.name for tool in runtime.registry.runtime_available("research", runtime.runtime_capabilities)}
+            planned = _event_tools(state, allowed)
+            if planned:
+                return {"pending_tools": planned}
         if state.get("trajectory_step_count", 0) >= MAX_RESEARCH_STEPS:
+            grounding = state.get("grounding_context") or {}
+            if grounding.get("decision") == "search_first":
+                required = required_searchable_kinds(grounding.get("missing"), runtime.runtime_capabilities)
+                if not required <= set(state.get("grounding_attempted_kinds") or []):
+                    return _envelope("PROTOCOL_ERROR", state.get("trace", []))
             # Step budget exhausted without the Agent signalling
             # RESEARCH_COMPLETE. Research's product is the evidence already
             # gathered, so a forced closing pass is a legitimate wrap-up — the
@@ -126,6 +176,31 @@ def build_research_subgraph(runtime: AgentRuntime):
             return _envelope("PROTOCOL_ERROR", state.get("trace", []))
 
         if result.protocol_error is not None:
+            if result.error_code == "AGENT_BUDGET_EXHAUSTED":
+                return _envelope("PROTOCOL_ERROR", state.get("trace", []))
+            # A repeated empty CONTINUE must not consume the styling budget.
+            if (
+                result.retryable
+                and getattr(result.decision, "control", None) == "CONTINUE"
+                and result.missing_tool_call
+                and state.get("trajectory_protocol_errors", 0) >= 1
+            ):
+                grounding = state.get("grounding_context") or {}
+                required = required_searchable_kinds(
+                    grounding.get("missing"), runtime.runtime_capabilities
+                )
+                attempted = set(state.get("grounding_attempted_kinds") or [])
+                if grounding.get("decision") == "search_first" and not required <= attempted:
+                    return _envelope("PROTOCOL_ERROR", state.get("trace", []))
+                if state.get("raw_evidence") and attempted:
+                    return {"trajectory_synthesize": True}
+                if grounding.get("decision") == "ready" and not grounding.get("missing"):
+                    return {
+                        **_envelope("COMPLETED", state.get("trace", [])),
+                        "research_evidence": ResearchEvidence(
+                            uncertainties=["本轮未取得外部证据，请仅使用已知信息，勿推断天气或活动规则。"]
+                        ),
+                    }
             return {
                 "trajectory_protocol_errors": state.get("trajectory_protocol_errors", 0) + 1,
                 "tool_observations": state.get("tool_observations", [])

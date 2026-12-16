@@ -1,6 +1,6 @@
 <template>
   <section v-if="payload" class="result-block">
-    <section class="result-head block">
+    <section v-if="payload.task_type !== 'wardrobe_gap'" class="result-head block">
       <div>
         <span class="task-chip">{{ taskLabel }}</span>
         <h2>{{ resultTitle }}</h2>
@@ -95,12 +95,9 @@
       <div class="section-heading"><h3>衣橱搭配方案</h3><span>{{ recommendOutfits.length }} 套</span></div>
       <div class="outfit-grid">
         <article v-for="(outfit, index) in recommendOutfits" :key="outfit.outfit_id" class="outfit-card">
-          <header><span>LOOK {{ String(index + 1).padStart(2, '0') }}</span><strong>{{ fmtScore(outfit.score) }}</strong></header>
-          <p v-if="outfit.acceptance_status === 'DEGRADED_ACCEPTED'" class="degraded-note">
-            可用近似方案（未达到严格质量线）：{{ outfit.degraded_reason || '当前衣橱暂时没有更合适的方案' }}
-          </p>
-          <p v-else-if="outfit.score_source === 'neutral_fallback'" class="score-note">
-            本次评审未返回五维分，暂按中性分展示
+          <header><span>LOOK {{ String(index + 1).padStart(2, '0') }}</span><strong>{{ outfitScore(outfit) }}</strong></header>
+          <p v-if="outfit.delivery_tier === 'degraded_usable' || outfit.acceptance_status === 'DEGRADED_ACCEPTED'" class="degraded-note">
+            替代方案 · {{ outfitText(outfit.degraded_reason) || '当前衣橱暂时没有更合适的方案' }}
           </p>
           <div class="image-grid">
             <div
@@ -115,7 +112,7 @@
               </el-image>
             </div>
           </div>
-          <p v-for="reason in outfit.reasons || []" :key="reason">{{ reason }}</p>
+          <p v-for="reason in outfitNotes(outfit, outfit.reasons || [])" :key="reason">{{ reason }}</p>
           <div class="outfit-actions">
             <el-button size="small" type="success" plain :loading="savingOutfit" @click="saveAsOutfit(outfit)">添加至穿搭集</el-button>
             <el-button size="small" plain @click="emit('modify-here', outfit)">在此基础上修改</el-button>
@@ -148,16 +145,13 @@
     </section>
 
     <section v-else-if="payload.task_type === 'outfit_modify'" class="block">
-      <div class="section-heading"><h3>{{ result.message || '局部修改方案' }}</h3><span>仅修改 {{ result.target_slot }}</span></div>
+      <div class="section-heading"><h3>{{ result.message || '局部修改方案' }}</h3><span v-if="SLOT_LABELS[result.target_slot]">仅修改 {{ slotLabel(result.target_slot) }}</span></div>
       <p class="muted">锁定：{{ (result.locked_item_ids || []).join('、') || '无' }}</p>
       <div class="outfit-grid">
         <article v-for="(outfit, index) in result.alternatives || []" :key="outfit.outfit_id || index" class="outfit-card">
-          <header><span>替换方案 {{ index + 1 }}</span><strong>{{ fmtScore(outfit.score) }}</strong></header>
-          <p v-if="outfit.acceptance_status === 'DEGRADED_ACCEPTED'" class="degraded-note">
-            可用近似方案（未达到严格质量线）：{{ outfit.degraded_reason || '当前衣橱暂时没有更合适的方案' }}
-          </p>
-          <p v-else-if="outfit.score_source === 'neutral_fallback'" class="score-note">
-            本次评审未返回五维分，暂按中性分展示
+          <header><span>替换方案 {{ index + 1 }}</span><strong>{{ outfitScore(outfit) }}</strong></header>
+          <p v-if="outfit.delivery_tier === 'degraded_usable' || outfit.acceptance_status === 'DEGRADED_ACCEPTED'" class="degraded-note">
+            替代方案 · {{ outfitText(outfit.degraded_reason) || '当前衣橱暂时没有更合适的方案' }}
           </p>
           <div class="image-grid">
             <div
@@ -170,7 +164,7 @@
               <el-image :src="itemImage(itemId)" fit="cover" />
             </div>
           </div>
-          <p>{{ outfit.reasoning || outfit.reason || '' }}</p>
+          <p v-for="note in outfitNotes(outfit, [outfit.reasoning || outfit.reason])" :key="note">{{ note }}</p>
           <div class="outfit-actions">
             <el-button size="small" type="success" plain :loading="savingOutfit" @click="saveAsOutfit(outfit)">添加至穿搭集</el-button>
             <el-button size="small" plain @click="emit('modify-here', outfit)">在此基础上修改</el-button>
@@ -195,9 +189,9 @@
         <ItemGrid :items="result.wardrobe_matches || []" />
         <div v-if="result.sample_outfits?.length" class="section-heading"><h3>完整搭配示例</h3></div>
         <article v-for="(outfit, index) in result.sample_outfits || []" :key="outfit.outfit_id || index" class="outfit-card">
-          <header><span>组合 {{ index + 1 }}</span></header>
+          <header><span>组合 {{ index + 1 }}</span><strong>{{ outfitScore(outfit) }}</strong></header>
           <div class="image-grid"><div v-for="itemId in outfitIds(outfit)" :key="itemId" class="image-cell clickable" @click="emit('select-item', itemId)"><el-image :src="itemImage(itemId)" fit="cover" /></div></div>
-          <p>{{ outfit.reasoning }}</p>
+          <p>{{ outfitText(outfit.reasoning) }}</p>
           <el-button size="small" plain @click="emit('modify-here', outfit)">在此基础上修改</el-button>
         </article>
       </article>
@@ -213,12 +207,10 @@
       </div>
       <div v-if="result.sample_outfits?.length" class="outfit-grid">
         <article v-for="(outfit, index) in result.sample_outfits" :key="outfit.outfit_id || index" class="outfit-card">
-          <header><span>示例搭配 {{ index + 1 }}</span><strong>{{ fmtScore(outfit.score) }}</strong></header>
-          <p v-if="outfit.review_status === 'approved'" class="score-note">已通过系统 Critic 审校 · 系统评分，非独立评测分</p>
-          <p v-else-if="outfit.review_status === 'rejected'" class="degraded-note">未通过质量审校：{{ outfit.review_feedback || '仅作为候选参考' }}</p>
-          <p v-else class="degraded-note">未完成质量审校，仅作为候选参考</p>
+          <header><span>示例搭配 {{ index + 1 }}</span><strong>{{ outfitScore(outfit) }}</strong></header>
+          <p v-if="outfit.review_status === 'rejected' && outfit.review_feedback" class="degraded-note">{{ outfit.review_feedback }}</p>
           <div class="image-grid"><el-image v-for="itemId in outfitIds(outfit)" :key="itemId" :src="itemImage(itemId)" fit="cover" /></div>
-          <p>{{ outfit.reasoning || '' }}</p>
+          <p>{{ outfitText(outfit.reasoning) }}</p>
           <p v-if="outfit.review_evidence" class="muted">审校依据：{{ outfit.review_evidence }}</p>
         </article>
       </div>
@@ -231,7 +223,7 @@
         <div><strong>{{ fmtScore(result.redundancy_score) }}</strong><span>重复度</span></div>
         <div><strong>{{ recommendationLabel(result.recommendation) }}</strong><span>Agent 结论</span></div>
       </div>
-      <p class="summary">{{ result.recommendation_text }}</p>
+      <p class="summary">{{ purchaseText(result) }}</p>
       <article v-if="result.similar_wardrobe_items?.length" class="principle">
         <strong>已有相似商品对照（不等于同一 SKU 或功能重复）</strong>
         <ItemGrid :items="result.similar_wardrobe_items" />
@@ -256,18 +248,20 @@
       </div>
     </section>
 
-    <section v-else-if="payload.task_type === 'wardrobe_gap'" class="block">
-      <div class="section-heading"><h3>{{ result.analysis_mode === 'targeted' ? `${result.target?.style || '目标风格'}衣橱缺口` : '整体衣橱缺口' }}</h3><span>结构性缺口 {{ result.gap_count || 0 }} 项</span></div>
-      <p class="summary">{{ result.summary }}</p>
-      <article v-if="result.scenario_assessment" class="principle"><strong>场景适配判断</strong><p>{{ result.scenario_assessment }}</p></article>
-      <article v-if="result.unknown_requirements?.length" class="principle"><strong>仍需确认的信息</strong><p v-for="(requirement, index) in result.unknown_requirements" :key="index">{{ requirement }}</p></article>
-      <article v-if="result.actionable_suggestions?.length" class="principle"><strong>可执行建议</strong><p v-for="(suggestion, index) in result.actionable_suggestions" :key="index">{{ suggestion }}</p></article>
-      <div class="gap-grid">
+    <section v-else-if="payload.task_type === 'wardrobe_gap' && !needsClarification" class="block">
+      <div v-if="result.gaps?.length" class="gap-grid">
         <article v-for="(gap, index) in result.gaps || []" :key="gap.id || index" class="gap-card">
-          <span>{{ gap.priority || 'medium' }}</span><h4>{{ gap.label || gap.slot || gap.gap_type }}</h4><p>{{ gap.suggestion }}</p>
+          <h4>{{ gap.label }}</h4><p>{{ gap.suggestion }}</p>
         </article>
       </div>
-      <div v-if="result.covered_elements?.length" class="covered"><strong>结构已覆盖元素（不代表场景或功能已验证）</strong><span v-for="item in result.covered_elements" :key="item.id">{{ item.label }}</span></div>
+      <article v-if="tips.length" class="principle">
+        <strong>可以先这样试</strong>
+        <p v-for="tip in tips.slice(0,2)" :key="tip">{{ tip }}</p>
+        <details v-if="tips.length > 2">
+          <summary style="cursor:pointer;margin-top:14px">更多建议</summary>
+          <p v-for="tip in tips.slice(2)" :key="tip">{{ tip }}</p>
+        </details>
+      </article>
     </section>
 
     <section v-if="isRecommend && agentOutcome" class="block agent-context-block">
@@ -317,6 +311,7 @@
 
 <script setup>
 import { computed, defineComponent, h, ref } from 'vue'
+import { gapTips, outfitNotes, outfitText, purchaseText } from './customerText.js'
 import { ElImage, ElMessage } from 'element-plus'
 import { imageUrl, recordBehaviorEvent, saveOutfit } from '../services/api'
 import { useTempUnit, weatherHint, weatherIcon } from '../utils/weather'
@@ -324,6 +319,7 @@ import { useTempUnit, weatherHint, weatherIcon } from '../utils/weather'
 const props = defineProps({
   payload: { type: Object, default: null },
   userId: { type: String, default: '' },
+  imageResolver: { type: Function, default: null },
 })
 
 // Stage 1 grounding events:
@@ -395,6 +391,7 @@ const TASK_LABELS = { outfit_recommend: '穿搭推荐', outfit_modify: '局部�
 const SLOT_LABELS = { top: '上衣', bottom: '下装', footwear: '鞋履', outerwear: '外套', one_piece: '连衣裙', bag: '包袋', accessory: '配饰' }
 
 const result = computed(() => props.payload?.result || {})
+const tips = computed(() => gapTips(result.value))
 const lookupItems = (ids) => {
   const cards = [...Object.values(result.value.compatible_items_by_slot || {}).flat(), ...(result.value.similar_wardrobe_items || [])]
   const byId = new Map(cards.map((card) => [card.item_id, card]))
@@ -423,16 +420,16 @@ const recommendSatisfaction = computed(() => {
   const available = Number(structured.available_outfit_count || 0)
   const usable = Number(structured.usable_outfit_count || structured.returned_outfit_count || 0)
   const target = Number(structured.target_outfit_count || 0)
-  const unmet = (structured.unmet_constraints || []).filter(Boolean)
+  const unmet = (structured.unmet_constraints || []).map(outfitText).filter(Boolean)
   const coverageReason = String(structured.coverage_limit_reason || '').trim()
   const title = status === 'not_satisfied'
     ? '当前衣橱没有完全满足要求的方案'
     : status === 'partially_satisfied'
-      ? `当前衣橱可交付 ${usable}/${target} 套方案`
-      : `已返回 ${usable} 套方案，其中严格满足 ${available}/${target} 套`
+      ? `找到 ${usable} 套可参考的搭配，目标是 ${target} 套`
+      : `已返回 ${usable} 套方案，其中 ${available} 套符合全部要求`
   const detail = coverageReason || (unmet.length
     ? `主要缺口：${unmet.slice(0, 3).join('；')}`
-    : '近似方案已通过衣橱归属和明确约束校验，但搭配质量或场景贴合度低于严格门槛。')
+    : '参考分用于比较搭配，具体取舍请看每套方案的说明。')
   return { status, title, description: detail }
 })
 const weatherFacts = computed(() => recommendation.value.environment_context?.weather || null)
@@ -610,9 +607,11 @@ const ItemGrid = defineComponent({
   },
 })
 
-const itemImage = (itemId) => imageUrl(`/items/${itemId}/image`)
+const itemImage = (itemId) => props.imageResolver?.(itemId) ?? imageUrl(`/items/${itemId}/image`)
 const outfitIds = (outfit) => outfit.item_ids || outfit.wardrobe_item_ids || (outfit.items || []).map((item) => item.item_id)
 const fmtScore = (value) => (typeof value === 'number' ? value.toFixed(1) : '—')
+const outfitScore = (outfit) => Number.isFinite(outfit.score) && !['neutral_fallback', 'unscored'].includes(outfit.score_source)
+  ? `参考分 ${fmtScore(outfit.score)} / 100` : '暂无评分'
 const slotLabel = (slot) => SLOT_LABELS[slot] || slot
 const recommendationLabel = (value) => ({ recommended: '建议', consider: '可考虑', not_recommended: '不建议', unknown: '待判断' }[value] || value || '—')
 const scenarioFitLabel = (value) => ({ supported: '适配', conditional: '有条件适配', unsupported: '不适配', unknown: '证据不足' }[value] || '证据不足')

@@ -129,6 +129,11 @@ def test_gate_requires_any_option_and_preserves_original_ids():
     base = Draft(outfit=env.snapshot_outfit("base", ids), layers={})
     state = {**state, "task_type": "outfit_modify", "base_draft": base,
              "semantic_preserve_slots": ["bottom", "footwear"]}
+    changed_top = env.snapshot_outfit("new", ["top-2", "bottom-1", "shoe-1", "bag"])
+    assert not gate({**state, "request": "只加一个包", "working_draft": Draft(
+        outfit=changed_top, layers={},
+    )})["environment_valid"]
+    state["request"] = "换件上衣，包或首饰至少一件，裤子和鞋不换"
     for changed, expected in [(["top-2", "bottom-1", "shoe-1", "bag"], True),
                               (["top-2", "bottom-2", "shoe-1", "bag"], False)]:
         assert gate({**state, "working_draft": Draft(outfit=env.snapshot_outfit("new", changed), layers={})})[
@@ -162,17 +167,19 @@ def test_reviewer_rejects_false_supported_claim_for_missing_choice():
     assert runtime.model_calls == 1
 
 
-def test_final_recommendation_rechecks_choices_even_for_approved_candidates():
+@pytest.mark.parametrize("alternate_top,expected", [("top-2", 2), ("top-1", 1)])
+def test_final_recommendation_rechecks_choices_even_for_approved_candidates(alternate_top, expected):
     env = _environment()
     ids = ["top-1", "bottom-1", "shoe-1"]
     candidates = [{"item_ids": selected, "status": "STAGED", "environment_valid": True}
-                  for selected in [ids, ids + ["bag"], ids + ["accessory"]]]
+                  for selected in [ids, ids + ["bag"], [alternate_top, *ids[1:], "accessory"]]]
     workflow = object.__new__(MultiTaskWorkflow)
     output = workflow._agentic_recommend_to_result(TaskExecutionInput(user_id="u", request=CHOICE["source_text"]),
         {"status": "done", "candidates": candidates, "semantic_slot_choices": [CHOICE]},
         {item.item_id: item.item_type for item in env.wardrobe_items})
     result = output["structured_result"]
-    assert result["returned_outfit_count"] == 2
+    assert result["returned_outfit_count"] == expected
+    assert all({"bag", "accessory"} & set(row["item_ids"]) for row in result["recommendations"])
 
 
 def test_item_advice_boundary_checks_each_outfit_choice():

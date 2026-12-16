@@ -622,6 +622,11 @@ def _analyze_style_or_item(
     matches = _knowledge_matches(wardrobe, entries)
     if route.task_type is TaskType.STYLE_ADVICE:
         normalized_request = task_input.request.casefold()
+        reference = None
+        if route.extracted.get("style_reference_only"):
+            selected_id = task_input.item_id or task_input.selected_item_id
+            reference = next((i for i in wardrobe if i.item_id == selected_id), None)
+            wardrobe = [i for i in wardrobe if i.item_id != selected_id]
         style_context_markers = (
             "通勤", "上班", "约会", "婚礼", "晚宴", "活动", "旅行", "聚会", "面试",
             "久走", "步行", "走动", "不穿", "不要穿", "鞋", "场合",
@@ -642,6 +647,8 @@ def _analyze_style_or_item(
             if needs_style_context else ""
         )
         target = str(entries[0]["title"]) if entries else task_input.request.strip()
+        if reference is not None:
+            target = f"仅参考{reference.name}的风格，用其他单品搭配"
         # A style guide is supporting knowledge, not permission to invent
         # products. Keep a bounded, slot-balanced set of real wardrobe cards in
         # the Agent contract even when no knowledge keyword matches an item.
@@ -668,7 +675,7 @@ def _analyze_style_or_item(
                 scores = outcome.final_scores
                 if scores:
                     groups: dict[str, list[Any]] = {}
-                    for item in sorted(wardrobe, key=lambda item: -scores.get(item.item_id, -1.0)):
+                    for item in sorted(eligible_wardrobe, key=lambda item: -scores.get(item.item_id, -1.0)):
                         groups.setdefault(infer_slot(item.item_type), []).append(item)
                     # Retain diversity only among the most relevant candidates
                     # per category; arbitrary full-wardrobe family heads lose.
@@ -708,6 +715,7 @@ def _analyze_style_or_item(
                 "knowledge_entries": entries,
                 "wardrobe_matches": authoritative_matches,
                 "style_wardrobe_items": grounded_cards,
+                **({"style_reference_only": item_summary(reference)} if reference is not None else {}),
                 "style_outfit_structurally_possible": "footwear" in slots and (
                     "one_piece" in slots or {"top", "bottom"} <= slots),
                 "style_retrieval": retrieval,
@@ -723,13 +731,17 @@ def _analyze_style_or_item(
             clarification_question=style_clarification,
         )
 
-    anchors = resolve_anchor_items(wardrobe, task_input.request, item_id=task_input.item_id)
+    selected_id = task_input.item_id or task_input.selected_item_id
+    anchors = resolve_anchor_items(wardrobe, task_input.request, item_id=selected_id)
     anchor = anchors[0] if len(anchors) == 1 else None
     anchor_source = "wardrobe"
     clarification = ""
     if len(anchors) > 1:
         clarification = "衣橱中找到多件符合描述的单品，请选择具体一件。"
-    if anchor is None and not anchors:
+    if not anchors and selected_id:
+        clarification = "当前衣橱里找不到你选的单品，请重新选择。"
+        anchor_source = "unresolved"
+    elif anchor is None and not anchors:
         candidate = _safe_candidate_input(
             task_input.candidate_item or infer_candidate_item(task_input.request)
         )
@@ -772,6 +784,12 @@ def _analyze_style_or_item(
         )
         if not item_satisfies_constraints(anchor, route.extracted.get("item_constraints")):
             semantic_issues.append("指定锚点单品与用户明确的单品或功能约束冲突")
+            if selected_id:
+                route.extracted['pending_field'] = 'anchor_description_conflict'
+                clarification = (
+                    f"你选的是「{anchor.name}」，衣橱记录无法确认它符合你的描述。"
+                    "要保留这件单品，还是按描述重新选一件？"
+                )
         compatible, support_retrieval = _rank_compatibility_support(
             anchor, [item for item in eligible_wardrobe if item.item_id != anchor.item_id],
             slots, core_slots={slot for template in templates for slot in template},
@@ -1314,6 +1332,7 @@ def _analyze_compatibility(
             "request": task_input.request,
             "requested_scenarios": requested_scenarios,
             "core_support_slots": sorted(core_slots),
+            "available_support_templates": [list(t) for t in templates if all(compatible.get(s) for s in t)],
             "compatible_items_by_slot": compatible,
             "compatibility_evidence": compatibility_evidence,
             "similar_wardrobe_items": similar_items,
@@ -1461,6 +1480,41 @@ def _scenario_gap_requirements(request: str) -> list[dict[str, Any]]:
     """Return scenario capability gaps without pretending an item is absent."""
     normalized = request.casefold()
     gaps: list[dict[str, Any]] = []
+    if any(marker in normalized for marker in ("雨季", "雨天", "防雨", "下雨")):
+        for key, label, action in (
+            ("outerwear", "防雨外套", "检查外套防水标识、接缝和帽檐，不能仅凭外观判断防水。"),
+            ("footwear", "雨天鞋履", "核对鞋面防水说明和湿地防滑性能。"),
+            ("spare", "替换层", "清点可换洗的轻便内搭，检查淋湿后能否及时替换。"),
+        ):
+            gaps.append({"id": f"scenario:rain:{key}", "label": f"{label}待核实",
+                         "scenario": "雨季出行", "gap_type": "capability_unverified",
+                         "priority": "high", "evidence_status": "unverified",
+                         "reason": f"仅凭品类不能确认{label}是否满足雨天出行需求。", "action": action})
+    checks = (
+        ("warmth", ("冬季保暖", "冬天保暖", "冬天不够暖", "冬天不够穿", "冬季御寒"), "冬季保暖",
+         "先核对厚外套和内搭的厚度，再试穿叠搭；若仍觉得冷，优先补保暖中层。"),
+        ("layering", ("换季", "季节过渡", "早晚温差"), "换季过渡",
+         "用轻外套、能叠穿的上衣和封闭鞋试搭，分别检查早晚保暖和午间减层。"),
+        ("travel", ("短途差旅", "短途旅行", "轻装出行"), "短途出行",
+         "按行程排出两天搭配，检查同一双鞋和外搭能否复用，再核对行李体积。"),
+        ("formal", ("正式活动", "正式场合", "正式晚宴"), "正式活动",
+         "按邀请函的着装要求核对服装与鞋履的正式度，先试搭一套完整方案。"),
+        ("social", ("周末社交", "小聚", "朋友聚会"), "休闲社交",
+         "用同一件上衣分别搭配休闲和约会造型，核对下装与鞋履能否跨场合复用。"),
+        ("athleisure", ("运动休闲", "运动风"), "运动休闲",
+         "分别试搭运动和日常出行组合，核对鞋履、上衣和下装的活动余量。"),
+        ("reuse", ("衣橱精简", "精简衣橱", "精简衣柜", "品类太重复"), "衣橱精简",
+         "先按用途合并重复单品，再检查哪些上装、下装或鞋无法组成两套搭配，优先复用再考虑补购。"),
+    )
+    for key, markers, scenario, action in checks:
+        if any(marker in normalized for marker in markers):
+            gaps.append({
+                "id": f"scenario:{key}", "label": f"{scenario}适配性待核实",
+                "scenario": scenario, "gap_type": "capability_unverified",
+                "priority": "high", "evidence_status": "unverified",
+                "reason": f"仅凭品类数量无法确认现有搭配能否满足{scenario}需求。",
+                "action": action,
+            })
     rotation_request = "轮换" in normalized or any(marker in normalized for marker in (
         "五天通勤", "一周通勤", "工作周", "workweek", "weekly rotation",
     ))

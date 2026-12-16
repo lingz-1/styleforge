@@ -424,7 +424,8 @@ def test_recommend_result_delivers_constraint_safe_quality_fallback() -> None:
     assert structured["recommendations"][0]["delivery_tier"] == "degraded_usable"
 
 
-def test_unverified_product_performance_is_delivered_with_explicit_limit() -> None:
+@pytest.mark.parametrize("missing_globally", [True, False])
+def test_unverified_product_performance_is_delivered_with_explicit_limit(missing_globally) -> None:
     env = _environment()
     outfit = env.snapshot_outfit("limited", ["top", "bottom", "boots"])
     candidate = {
@@ -452,7 +453,13 @@ def test_unverified_product_performance_is_delivered_with_explicit_limit() -> No
         {
             "status": "done",
             "candidates": [candidate],
-            "unresolved_product_requirement_sources": ["走十五分钟去坐地铁"],
+            "unresolved_product_requirement_sources": ["走十五分钟去坐地铁"] if missing_globally else [],
+            "semantic_fit_goals": [{
+                "source_text": "走十五分钟去坐地铁", "goal": "步行舒适",
+                "slot": "footwear", "priority": "required",
+                "evidence_basis": "product_verification", "capability": "comfort",
+                "verification_terms": ["cushion", "缓震"],
+            }] if not missing_globally else [],
         },
         {item.item_id: item.item_type for item in env.wardrobe_items},
     )
@@ -461,6 +468,9 @@ def test_unverified_product_performance_is_delivered_with_explicit_limit() -> No
     assert payload["status"] == "completed"
     assert recommendation["acceptance_status"] == "DEGRADED_ACCEPTED"
     assert "实际性能尚未" in recommendation["degraded_reason"]
+    if not missing_globally:
+        assert "未计入本套衣橱单品" in recommendation["degraded_reason"]
+        assert recommendation["item_ids"] == list(outfit.item_ids)
     assert payload["structured_result"]["delivery_status"] == "degraded_usable"
 
 
@@ -504,7 +514,7 @@ def test_unverified_product_performance_can_use_limited_delivery_dimension_polic
 
 
 @pytest.mark.parametrize("hard_valid,score", [(False, 5), (True, 4)])
-def test_recommend_result_blocks_hard_invalid_or_below_delivery_floor(
+def test_recommend_result_blocks_only_hard_invalid_regardless_of_score(
     hard_valid, score,
 ) -> None:
     env = _environment()
@@ -534,8 +544,29 @@ def test_recommend_result_blocks_hard_invalid_or_below_delivery_floor(
         {item.item_id: item.item_type for item in env.wardrobe_items},
     )
 
-    assert payload["status"] == "infeasible"
-    assert payload["structured_result"]["returned_outfit_count"] == 0
+    assert payload["status"] == ("completed" if hard_valid else "infeasible")
+    assert payload["structured_result"]["returned_outfit_count"] == int(hard_valid)
+    if hard_valid:
+        row = payload["structured_result"]["recommendations"][0]
+        assert row["score"] < 45 and row["delivery_tier"] == "degraded_usable"
+
+
+@pytest.mark.parametrize("request_text,expected", [("搭两套", 1), ("想比较不同的包", 2)])
+def test_accessory_only_variants_require_explicit_intent(request_text, expected):
+    env = _environment()
+    candidates = []
+    for bag in ("bag1", "bag2"):
+        ids = ["top", "bottom", "boots", bag]
+        candidates.append(dict(status="STAGED", item_ids=ids, environment_valid=True,
+                               outfit=env.snapshot_outfit(bag, ids)))
+    result = object.__new__(MultiTaskWorkflow)._agentic_recommend_to_result(
+        TaskExecutionInput(user_id="u", request=request_text, max_results=2),
+        {"status": "done", "candidates": candidates},
+        {item.item_id: item.item_type for item in env.wardrobe_items},
+    )
+    assert result["structured_result"]["returned_outfit_count"] == expected
+    if expected == 1:
+        assert "只更换了包或配饰" in result["message"]
 
 
 def test_empty_filtered_pool_does_not_recover_the_unfiltered_wardrobe():
@@ -629,7 +660,8 @@ def test_preflight_respects_semantic_clarification_priority(db_dsn, asks_to_rela
     assert llm.call_count == 1
 
 
-def test_single_good_core_can_produce_three_real_optional_variants_in_full_workflow(db_dsn):
+@pytest.mark.parametrize("suffix,expected", [("", 1), ("，想比较不同的包", 3)])
+def test_single_good_core_can_produce_three_real_optional_variants_in_full_workflow(db_dsn, suffix, expected):
     initialize_database(db_dsn)
     env = _environment()
     with database_session(db_dsn) as connection:
@@ -645,13 +677,91 @@ def test_single_good_core_can_produce_three_real_optional_variants_in_full_workf
     ])
     workflow = MultiTaskWorkflow(database_path=db_dsn, knowledge_root=Path("knowledge"), llm_client=llm,
         semantic_router=LlmTaskRouter(llm))
-    payload = workflow.execute(TaskExecutionInput(user_id="u", request="必须穿 Wellington boots", max_results=3))
+    payload = workflow.execute(TaskExecutionInput(user_id="u", request="必须穿 Wellington boots" + suffix, max_results=3))
     assert payload["status"] == "completed"
     recommendations = payload["result"]["structured_result"]["recommendations"]
-    assert len(recommendations) == 3
-    assert len({frozenset(item["item_ids"]) for item in recommendations}) == 3
+    assert len(recommendations) == expected
+    assert len({frozenset(item["item_ids"]) for item in recommendations}) == expected
+    if expected == 1:
+        assert "已合并" in payload["result"]["message"]
     assert all("boots" in item["item_ids"] for item in recommendations)
     assert llm.call_count == 3
+
+
+def test_standing_catalog_claim_is_not_inferred_from_negation():
+    from styleforge.orchestration.semantic_constraints import product_verification_issues
+    goal = {"slot": "footwear", "source_text": "要站很久", "goal": "适合久站",
+            "priority": "required", "capability": "comfort", "evidence_basis": "product_verification"}
+    for description, supported in [("适合久站的鞋", True), ("不适合久站", False)]:
+        shoe = make_item("shoe", "shoes", "通勤鞋", description=description)
+        assert (not product_verification_issues([shoe], [goal])) == supported
+
+
+def test_outdoor_fill_keeps_a_layer_and_avoids_open_cycling_shoes():
+    env = Environment(connection=None, wardrobe_items=[
+        make_item("top", "top", "Shirt"), make_item("bottom", "pants", "Pants"),
+        make_item("open", "shoes", "Leather sandals"), make_item("shoe", "shoes", "Sneakers"),
+        make_item("coat", "outwear", "Jacket"),
+    ], facts=EnvironmentFacts())
+    state = {**_state(env), "request": "骑行，晚上风很大", "semantic_required_slots": [],
+             "semantic_item_constraints": [], "semantic_fit_goals": [
+                 {"source_text": text, "priority": "required", "goal": text,
+                  "slot": "outfit", "evidence_basis": "visible_assessment"}
+                 for text in ("骑行", "晚上风很大")]}
+    entries = BatchRecommendationRunner(runtime=None, environment=env)._deterministic_fill(
+        state, [], target=2, enforce_core_diversity=False)
+    assert entries and all({"coat", "shoe"} <= set(row["item_ids"]) for row in entries)
+
+
+def test_cycling_meal_adds_a_layer_for_sports_bra():
+    env = Environment(connection=None, wardrobe_items=[
+        make_item("top", "top", "Sports Bra"), make_item("pants", "pants", "Leggings"),
+        make_item("shoe", "shoes", "Sneakers"), make_item("coat", "outwear", "Jacket"),
+    ], facts=EnvironmentFacts())
+    state = {**_state(env), "request": "骑行后聚餐", "semantic_required_slots": [],
+             "semantic_item_constraints": [], "semantic_fit_goals": [
+                 {"source_text": text, "priority": priority, "goal": text,
+                  "slot": "outfit", "evidence_basis": "visible_assessment"}
+                 for text, priority in [("骑行", "required"), ("骑完一起吃饭", "preferred")]]}
+    entries = BatchRecommendationRunner(runtime=None, environment=env)._deterministic_fill(
+        state, [], target=1, enforce_core_diversity=False)
+    assert entries and "coat" in entries[0]["item_ids"]
+
+
+def test_anchor_confirmation_only_supersedes_selected_color():
+    from styleforge.workflow.task_workflow import _resolve_anchor_confirmation
+    from styleforge.orchestration.task_router import build_task_route
+    from styleforge.models.task_session import TaskSessionState
+
+    state = TaskSessionState(task_type='item_advice', anchor_item_ids=['boots'],
+                             pending_field='anchor_description_conflict')
+    color = _constraint('紫色', ['purple', '紫色'])
+    function = _constraint('防水', ['waterproof'])
+    route = build_task_route(TaskType.ITEM_ADVICE, extracted={'item_constraints': [color, function]})
+    task = TaskExecutionInput(user_id='u', request='这双别换掉就行。', item_id='boots')
+    wardrobe = _environment().wardrobe_items
+    _resolve_anchor_confirmation(task.model_copy(update={'request': '想穿去约会'}), state, route, wardrobe)
+    assert route.extracted['item_constraints'] == [color, function]
+    _resolve_anchor_confirmation(task, state, route, wardrobe)
+    assert route.extracted['item_constraints'] == [function]
+
+
+def test_conflicting_selected_item_requires_confirmation(db_dsn):
+    initialize_database(db_dsn)
+    env = _environment()
+    with database_session(db_dsn) as connection:
+        upsert_items(connection, env.wardrobe_items, "test-item-conflict")
+        add_items(connection, "u", [item.item_id for item in env.wardrobe_items])
+    llm = FakeLlm([{
+        "task_type": "item_advice", "goal": "围绕训练鞋搭配",
+        "item_constraints": [_constraint("训练鞋", ["training", "训练鞋"])],
+    }])
+    workflow = MultiTaskWorkflow(database_path=db_dsn, knowledge_root=Path("knowledge"),
+        llm_client=llm, semantic_router=LlmTaskRouter(llm))
+    payload = workflow.execute(TaskExecutionInput(user_id="u", request="这双训练鞋怎么穿", item_id="boots"))
+    assert payload["status"] == "needs_clarification"
+    assert payload["result"]["anchor_item"]["item_id"] == "boots"
+    assert "重新选" in payload["result"]["clarification_question"]
 
 
 def test_item_advice_missing_function_finishes_with_semantic_closing_not_clarification(db_dsn):

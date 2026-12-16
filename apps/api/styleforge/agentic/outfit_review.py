@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
+from styleforge.agentic.event_guidance import event_guidance
 from copy import deepcopy
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError
 
-from styleforge.agentic.review_policy import QUALITY_GATE_DIMENSIONS, apply_quality_policy, review_assessment
+from styleforge.agentic.review_policy import review_assessment
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime, ContextLimitError
 from styleforge.agentic.task_spec import task_spec_state
 from styleforge.agentic.tools.local_tools import AGENT_CRITIC_BATCH
@@ -80,6 +82,26 @@ class CompactDimensionScores(RootModel[tuple[DimensionScore, DimensionScore, Dim
     """Scores in the canonical rubric order, without repeated wire keys."""
 
 
+def _visible_comfort_indices(state, requirements):
+    """Allow a disclosed comfort caveat only for isolated visual-fit excerpts."""
+    blocked = set()
+    eligible = set()
+    for key in ("semantic_fit_goals", "semantic_item_constraints", "semantic_slot_choices"):
+        for raw in state.get(key) or []:
+            goal = raw if isinstance(raw, dict) else raw.model_dump()
+            source = str(goal.get("source_text") or "").strip()
+            if (key == "semantic_fit_goals" and goal.get("evidence_basis") == "visible_assessment"
+                    and goal.get("slot") in ("footwear", "outfit", "bottom", "one_piece")
+                    and re.fullmatch(
+                        r"(?:我|明天|后面|之后|还|得|要|需要|会|可能|比较|适合|长时间|一直|得去){0,8}"
+                        r"(?:久[站坐走]|站着(?:讲|聊)?|站立|站|坐着?|走很多路|走|(?:鞋子?|脚感)?(?:舒适|舒服)点?)"
+                        r"(?:[一二三四五六七八九十两半\d]+个?(?:小时|分钟)|挺久|很久)?[。！!]?", source)):
+                eligible.add(source)
+            else:
+                blocked.add(source)
+    return {i for i, text in enumerate(requirements) if i and text in eligible - blocked}
+
+
 def review_requirements(state: dict[str, Any], intent: Any = None) -> list[str]:
     """Review the original request and grounded semantic excerpts, not plans."""
     assignments = state.get("candidate_scenario_assignments") or []
@@ -93,7 +115,15 @@ def review_requirements(state: dict[str, Any], intent: Any = None) -> list[str]:
             "不得因未覆盖其他候选的场景而扣分或拒绝。"
         ]
     request = str(state.get("request") or getattr(intent, "message", ""))
+    # Cross-outfit similarity cannot be established from a single candidate.
+    single = re.sub(
+        r"(?:^|[，,；;。])\s*(?:这)?(?:几|三|两|[23])套(?:搭配)?(?:别都像同一身|不要太像|别太像|要有区别|尽量不同)\s*(?=[，,；;。！？!?]|$)",
+        "", request,
+    )
+    request = single if single.strip(" ，,；;。！？!?") else "提供一套完整搭配"
     requirements = [request]
+    from styleforge.orchestration.scenario_stages import consecutive_stages
+    requirements.extend(stage for stage in consecutive_stages(request) if stage != request)
     normalized_request = normalize_evidence(request)
     conditional = {slot for choice in state.get("semantic_slot_choices") or [] for slot in choice["slots"]}
     conditional.difference_update(state.get("semantic_required_slots") or [])
@@ -107,6 +137,9 @@ def review_requirements(state: dict[str, Any], intent: Any = None) -> list[str]:
                      else getattr(constraint, "source_text", "")).strip()
         if source and normalize_evidence(source) in normalized_request and source not in requirements:
             requirements.append(source)
+    rule = event_guidance(state).review_rule()
+    if rule:
+        requirements.append(rule)
     return requirements
 
 
@@ -161,14 +194,51 @@ class BatchReview(BaseModel):
     def as_review_result(self) -> ReviewResult:
         unverified = self.fact_check is None or not self.intent_checks
         unsupported = [check for check in self.intent_checks or [] if check.status != "supported"]
-        return apply_quality_policy(ReviewResult(
+        return ReviewResult(
             approved=self.approved and not unsupported and not unverified,
             issues=[*self.issues, *["需求证据未确认：" + check.evidence for check in unsupported],
                     *(["缺少单品事实或需求证据审校，不能标记为已批准"] if unverified else [])],
             feedback=self.feedback or self.evidence_summary,
             dimension_scores=self.dimension_scores,
             revision_directive=self.revision_directive,
-        ))
+        )
+
+
+_COLORS = {"white": "白", "black": "黑", "red": "红", "blue": "蓝", "green": "绿",
+           "grey": "灰", "gray": "灰", "pink": "粉", "yellow": "黄", "purple": "紫",
+           "orange": "橙", "brown": "棕"}
+_GARMENTS = {"运动鞋": "footwear", "高跟鞋": "footwear", "皮鞋": "footwear", "鞋": "footwear",
+             "靴": "footwear", "包": "bag", "手袋": "bag", "上衣": "top", "衬衫": "top",
+             "外套": "outerwear", "长裤": "bottom", "裤": "bottom", "半裙": "bottom",
+             "连衣裙": "one_piece"}
+_COLOR_CLAIM = re.compile(
+    r"(?:^|[，、。；：\s与和配搭及用穿])(?P<color>[白黑红蓝绿灰粉黄紫橙棕])色?(?:的)?"
+    r"(?P<garment>" + "|".join(_GARMENTS) + r")(?!带|底|跟|扣|边|面)"
+)
+
+
+def _ground_review_colors(review: BatchReview, items: list[Any]) -> tuple[BatchReview, list[str]]:
+    """Remove contradicted color claims without inventing a new aesthetic judgment."""
+    slots: dict[str, list[str]] = {}
+    for item in items:
+        color = str(item.color or "").strip().lower().removesuffix("色")
+        slots.setdefault(infer_slot(item.item_type), []).append(_COLORS.get(color, color))
+    conflicts = []
+
+    def clean(text: str) -> str:
+        def replace(match: re.Match) -> str:
+            garment = match["garment"]
+            colors = slots.get(_GARMENTS[garment], [])
+            if len(colors) != 1 or colors[0] not in _COLORS.values() or colors[0] == match["color"]:
+                return match[0]
+            prefix = match[0][:match.start("color") - match.start()]
+            conflicts.append(match[0][len(prefix):])
+            return prefix + garment
+        return _COLOR_CLAIM.sub(replace, text)
+
+    updates = {"evidence_summary": clean(review.evidence_summary), "feedback": clean(review.feedback),
+               "issues": [clean(issue) for issue in review.issues]}
+    return review.model_copy(update=updates), list(dict.fromkeys(conflicts))
 
 
 class BatchReviewEnvelope(BaseModel):
@@ -534,6 +604,9 @@ class BatchOutfitReviewer:
             reviews = None
             if len(self.review_diagnostics) == diagnostic_start:
                 self.review_diagnostics.append({"candidate_count": len(candidates)})
+            if isinstance(error, ValidationError) and error.title == CompactIntentEvidenceRow.__name__:
+                if any(e["type"] == "string_too_long" and e["loc"] == (3,) for e in error.errors()):
+                    self.review_diagnostics[-1]["evidence_too_long"] = True
             self.review_diagnostics[-1].update(
                 status="schema_invalid",
                 error_type=type(error).__name__,
@@ -548,9 +621,15 @@ class BatchOutfitReviewer:
             self.review_diagnostics[-1]["protocol_repair"] = "budget_skipped"
             return reviews
         original_metadata = [deepcopy({key: value for key, value in entry.items()
-                              if key.startswith(("_review_", "_critic_"))}) for entry in candidates]
+                              if key.startswith(("_review_", "_critic_", "_only_", "_constraint_veto"))}) for entry in candidates]
         errors = [error for row in first_diagnostic.get("reviews", [])
                   for error in row.get("fact_check", {}).get("errors", [])]
+        if first_diagnostic.get("evidence_too_long"):
+            errors.append("intent_checks 第 4 列证据超长。每条压缩至 60 字以内，保留事实、风险和单品引用。")
+        if first_diagnostic.get("status") == "invalid_candidate_indices":
+            errors.append(f"上次编号 {first_diagnostic.get('returned_indices')} 无效。reviews 只能有 "
+                          f"{len(candidates)} 行，编号依次为 {list(range(1, len(candidates)+1))}。"
+                          "原始搭配与历史方案仅作参照，不得单独输出审校行。")
         repair_state = {**state, "review_protocol_feedback": list(dict.fromkeys(errors)) or [
             "审校 JSON 或候选索引不符合协议；逐套核对本轮索引、字段和证据引用。",
         ]}
@@ -574,7 +653,7 @@ class BatchOutfitReviewer:
         for index in range(len(candidates)):
             entry = candidates[index]
             for key in list(entry):
-                if key.startswith(("_review_", "_critic_")):
+                if key.startswith(("_review_", "_critic_", "_only_", "_constraint_veto")):
                     entry.pop(key)
             entry.update(original_metadata[index])
         final = dict(self.review_diagnostics[-1])
@@ -677,6 +756,7 @@ class BatchOutfitReviewer:
                 "goal": (
                     "逐套按事实评分，再判断是否批准；不得为了凑齐套数提高分数。\n"
                     "单套只评自身质量；套数、跨套复用由最终集合检查，不因只审一套而扣分。\n"
+                    + event_guidance(state).review_hint()
                     + ("candidate_scenario_assignments 已为每套分配唯一目标场景；只按对应场景审校，"
                        "不得因未满足其他候选的场景而拒绝。\n" if assignments else "")
                     + f"本轮有 {len(candidates)} 套，必须逐套返回审校；candidate_index 只能使用 "
@@ -766,6 +846,7 @@ class BatchOutfitReviewer:
                 indexed[index] = review
             outfit = entry.get("outfit")
             items = list(getattr(outfit, "items", None) or [])
+            review, color_conflicts = _ground_review_colors(review, items)
             actual_ids = list(getattr(outfit, "item_ids", None) or entry.get("item_ids") or [])
             present_slots = {infer_slot(str(item.item_type)) for item in items}
             missing_slots = sorted(set(state.get("semantic_required_slots") or []) - present_slots)
@@ -811,6 +892,7 @@ class BatchOutfitReviewer:
                 fact_status = "invalid"
                 entry["_review_fact_status"] = fact_status
             fact_diagnostics[index] = {
+                "removed_color_claims": color_conflicts,
                 "status": fact_status, "errors": errors,
                 "reported": fact_check.model_dump() if fact_check else None,
                 "source": "deterministic_candidate_snapshot",
@@ -821,14 +903,22 @@ class BatchOutfitReviewer:
             result = self._neutral_degraded_review("；".join(errors)) if errors else review.as_review_result()
             if constraint_errors:
                 result = result.model_copy(update={"approved": False, "issues": [*result.issues, *constraint_errors]})
+            unknown_indices = {c.requirement_index for c in review.intent_checks or [] if c.status == "unknown"}
+            product_unknowns = {row.requirement_index for row in evidence_matrix.rows
+                                if row.status == "unknown" and row.evidence_basis == "product_verification"}
+            entry["_only_product_evidence_missing"] = bool(unknown_indices) and unknown_indices <= product_unknowns
+            entry["_only_visible_comfort_unknown"] = (
+                bool(unknown_indices) and not errors and not constraint_errors
+                and all(c.status != "contradicted" for c in review.intent_checks or [])
+                and unknown_indices <= _visible_comfort_indices(
+                    state, review_context["intent_requirements"])
+            )
             entry["_review_assessment"] = review_assessment(
                 result, protocol_valid=not errors,
                 contradicted=bool(constraint_errors) or any(check.status == "contradicted" for check in review.intent_checks or []),
                 unknown=any(check.status == "unknown" for check in review.intent_checks or []),
             ).model_dump()
-            entry["_review_policy_veto"] = review.approved and any(
-                getattr(review.dimension_scores, key) < 7 for key in QUALITY_GATE_DIMENSIONS
-            )
+            entry["_constraint_veto"] = review.approved and not result.approved and not errors
             entry["_review_evidence_summary"] = review.evidence_summary if not errors else ""
             result_reviews.append(result)
         diagnostic["reviews"] = [
@@ -836,7 +926,7 @@ class BatchOutfitReviewer:
                 "candidate_index": review.candidate_index,
                 "approved": result_reviews[review.candidate_index - 1].approved,
                 "reported_approved": review.approved,
-                "policy_veto": candidates[review.candidate_index - 1]["_review_policy_veto"],
+                "constraint_veto": candidates[review.candidate_index - 1]["_constraint_veto"],
                 "dimension_scores": review.dimension_scores.model_dump(),
                 "evidence_summary": review.evidence_summary[:500],
                 "issues": list(result_reviews[review.candidate_index - 1].issues),

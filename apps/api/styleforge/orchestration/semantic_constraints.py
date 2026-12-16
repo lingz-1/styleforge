@@ -95,6 +95,7 @@ ProductCapability = Literal[
 
 _CAPABILITY_EVIDENCE_TERMS: dict[str, tuple[str, ...]] = {
     "comfort": (
+        "久站", "长时间站立", "缓震", "足弓支撑",
         "comfort", "comfortable", "cushion", "cushioned", "cushioning",
         "support", "supportive", "padded", "insole",
     ),
@@ -123,7 +124,7 @@ _CAPABILITY_EVIDENCE_TERMS: dict[str, tuple[str, ...]] = {
 }
 
 _STANDING_COMFORT_MARKERS = (
-    "久站", "连续站", "长时间站", "standing", "stand for", "on my feet",
+    "久站", "站很久", "连续站", "长时间站", "standing", "stand for", "on my feet",
 )
 
 _STRONG_COMFORT_EVIDENCE_CONCEPTS: tuple[frozenset[str], ...] = (
@@ -209,6 +210,21 @@ def _grounded_source_text(request: str, terms: tuple[str, ...]) -> str:
         if term and normalize_evidence(term) in normalized_request
     ]
     return max(matches, key=len, default=request[:160])[:160]
+
+
+def unavailable_categories(request: str) -> list[SemanticItemConstraint]:
+    """Only explicit, unqualified exclusions of optional categories."""
+    result = []
+    for kind, label in (("hats", "帽子"), ("eyewear", "眼镜"), ("belts", "腰带"),
+                        ("earrings", "耳环"), ("bag", "包包")):
+        match = re.search(
+            rf"(?:^|[，,。！？!?；;\s]|我|今天|这次)(?:没带|没有|没|不戴|不带|不想戴|不要戴|别戴|不用戴|不需要){label}"
+            rf"(?=$|[，,。！？!?；;\s]|怎么|如何|能不能|可以吗|行吗|也行吗)", request,
+        )
+        if match:
+            result.append(SemanticItemConstraint(slot=infer_slot(kind), source_text=match.group().lstrip("，,。！？!?；; "),
+                                                 include_any=[], exclude_any=[kind]))
+    return result
 
 
 def explicit_category_constraints(request: str) -> list[SemanticItemConstraint]:
@@ -715,7 +731,9 @@ def product_verification_issues(
                 str(getattr(item, "description", "") or ""),
                 *[str(value) for value in catalog_features],
             ]))
-            matched_terms = [term for term in terms if matches_product_evidence_term(term, text)]
+            matched_terms = [term for term in terms if matches_product_evidence_term(term, text)
+                             and not any(normalize_evidence(prefix + term) in text
+                                         for prefix in ("不适合", "不宜", "不能", "不建议", "不支持", "不适宜"))]
             if product_evidence_terms_sufficient(goal, matched_terms):
                 has_evidence = True
                 break

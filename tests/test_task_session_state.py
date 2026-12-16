@@ -15,7 +15,35 @@ from styleforge.repositories.task_run_repository import (
     get_task_run,
     start_task_run,
 )
-from styleforge.workflow.task_workflow import MultiTaskWorkflow
+from styleforge.workflow.task_workflow import (
+    MultiTaskWorkflow, _wardrobe_blocked, _restore_task_input_from_state,
+    _explicit_revert_request,
+)
+
+
+def test_unsuccessful_turn_keeps_explicit_anchor_for_resume():
+    state = reduce_task_session(
+        {}, {"task_type": "item_advice", "status": "infeasible"},
+        request="这件怎么配", fallback_max_results=1, selected_item_id="known",
+    )
+    task = TaskExecutionInput(user_id="user", request="继续")
+    assert _restore_task_input_from_state(task, state).item_id == "known"
+    changed = task.model_copy(update={"item_id": "new"})
+    assert _restore_task_input_from_state(changed, state).item_id == "new"
+
+
+def test_wardrobe_permission_needs_explicit_consent():
+    payload = _clarification_payload()
+    payload["route"]["extracted"]["pending_field"] = "wardrobe_read_permission"
+    state = reduce_task_session({}, payload, request="别看我衣柜", fallback_max_results=1)
+    task = TaskExecutionInput(user_id="user", request="继续")
+    assert _wardrobe_blocked(task, state)
+    allowed = task.model_copy(update={"request": "允许读取衣橱"})
+    assert not _wardrobe_blocked(allowed, state)
+    assert _wardrobe_blocked(allowed.model_copy(update={"allow_wardrobe_read": False}), state)
+    assert not _explicit_revert_request("别换回原来的那件")
+    assert not _explicit_revert_request("还是穿黑色吧")
+    assert _explicit_revert_request("换回之前那件")
 
 
 def _clarification_payload() -> dict:

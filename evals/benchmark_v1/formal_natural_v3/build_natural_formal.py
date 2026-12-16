@@ -424,7 +424,7 @@ def _full_message(case: Mapping[str, Any]) -> str:
             "{item}适合我现在的衣柜吗？主要想{use}穿。",
             "这件还没买，看看会不会和我已有的衣服重复。",
             "如果买{item}，我现在的衣服能配它吗？",
-            "购物车里的{item}实用吗？我想拿来{use}。",
+            "购物车里的{item}我还在犹豫，{use}穿得上吗？",
         )
         return templates[number % len(templates)].format(**d)
     templates = (
@@ -456,6 +456,10 @@ def _scenario_context(case: Mapping[str, Any]) -> dict[str, Any]:
         else (14, 0, "下午") if number % 3 == 2
         else (19, 30, "晚上")
     )
+    if "午宴" in str(base):
+        hour, minute, period = 12, 0, "中午"
+    elif base["kind"] in {"concert", "musical"}:
+        hour, minute, period = 19, 30, "晚上"
     event_dt = datetime.combine(
         event_day,
         time(hour, minute),
@@ -486,16 +490,16 @@ def _scenario_context(case: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _context_fixture(case: Mapping[str, Any]) -> dict[str, Any] | None:
+def _context_fixture(case: Mapping[str, Any], *, explicit_context=None, search_status=None) -> dict[str, Any] | None:
     if case["task_type"] != "outfit_recommend":
         return None
-    context = _scenario_context(case)
+    context = explicit_context or _scenario_context(case)
     number = _case_number(case)
     city = str(context["location"]["city"])
     weather = CITY_WEATHER[city]
     event_date = date.fromisoformat(str(context["event_date"]))
-    horizon_days = (event_date - date(2026, 12, 8)).days
-    if horizon_days <= 15:
+    horizon_days = (event_date - date.fromisoformat(context["reference_datetime"][:10])).days
+    if 0 <= horizon_days <= 15:
         weather_result: dict[str, Any] = {
             "status": "available",
             "source": "frozen_benchmark_weather",
@@ -542,6 +546,9 @@ def _context_fixture(case: Mapping[str, Any]) -> dict[str, Any] | None:
         else "no_results" if number % 9 == 0
         else "available"
     )
+    if search_status is not None:
+        event_status = search_status
+        event_research_required = event_status != "not_required"
     event_search: dict[str, Any] = {
         "status": event_status,
         "required": event_research_required,
@@ -604,7 +611,8 @@ def _recommend_opening(case: Mapping[str, Any]) -> str:
         "去{venue}{action}穿什么比较合适？",
         "要去{venue}{action}，衣服怎么搭？",
     )
-    values = timed_values if number % 3 != 0 else untimed_values
+    # Rotate omissions across the three split positions within a block.
+    values = untimed_values if (number-1) % 9 in (0,4,8) else timed_values
     return values[number % len(values)].format(
         time=context["time_expression"],
         city=context["location"]["city"],
@@ -657,7 +665,7 @@ def _disclosure_messages(case: Mapping[str, Any]) -> list[str]:
     if task == "style_advice":
         return [f"平时{d['scene']}穿，别太夸张。"]
     if task == "item_advice":
-        return [f"想穿去{d['scene']}。", f"这件别换掉就行。"]
+        return [f"想穿去{d['scene']}。", "这件别换掉就行。"]
     if task == "wardrobe_compatibility":
         return [f"主要想{d['use']}穿。", "我还没买，先别放进衣柜里。"]
     return [f"先看{d['subject']}吧。", f"我主要想知道{d['detail']}。"]
@@ -699,7 +707,7 @@ def _edge_conflict(case: Mapping[str, Any]) -> str:
         return f"但我不喜欢{d['style']}常见的那些元素，都不用还能搭出这个感觉吗？"
     if task == "item_advice":
         values = (
-            "能按这件的感觉来搭，但别真的把它穿进去吗？",
+            "我喜欢这件的风格，不过今天不想穿它。其他衣服能搭出差不多的感觉吗？",
             "还是以这件为主，不过最后不要用它。",
             "围绕这件搭，但成套里先别放这件。",
         )
@@ -769,7 +777,7 @@ def _resume_message(case: Mapping[str, Any]) -> str:
         "outfit_modify": ("刚才没改完，接着改吧。", "继续改上一套。", "接着来，还是刚才那身。"),
         "style_advice": ("刚才断了，接着搭。", "继续刚才的风格。", "接着说怎么搭。"),
         "item_advice": ("继续搭这件。", "刚才那件接着说。", "接着给我配。"),
-        "wardrobe_compatibility": ("接着看这件值不值得买。", "刚才那件继续。", "继续分析这件。"),
+        "wardrobe_compatibility": ("接着看这件值不值得买。", "刚才那件继续。", "那刚才那件到底值得买吗？"),
         "wardrobe_gap": ("接着盘点吧。", "刚才没说完，继续。", "继续看还缺什么。"),
     }
     values = messages[task]

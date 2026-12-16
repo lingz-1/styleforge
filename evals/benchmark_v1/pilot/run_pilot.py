@@ -16,12 +16,15 @@ for import_root in (ROOT, ROOT / "apps" / "api"):
         sys.path.insert(0, str(import_root))
 
 from evals.benchmark_v1._canonical import content_sha256  # noqa: E402
+from evals.p_outfit_vision import load_visual_attribute_cache
 from evals.benchmark_v1.pilot.api_runtime import ApiPilotExecutor  # noqa: E402
 from evals.benchmark_v1.pilot.runtime import PilotConversationRunner  # noqa: E402
 from evals.benchmark_v1.pilot.oracle_grader import (  # noqa: E402
+    _closet_items,
     reasonable_terminal_outcome_allowed,
 )
 from styleforge.core.config import Settings  # noqa: E402
+from styleforge.services.catalog_attributes import VISIBLE_FIELDS  # noqa: E402
 from styleforge.repositories.database import connect  # noqa: E402
 
 
@@ -99,12 +102,28 @@ def preflight() -> dict[str, Any]:
     }
 
 
+def visual_evidence(case, artifacts, visual):
+    """Project only the seeded closet's visible attributes, without provider metadata."""
+    if not visual:
+        return {}
+    result = {}
+    for item in _closet_items(case, artifacts):
+        if item.get("source") != "polyvore":
+            continue
+        attrs = visual[str(item["dataset_item_id"])]["attributes"]
+        facts = {k: attrs[k] for k in ("colors", "primary_color", "features", "description",
+                 *VISIBLE_FIELDS, "style", "material") if attrs.get(k)}
+        result[item["item_id"]] = facts
+    return result
+
+
 def execute(
     case_ids: list[str],
     *,
     output: Path,
     manifest_path: Path = MANIFEST,
     artifacts_path: Path = ARTIFACTS,
+    vision_cache: Path | None = None,
 ) -> dict[str, Any]:
     settings = Settings.from_env()
     readiness = preflight()
@@ -117,6 +136,12 @@ def execute(
     artifacts = json.loads(artifacts_path.read_text(encoding="utf-8"))
     cases_by_id = {case["case_id"]: case for case in manifest["cases"]}
     selected = case_ids or list(cases_by_id)
+    if not selected or len(selected) != len(set(selected)) or len(cases_by_id) != len(manifest["cases"]):
+        raise ValueError("Empty or duplicate case IDs in selection or manifest")
+    visual = load_visual_attribute_cache(vision_cache) if vision_cache else None
+    readiness["vision_cache_sha256"] = content_sha256(visual) if visual is not None else None
+    readiness["visual_evidence_version"] = "visible_fields_v2" if visual is not None else None
+    readiness["artifacts_content_sha256"] = content_sha256(artifacts)
     unknown = sorted(set(selected) - set(cases_by_id))
     if unknown:
         raise KeyError(f"Unknown pilot case ids: {unknown}")
@@ -127,6 +152,7 @@ def execute(
         executor = ApiPilotExecutor(
             base_dsn=settings.database_dsn,
             artifacts=artifacts,
+            visual_attributes=visual,
         )
         try:
             observed = runner.run(case, executor)
@@ -165,6 +191,15 @@ def execute(
                 ),
                 "termination_reason": observed.termination_reason,
                 "runtime_restarted": observed.runtime_restarted,
+                "visual_items_seeded": executor.visual_items_seeded,
+                "image_vectors_seeded": getattr(executor, "image_vectors_seeded", 0),
+                "context_observations": getattr(executor, "context_observations", []),
+                "visual_evidence": visual_evidence(case, artifacts, visual),
+                "prior_business_history": executor.prior_business_history,
+                "resume_mode": (
+                    "completed_result_replay" if final.get("selected_subgraph") == "completed_task_replay"
+                    else "session_restart"
+                ) if observed.runtime_restarted else None,
                 "restart_log": list(executor.restart_log),
                 "state_observation": observed.state_observation,
                 "turns": [asdict(turn) for turn in observed.turns],
@@ -177,19 +212,20 @@ def execute(
                 "error": str(error),
             }
         results.append(result)
-        partial = _report(manifest, readiness, results)
+        partial = _report(manifest, readiness, results, selected)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(
             json.dumps(partial, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-    return _report(manifest, readiness, results)
+    return partial
 
 
 def _report(
     manifest: dict[str, Any],
     readiness: dict[str, Any],
     results: list[dict[str, Any]],
+    selected: list[str] | None = None,
 ) -> dict[str, Any]:
     completed = [item for item in results if item["execution_status"] == "completed"]
     payload = {
@@ -198,7 +234,8 @@ def _report(
         "status": "observational_pilot_not_formal_evidence",
         "manifest_sha256": manifest["sha256"],
         "preflight": readiness,
-        "selected_case_count": len(results),
+        "selected_case_ids": selected or [row["case_id"] for row in results],
+        "selected_case_count": len(selected or results),
         "completed_case_count": len(completed),
         "execution_error_count": sum(
             item.get("execution_status") == "error" for item in results
@@ -233,6 +270,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=DEFAULT_REPORT)
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     parser.add_argument("--artifacts", type=Path, default=ARTIFACTS)
+    parser.add_argument("--vision-cache", type=Path)
     args = parser.parse_args()
     if not args.execute:
         print(json.dumps(preflight(), ensure_ascii=False, indent=2))
@@ -242,6 +280,7 @@ def main() -> int:
         output=args.output,
         manifest_path=args.manifest,
         artifacts_path=args.artifacts,
+        vision_cache=args.vision_cache,
     )
     print(json.dumps({
         "output": str(args.output),

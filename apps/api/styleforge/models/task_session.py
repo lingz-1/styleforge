@@ -45,6 +45,7 @@ class TaskSessionState(BaseModel):
     evidence_refs: list[str] = Field(default_factory=list)
     output_contract: dict[str, Any] = Field(default_factory=dict)
     anchor_item_ids: list[str] = Field(default_factory=list)
+    recent_item_looks: list[list[str]] = Field(default_factory=list)
     current_outfit_id: str = ""
     current_item_ids: list[str] = Field(default_factory=list)
     current_candidates: list[dict[str, Any]] = Field(default_factory=list)
@@ -111,6 +112,8 @@ def reduce_task_session(
     *,
     request: str,
     fallback_max_results: int,
+    selected_item_id: str = "",
+    candidate_input: Mapping[str, Any] | None = None,
 ) -> TaskSessionState:
     """Reduce one completed API turn into the next authoritative task state."""
     previous = task_session_from_context(context)
@@ -182,7 +185,9 @@ def reduce_task_session(
     ]
     anchor_item_ids: list[str] = []
     anchor = result.get("anchor_item") if isinstance(result, Mapping) else None
-    if isinstance(anchor, Mapping) and anchor.get("item_id"):
+    if task_type == "item_advice" and selected_item_id:
+        anchor_item_ids = [selected_item_id]
+    elif isinstance(anchor, Mapping) and anchor.get("item_id"):
         anchor_item_ids = [str(anchor["item_id"])]
     elif continues_previous and previous:
         anchor_item_ids = list(previous.anchor_item_ids)
@@ -190,6 +195,14 @@ def reduce_task_session(
         (context or {}).get("current_outfit_id")
         or (previous.current_outfit_id if continues_previous and previous else "")
     )
+    recent_looks: list[list[str]] = []
+    if task_type == "item_advice" and anchor_item_ids:
+        if previous and previous.task_type == task_type and previous.anchor_item_ids == anchor_item_ids:
+            recent_looks.extend(previous.recent_item_looks)
+        for row in result.get("sample_outfits") or []:
+            ids = sorted(set(row.get("item_ids") or []))
+            if anchor_item_ids[0] in ids:
+                recent_looks = [look for look in recent_looks if look != ids] + [ids]
     current_item_ids = list(
         (context or {}).get("current_item_ids")
         or (previous.current_item_ids if continues_previous and previous else [])
@@ -220,6 +233,8 @@ def reduce_task_session(
         })
         adjustment_ledger = adjustment_ledger[-20:]
     candidate_item = result.get("candidate_item") if isinstance(result, Mapping) else None
+    if task_type == "wardrobe_compatibility" and candidate_input:
+        candidate_item = dict(candidate_input)
     if not isinstance(candidate_item, Mapping):
         candidate_item = (context or {}).get("candidate_item")
     if not isinstance(candidate_item, Mapping) and continues_previous and previous:
@@ -254,6 +269,7 @@ def reduce_task_session(
             "allowed_status": status,
         },
         anchor_item_ids=list(dict.fromkeys(anchor_item_ids)),
+        recent_item_looks=recent_looks[-6:],
         current_outfit_id=current_outfit_id,
         current_item_ids=list(dict.fromkeys(str(value) for value in current_item_ids if value)),
         current_candidates=[dict(value) for value in current_candidates if isinstance(value, Mapping)],

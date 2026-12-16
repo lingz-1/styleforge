@@ -1,5 +1,4 @@
 from styleforge.services.delivery_policy import (
-    MODIFY_DEGRADED_DELIVERY_DIMENSION_FLOORS,
     classify_outfit_delivery,
 )
 
@@ -20,7 +19,7 @@ def test_constraint_safe_candidate_can_be_delivered_below_strict_quality() -> No
     assert decision.deliverable is True
 
 
-def test_degraded_candidate_below_core_dimension_floor_is_blocked() -> None:
+def test_low_dimension_does_not_block_delivery() -> None:
     decision = classify_outfit_delivery(
         acceptance_status="DEGRADED_ACCEPTED",
         hard_valid=True,
@@ -33,11 +32,10 @@ def test_degraded_candidate_below_core_dimension_floor_is_blocked() -> None:
         },
     )
 
-    assert decision.deliverable is False
-    assert "request_specificity=5<6" in decision.reason
+    assert decision.deliverable is True
 
 
-def test_modify_candidate_uses_task_specific_degraded_floor() -> None:
+def test_modify_scores_are_advisory() -> None:
     decision = classify_outfit_delivery(
         acceptance_status="DEGRADED_ACCEPTED",
         hard_valid=True,
@@ -48,17 +46,17 @@ def test_modify_candidate_uses_task_specific_degraded_floor() -> None:
             "outfit_coordination": 5,
             "wearability": 5,
         },
-        dimension_floors=MODIFY_DEGRADED_DELIVERY_DIMENSION_FLOORS,
     )
 
     assert decision.deliverable is True
     assert decision.tier == "degraded_usable"
 
 
-def test_hard_invalid_or_too_weak_candidate_is_blocked() -> None:
+def test_only_hard_invalid_or_unknown_status_is_blocked() -> None:
     assert classify_outfit_delivery(
         acceptance_status="DEGRADED_ACCEPTED", hard_valid=False, score=80,
     ).deliverable is False
     assert classify_outfit_delivery(
-        acceptance_status="DEGRADED_ACCEPTED", hard_valid=True, score=44.99,
-    ).deliverable is False
+        acceptance_status="DEGRADED_ACCEPTED", hard_valid=True, score=0,
+    ).deliverable is True
+    assert classify_outfit_delivery(acceptance_status="UNKNOWN", hard_valid=True).deliverable is False

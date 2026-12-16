@@ -84,8 +84,9 @@ def test_repair_does_not_spend_last_call_needed_for_review():
 
 @pytest.mark.parametrize("budget", [3, 4])
 def test_directive_repair_requires_whole_revision_transaction(budget):
-    reviews = _reviews(True, True, True)
-    reviews["reviews"][2]["dimension_scores"]["wearability"] = 6
+    # A vetoed approval requires directive repair. Low scores alone are advisory.
+    reviews = _reviews(True, True, True, item_sets=FIRST_SETS[:3])
+    reviews["reviews"][2]["intent_checks"][0].update(status="contradicted", evidence="鞋履与场合要求冲突")
     script = [turn(FIRST_SETS[:3]), reviews]
     if budget == 4:
         script.extend([
@@ -103,10 +104,10 @@ def test_directive_repair_requires_whole_revision_transaction(budget):
 
 
 def test_existing_actionable_candidate_avoids_unnecessary_directive_call():
-    reviews = _reviews(True, True, False, True, True, True)
+    reviews = _reviews(True, True, False, True, True, True, item_sets=FIRST_SETS)
     reviews["reviews"][2]["revision_directive"] = deepcopy(repair_payload()["repairs"][0]["revision_directive"])
     for row in reviews["reviews"][3:]:
-        row["dimension_scores"]["wearability"] = 6
+        row["intent_checks"][0].update(status="contradicted", evidence="鞋履与场合要求冲突")
     replacement = ["top-3", "bottom-3", "shoe-1"]
     llm = FakeLlm([turn(FIRST_SETS), reviews, turn([replacement]), _reviews(*([True] * 7))])
     harness = StyleForgeHarness(llm=llm, environment=_environment(), instructions_root=_INSTRUCTIONS,

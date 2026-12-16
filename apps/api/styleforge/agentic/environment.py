@@ -91,6 +91,7 @@ def _item_snapshot_from_row(row: Any) -> ItemSnapshot:
         features=list(facts.features),
         feature_sources=facts.feature_sources,
         visual_description=facts.visual_description,
+        color_conflict=facts.color_conflict,
         structure=structure_for(row["item_type"] or ""),
     )
 
@@ -119,6 +120,7 @@ def _item_snapshot_from_catalog(
         features=list(item.features),
         feature_sources=feature_sources(item),
         visual_description=getattr(item, "visual_description", ""),
+        color_conflict=getattr(item, "color_conflict", False),
         structure=structure_for(item.item_type or ""),
     )
 

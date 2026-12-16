@@ -143,6 +143,7 @@ class AgentCallResult:
     tool_uses: list[ToolUseBlock] = field(default_factory=list)
     tool_use: ToolUseBlock | None = None
     protocol_error: str | None = None
+    missing_tool_call: bool = False
     error_code: str | None = None
     retryable: bool = False
     trace: dict[str, Any] = field(default_factory=dict)
@@ -485,6 +486,12 @@ class AgentRuntime:
                     )
                 if parse_error is None:
                     parse_error = _required_intent_error(decision, tool_blocks, state)
+        except AgentBudgetExceeded as error:
+            return observed(AgentCallResult(
+                protocol_error=str(error),
+                error_code=ErrorCode.AGENT_BUDGET_EXHAUSTED.value,
+                retryable=False,
+            ))
         except LlmUnavailable as error:
             # A transient provider failure (network blip, overload) is not a
             # logic error in the Agent: report it as a recoverable protocol
@@ -546,6 +553,7 @@ class AgentRuntime:
                     label = f"{min_calls}..{max_calls}"
                 return observed(
                     AgentCallResult(
+                        missing_tool_call=count == 0 and min_calls > 0,
                         protocol_error=_tool_count_observation(
                             agent,
                             getattr(decision, "control", None),
@@ -667,6 +675,15 @@ class AgentRuntime:
             and (not state.get("stylist_has_built") or bool(state.get("gate_feedback")))
             else "auto"
         )
+        if agent == "research" and bundle.tools:
+            grounding = state.get("grounding_context") or {}
+            if grounding.get("decision") == "search_first":
+                missing = required_searchable_kinds(
+                    grounding.get("missing"), self.runtime_capabilities
+                ) - set(state.get("grounding_attempted_kinds") or [])
+                if missing:
+                    tool_choice = "required"
+                    user_message += "\n仍需实际查询：" + "、".join(sorted(missing))
         decision_text, tool_blocks, _ = self.llm.chat_tools(
             system=bundle.system_text,
             user=user_message,

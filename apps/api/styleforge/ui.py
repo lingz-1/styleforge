@@ -220,10 +220,14 @@ def _render_recommendations(payload: dict[str, Any]) -> None:
         if not isinstance(recommendation, dict):
             st.warning(str(recommendation))
             continue
-        title = f"方案 {rank} · {recommendation.get('score', 0):.1f} 分"
+        score = recommendation.get("score")
+        rated = isinstance(score, (int, float)) and recommendation.get("score_source") not in {"unscored", "neutral_fallback"}
+        title = f"方案 {rank} · " + (f"参考分 {score:.1f} / 100" if rated else "暂无评分")
         if recommendation.get("outfit_id") == preferred_id:
             title = f"⭐ {title}（首选）"
         st.subheader(title)
+        if recommendation.get("degraded_reason"):
+            st.caption(recommendation["degraded_reason"])
         item_ids = recommendation.get("item_ids", [])
         items = recommendation.get("items", [])
         if items:

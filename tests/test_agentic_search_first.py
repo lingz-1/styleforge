@@ -325,6 +325,38 @@ def test_research_subgraph_drains_batched_tools_before_next_model_turn() -> None
     assert llm.call_count == 3
 
 
+def test_exhausted_budget_is_not_retried_as_provider_outage():
+    runtime = _runtime(FakeLlm([]), capabilities=frozenset({"web_search"}))
+    runtime.max_model_calls = runtime.model_calls = 1
+    out = build_research_subgraph(runtime).invoke(_search_first_state())
+    assert out["handoff_result"].status == "PROTOCOL_ERROR"
+    assert runtime.protocol_errors_by_code == {"AGENT_BUDGET_EXHAUSTED": 1}
+    assert runtime.retryable_protocol_errors == 0
+
+
+def test_step_limit_cannot_bypass_required_search():
+    graph = build_research_subgraph(_runtime(FakeLlm([]), capabilities=frozenset({"web_search"})))
+    out = graph.invoke(_search_first_state(trajectory_step_count=4))
+    assert out["handoff_result"].status == "PROTOCOL_ERROR"
+
+
+def test_empty_continue_cannot_bypass_required_search():
+    llm = FakeLlm([{"decision_summary": "继续", "control": "CONTINUE"}] * 2)
+    graph = build_research_subgraph(_runtime(llm, capabilities=frozenset({"web_search"})))
+    out = graph.invoke(_search_first_state())
+    assert out["handoff_result"].status == "PROTOCOL_ERROR"
+    assert not out.get("research_evidence")
+
+
+def test_empty_continue_with_ready_context_records_uncertainty():
+    llm = FakeLlm([{"decision_summary": "继续", "control": "CONTINUE"}] * 2)
+    graph = build_research_subgraph(_runtime(llm, capabilities=frozenset({"web_search"})))
+    out = graph.invoke(_search_first_state(grounding_context={"decision": "ready", "missing": []}))
+    assert out["handoff_result"].status == "COMPLETED"
+    assert out["research_evidence"].uncertainties
+    assert not out["research_evidence"].sources
+
+
 def test_research_subgraph_failed_tool_not_attempted() -> None:
     # An unregistered tool fails execution (status=error) → not attempted →
     # the gate still refuses RESEARCH_COMPLETE; 6 consecutive protocol errors

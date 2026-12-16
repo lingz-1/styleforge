@@ -1,5 +1,13 @@
 [
   {
+    "id": "style-fan-support",
+    "kind": "style",
+    "path": "styles/fan_support.md",
+    "title": "演唱会与粉丝活动应援穿搭",
+    "aliases": ["演唱会应援穿搭", "应援穿搭", "粉丝活动穿搭", "应援造型"],
+    "preferred_item_types": ["top", "pants", "outwear", "shoes"]
+  },
+  {
     "id": "style-american-vintage",
     "kind": "style",
     "path": "styles/american_vintage.md",

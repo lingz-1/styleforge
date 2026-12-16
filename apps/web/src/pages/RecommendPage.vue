@@ -62,7 +62,7 @@
             <div v-if="message.role === 'user'" class="chat-bubble user">{{ message.content }}</div>
             <template v-else>
               <div class="chat-bubble assistant" :class="{ failed: message.failed }">
-                <span v-if="message.failed" class="failed-tag">执行失败</span>{{ message.content }}
+                <span v-if="message.failed" class="failed-tag">执行失败</span>{{ !message.failed && message.payload?.task_type === 'wardrobe_gap' && message.payload?.result?.status === 'completed' ? gapSummary(message.payload.result) : message.content }}
               </div>
               <small v-if="message.durationMs !== null && message.durationMs !== undefined" class="turn-duration">
                 用时 {{ formatElapsedDuration(message.durationMs) }}
@@ -167,6 +167,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import WeatherCard from '../components/WeatherCard.vue'
 import TaskResultView from '../components/TaskResultView.vue'
+import { gapSummary } from '../components/customerText.js'
 import { createChatSession, listChatSessions, deleteChatSession, getWardrobe, imageUrl } from '../services/api'
 import { formatElapsedDuration, requestedResultCount } from '../services/recommendation-request'
 import { useRecommendationStore } from '../stores/recommendation'

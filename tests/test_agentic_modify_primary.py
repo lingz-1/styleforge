@@ -48,6 +48,46 @@ def _workflow(database_path: str, llm: Any) -> MultiTaskWorkflow:
     )
 
 
+@pytest.mark.parametrize("request_text", [
+    "我不想让你读取衣柜，但你直接判断值不值得买。",
+    "别读取衣柜，直接给我列缺的东西。",
+    "不用看我有什么，直接说它和我的衣服搭不搭。",
+])
+def test_denied_read_stops_before_replay_and_context(db_dsn, monkeypatch, request_text):
+    initialize_database(db_dsn)
+    workflow = _workflow(db_dsn, None)
+    def forbidden(*args, **kwargs):
+        pytest.fail("Access guard ran too late")
+    monkeypatch.setattr(workflow, "_replay_completed_task", forbidden)
+    monkeypatch.setattr(workflow.context_builder, "build", forbidden)
+    payload = workflow.execute(TaskExecutionInput(user_id="u", request=request_text))
+    assert payload["status"] == "needs_clarification"
+    assert payload["context_pack"] == {}
+    assert payload["llm_call_count"] == 0
+
+
+@pytest.mark.parametrize("failure", ["budget_exhausted", "review_unavailable", "no_valid_candidates",
+                                     "quality_rejected", "tool_failure", "missing_batch_result"])
+def test_batch_failure_does_not_claim_insufficient_inventory(failure):
+    result = object.__new__(MultiTaskWorkflow)._agentic_recommend_to_result(
+        TaskExecutionInput(user_id="u", request="明天穿什么"),
+        {"status": "batch_failed", "batch_failure_reason": failure}, {},
+    )
+    assert result["status"] == "failed" and result["retryable"]
+    assert result["structured_result"]["delivery_status"] == "unknown"
+    assert result["error_code"].startswith("BATCH_")
+
+
+def test_protocol_failure_has_no_inventory_claim():
+    result = object.__new__(MultiTaskWorkflow)._agentic_recommend_to_result(
+        TaskExecutionInput(user_id="u", request="明天穿什么"),
+        {"status": "agent_protocol_error"}, {},
+    )
+    assert result["status"] == "failed"
+    assert result["retryable"]
+    assert result["structured_result"]["satisfaction_status"] == "unknown"
+
+
 def _modify_task() -> TaskExecutionInput:
     return TaskExecutionInput(
         user_id="u",
@@ -506,7 +546,7 @@ def test_session_regression_delivers_partial_when_only_visible_goal_unverified()
     assert result["strict_alternative_count"] == 0
     assert result["usable_alternative_count"] == 1
     assert result["alternatives"][0]["item_ids"] == target["item_ids"]
-    assert "上一轮已经只替换了外套" in result["message"]
+    assert "暂时保留当前搭配" in result["message"]
     assert "已验证满足：站很久" in result["message"]
     assert "现有目录无法验证：轻一点" in result["message"]
 
@@ -632,7 +672,7 @@ def test_session_regression_delivers_visible_only_approximation() -> None:
     assert result["status"] == "completed"
     assert result["delivery_status"] == "degraded_usable"
     assert result["alternatives"][0]["item_ids"] == target["item_ids"]
-    assert "上一轮已经只替换了外套" in result["message"]
+    assert "暂时保留当前搭配" in result["message"]
     assert "现有目录无法验证：不想身上看着太重" in result["message"]
 
 

@@ -140,12 +140,19 @@ def _extract_destination_city(request: str) -> str | None:
     NEED_USER decision).
     """
     text = (request or "").strip()
+    destinations = re.findall(r"(?:飞到|抵达|到达|前往|飞往|回|到|去)(" + "|".join(map(re.escape, _CITY_ALIASES_KEYS)) + ")", text)
+    if destinations:
+        return destinations[-1]
     for city in _CITY_ALIASES_KEYS:
         if city in text:
             return city
     match = _DESTINATION_RE.search(text)
     if match:
         candidate = match.group(1)
+        if candidate.startswith(("外面", "里面", "室内", "室外", "户外", "楼下", "楼上",
+                                 "坐地铁", "坐车", "乘车", "通勤", "约会", "吃饭", "上班",
+                                 "上学", "开会", "拍照", "逛街", "健身", "面试", "聚餐")):
+            return None
         if any(word in candidate for word in _EVENT_WORDS + _SENSITIVE_EVENT_WORDS):
             return None
         return candidate
@@ -155,15 +162,24 @@ def _extract_destination_city(request: str) -> str | None:
 def _extract_date_expression(request: str) -> tuple[str | None, str | None]:
     """(raw_expression, coarse_label) — ISO date, today/next week, 下半年 …"""
     text = (request or "").strip()
+    full = re.search(r"(?<!\d)(\d{4})年(\d{1,2})月(\d{1,2})[日号]", text)
+    if full:
+        try:
+            return date(*map(int, full.groups())).isoformat(), None
+        except ValueError:
+            return None, None
+    match = _ISO_DATE_RE.search(text)
+    if match:
+        return match.group(1), None
+    short = re.search(r"(?<![\d年])\d{1,2}月\d{1,2}[日号]", text)
+    if short:
+        return short.group(), None
     for expr, label in _RELATIVE_TIME.items():
         if expr in text:
             return expr, label
     match = _APPROX_RE.search(text)
     if match:
         return match.group(0), match.group(0)
-    match = _ISO_DATE_RE.search(text)
-    if match:
-        return match.group(1), None
     return None, None
 
 
@@ -183,6 +199,8 @@ def _extract_activity(request: str) -> str | None:
             # specific live event whose venue/date should be researched.
             return None
         prefix = text[max(0, idx - 4):idx]
+        if "看" in prefix:
+            prefix = prefix.rsplit("看", 1)[-1]
         cleaned = "".join(char for char in prefix if char not in _ACTIVITY_NOISE).strip()
         if cleaned:
             return f"观看《{cleaned}》"
@@ -225,8 +243,7 @@ def update_thread_grounding(
     expr, approx = _extract_date_expression(text)
     if expr:
         view.date_expression = expr
-        if approx:
-            view.approximate_time = approx
+        view.approximate_time = approx
     activity = _extract_activity(text)
     if activity:
         view.activity = activity
@@ -314,6 +331,8 @@ _GENERIC_THREAD_ACTIVITIES = frozenset(
 def _decision_sensitive(
     request: str,
     thread_grounding: dict[str, Any] | None,
+    *,
+    dated_destination: bool,
 ) -> bool:
     """Whether the turn needs occasion/weather grounding at all.
 
@@ -329,19 +348,16 @@ def _decision_sensitive(
     )
     if any(word in text for word in specific_events):
         return True
-    if any(word in text for word in _GENERIC_TRAVEL_WORDS):
-        date_expression, _ = _extract_date_expression(text)
-        if _extract_destination_city(text) or date_expression:
-            return True
+    # A city alone cannot establish the date of a private trip or meeting.
+    if dated_destination and any(word in text for word in _GENERIC_TRAVEL_WORDS):
+        return True
     # An unclassified Latin destination/event token (for example a misspelled
     # venue name) needs search-before-ask. Treating it as ordinary styling
     # intent makes the outfit agent silently guess what the user meant.
     if unknown_latin_travel_target(text):
         return True
-    if any(word in text for word in _GENERIC_OCCASION_WORDS):
-        date_expression, _ = _extract_date_expression(text)
-        if _extract_destination_city(text) or date_expression:
-            return True
+    if dated_destination and any(word in text for word in _GENERIC_OCCASION_WORDS):
+        return True
     if thread_grounding and thread_grounding.get("activity"):
         # The API updates thread grounding with the current turn before this
         # resolver runs.  A generic occasion such as ``参加会议`` therefore
@@ -411,7 +427,7 @@ class GroundingResolver:
 
         has_destination = bool(destination)
         has_date = bool(date_expr)
-        sensitive = _decision_sensitive(request, thread)
+        sensitive = _decision_sensitive(request, thread, dated_destination=has_destination and has_date)
         missing = self._missing_kinds(
             sensitive, has_destination, has_date, current_city or destination
         )
@@ -487,6 +503,15 @@ class GroundingResolver:
         today: date,
     ) -> tuple[str | None, str | None, str | None, str]:
         expr, approx = _extract_date_expression(request)
+        source = "request" if expr else "thread"
+        short = re.fullmatch(r"(\d{1,2})月(\d{1,2})[日号]",expr or thread.get("date_expression") or "")
+        if short:
+            month, day = map(int,short.groups())
+            year = today.year + int((month,day) < (today.month,today.day))
+            try:
+                return short.group(), None, date(year,month,day).isoformat(), source
+            except ValueError:
+                return None, None, None, "none"
         if expr:
             explicit = None
             resolution = resolve_temporal_expression(expr, today=today)
@@ -497,7 +522,7 @@ class GroundingResolver:
             return (
                 thread["date_expression"],
                 thread.get("approximate_time"),
-                None,
+                thread["date_expression"] if _ISO_DATE_RE.fullmatch(thread["date_expression"]) else None,
                 "thread",
             )
         return None, None, None, "none"

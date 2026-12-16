@@ -54,6 +54,18 @@ def _reviews(scores=(6, 9, 8), order=(2, 3, 1)):
                         for i, score in enumerate(scores, 1)], "preference_order": list(order)}
 
 
+def test_review_does_not_publish_conflicting_colors_or_rewrite_details():
+    payload = _reviews()
+    for row in payload["reviews"]:
+        row.update(evidence_summary="连衣裙与白鞋，黑色鞋带呼应。", feedback="白色运动鞋配白包。")
+    runtime, _, state, agent1, shipped = _setup([payload])
+    result = review_item_advice(runtime, state, agent1, shipped)["extension_result"]["result"]
+    for row in result["sample_outfits"]:
+        assert "白鞋" not in row["reasoning"]
+        assert "黑色鞋带" in row["review_evidence"]
+        assert "白色运动鞋" not in row["review_feedback"]
+
+
 def test_item_review_scores_and_sorts_without_generator_claims():
     runtime, llm, state, agent1, shipped = _setup([_reviews()])
     result = review_item_advice(runtime, state, agent1, shipped)["extension_result"]["result"]

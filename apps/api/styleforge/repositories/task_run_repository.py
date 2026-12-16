@@ -22,16 +22,17 @@ def start_task_run(
     task_type: TaskType,
     request: str,
     idempotency_key: str = "",
+    request_fingerprint: str = "",
 ) -> str:
     run_id = str(uuid.uuid4())
     connection.execute(
         """
         INSERT INTO task_runs(
-            run_id, user_id, task_type, request, idempotency_key, status, created_at
+            run_id, user_id, task_type, request, idempotency_key, request_fingerprint, status, created_at
         )
-        VALUES (%s, %s, %s, %s, %s, 'running', %s)
+        VALUES (%s, %s, %s, %s, %s, %s, 'running', %s)
         """,
-        (run_id, user_id, task_type.value, request, idempotency_key, _now()),
+        (run_id, user_id, task_type.value, request, idempotency_key, request_fingerprint, _now()),
     )
     return run_id
 
@@ -126,12 +127,15 @@ def find_task_run_by_idempotency(
     if not idempotency_key:
         return None
     row = connection.execute(
-        "SELECT run_id FROM task_runs WHERE user_id = %s AND idempotency_key = %s",
+        "SELECT run_id, request_fingerprint FROM task_runs WHERE user_id = %s AND idempotency_key = %s",
         (user_id, idempotency_key),
     ).fetchone()
     if row is None:
         return None
-    return get_task_run(connection, user_id=user_id, run_id=row["run_id"])
+    stored = get_task_run(connection, user_id=user_id, run_id=row["run_id"])
+    if stored is not None:
+        stored["request_fingerprint"] = row["request_fingerprint"]
+    return stored
 
 
 def save_task_response(
