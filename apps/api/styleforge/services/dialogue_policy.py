@@ -98,14 +98,55 @@ _MODIFICATION_MARKERS = (
 )
 
 
+_CHANGE_AS_BURDEN = re.compile(
+    r"(?:不想|不要|别|不必|不用|不希望|省得|懒得)"
+    r"(?:老|总是|经常|一直|反复|来回|再)?"
+    r"(?:换|更换|替换)(?:衣服|装|穿|穿搭|搭配|造型(?:[一二两三四五六七八九十\d]+套)?|套)?"
+)
+
+
+def _strip_change_preferences(text: str) -> str:
+    """Remove wishes not to change outfits before looking for edit verbs.
+
+    The verb "换" inside "不想老换衣服" expresses a preference, not an
+    instruction to edit an existing look. Removing only the complete
+    preference phrase preserves a real edit in a mixed request such as
+    "不想换鞋，只想换上衣".
+    """
+    return _CHANGE_AS_BURDEN.sub("", text)
+
+
+def is_anchor_keep_instruction(request: str) -> bool:
+    """Recognize confirmation of the current anchor, not a request to edit it.
+
+    In particular, the negative form "别换掉" contains the edit marker "换".
+    Matching the complete intent prevents that substring from switching an
+    active item-advice task into an outfit redesign.
+    """
+    text = _compact_request(request)
+    if not text or len(text) > 48:
+        return False
+    subject = r"(?:这|那)(?:件|双|条|个|款)"
+    keep = (
+        rf"(?:(?:就|还是|只|只要)?(?:保留|留着|留下|用|选|围绕){subject}|"
+        rf"{subject}(?:就|还是)?(?:保留|留着|留下|用|选|"
+        rf"(?:别|不要|不用)(?:换掉?|替换|改掉?)|不动|不改))"
+        rf"(?:就行|就好|就可以|可以|吧|了)*"
+    )
+    return bool(re.fullmatch(keep, text))
+
+
 def is_targeted_outfit_modification(request: str) -> bool:
     """Whether the user is asking to edit an existing outfit rather than redraw."""
     text = _compact_request(request)
     if not text or is_regenerate_outfit_request(request):
         return False
+    if is_explicit_task_resume(request) or is_anchor_keep_instruction(request):
+        return False
     if re.search(r"(?:重新开始|另起(?:一个)?任务|换一个任务|换个话题)", text):
         return False
-    return any(marker in text for marker in _MODIFICATION_MARKERS)
+    edit_text = _strip_change_preferences(text)
+    return any(marker in edit_text for marker in _MODIFICATION_MARKERS)
 
 
 def is_active_task_continuation(

@@ -491,6 +491,7 @@ def _resume_route(
     current = route.extracted
     merged = deepcopy(previous_extracted)
     pending_clarification = bool(task_state and task_state.phase is TaskPhase.NEED_USER)
+    explicit_resume = is_explicit_task_resume(request)
     current_conflict_codes = {
         str(row.get("code") or "")
         for row in current.get("semantic_metadata_warnings") or []
@@ -505,9 +506,10 @@ def _resume_route(
         "compatibility_without_inventory_conflict",
         "explicit_footwear_authority_conflict",
     }))
-    if pending_clarification:
-        # These fields describe the question already answered by this turn.
-        # Keeping them would make the resumed task ask the same question again.
+    # These fields describe a question already answered by this turn. A bare
+    # "continue editing the previous outfit" is also an explicit request to
+    # resume, not a fresh reason to block on the router's clarification.
+    if pending_clarification or explicit_resume:
         merged.pop("needs_clarification", None)
         merged.pop("clarification_question", None)
     list_fields = (
@@ -543,7 +545,7 @@ def _resume_route(
         "target_slot", "retrieval_query", "item_reference",
         "needs_clarification", "clarification_question",
     ):
-        if pending_clarification and field in {
+        if (pending_clarification or explicit_resume) and field in {
             "needs_clarification", "clarification_question",
         } and not has_new_deterministic_conflict:
             continue
@@ -997,8 +999,15 @@ class MultiTaskWorkflow:
             )
         )
         resume_task_type: TaskType | None = None
-        if (
+        requested_value = getattr(
+            task_input.requested_task_type, "value", task_input.requested_task_type
+        )
+        requested_matches_active = bool(
             task_input.requested_task_type is None
+            or str(requested_value) == active_task_type
+        )
+        if (
+            requested_matches_active
             and active_task_type
             and resume_signal
         ):
@@ -3811,28 +3820,33 @@ class MultiTaskWorkflow:
             if isinstance(candidate, dict) and candidate.get("outfit_id")
         ]
         by_id = {row["outfit_id"]: row for row in candidates}
+        active_id = str(
+            (state.current_outfit_id if state else "")
+            or session.get("current_outfit_id") or ""
+        )
+        active_item_ids = list(
+            (state.current_item_ids if state else [])
+            or session.get("current_item_ids") or []
+        )
 
         def one(outfit_id: str, item_ids: list[str] | None = None) -> list[dict[str, Any]]:
             known = by_id.get(outfit_id)
+            resolved_item_ids = list(known["item_ids"]) if known else []
+            if not resolved_item_ids and outfit_id == active_id:
+                resolved_item_ids = active_item_ids
+            if not resolved_item_ids:
+                resolved_item_ids = list(item_ids or [])
             return [{
                 "outfit_id": outfit_id,
-                "item_ids": list(known["item_ids"] if known else item_ids or []),
+                "item_ids": resolved_item_ids,
             }]
 
         if task_input.current_outfit_id:
             return one(task_input.current_outfit_id, list(task_input.current_item_ids))
         if _targets_all_current_candidates(task_input.request) and candidates:
             return candidates
-        active_id = str(
-            (state.current_outfit_id if state else "")
-            or session.get("current_outfit_id") or ""
-        )
         if active_id:
-            return one(
-                active_id,
-                list(task_input.current_item_ids)
-                or list((state.current_item_ids if state else session.get("current_item_ids") or [])),
-            )
+            return one(active_id, list(task_input.current_item_ids))
         if candidates:
             return [candidates[0]]
         if task_input.current_item_ids:

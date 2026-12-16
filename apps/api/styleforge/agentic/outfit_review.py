@@ -26,6 +26,7 @@ from styleforge.services.requirement_evidence import (
     CandidateEvidenceMatrix,
     build_candidate_evidence_matrix,
 )
+from styleforge.services.outfit_delivery import review_text_has_functional_caveat
 
 
 class ReviewFactCheck(BaseModel):
@@ -903,6 +904,19 @@ class BatchOutfitReviewer:
             result = self._neutral_degraded_review("；".join(errors)) if errors else review.as_review_result()
             if constraint_errors:
                 result = result.model_copy(update={"approved": False, "issues": [*result.issues, *constraint_errors]})
+            if (
+                result.approved
+                and review_text_has_functional_caveat(
+                    [review.feedback, review.evidence_summary, *review.issues]
+                )
+            ):
+                result = result.model_copy(update={
+                    "approved": False,
+                    "issues": [
+                        *result.issues,
+                        "审校反馈指出功能或证据风险，不能标记为严格通过",
+                    ],
+                })
             unknown_indices = {c.requirement_index for c in review.intent_checks or [] if c.status == "unknown"}
             product_unknowns = {row.requirement_index for row in evidence_matrix.rows
                                 if row.status == "unknown" and row.evidence_basis == "product_verification"}
