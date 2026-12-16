@@ -1,12 +1,12 @@
-"""Multi-outfit modification: an OUTFIT_MODIFY without an explicit outfit choice
-applies to every recent recommendation candidate ("modify all three").
+"""Multi-outfit modification by server-owned outfit IDs.
 
-When ``current_outfit_id`` is empty the session context may carry the whole
-recommendation batch (``current_candidates``); ``_agentic_targets`` expands it
-into one target per candidate, each runs its own ``StyleForgeHarness.invoke``
-over that snapshot as ``base_draft``, and the batch of outcomes is wrapped into
-a single OutfitModifyResult with one alternative per success. An explicit
-``current_outfit_id`` keeps Stage 4's single-outfit path.
+An explicit ``current_outfit_id`` selects one outfit. Without an explicit ID,
+the active/current outfit is the default; every candidate is modified only
+when the user explicitly asks for all outfits (for example "三套都改").
+Each selected candidate runs its own ``StyleForgeHarness.invoke`` over that
+snapshot, and the batch of outcomes is wrapped into one OutfitModifyResult.
+Delivered alternatives receive fresh server-generated IDs, while
+``source_outfit_id`` keeps the link to the outfit that was modified.
 
 Tests here either exercise the pure ``_agentic_targets`` wrapper or drive the
 harness with a scripted ``FakeLlm``.
@@ -57,10 +57,10 @@ def _workflow(database_path: str, llm: Any | None) -> MultiTaskWorkflow:
 
 
 def _no_outfit_task() -> TaskExecutionInput:
-    # No explicit outfit choice: the whole recommendation batch is the target.
+    # No explicit ID, but the request explicitly selects the whole batch.
     return TaskExecutionInput(
         user_id="u",
-        request="太正式了,休闲一点",
+        request="三套都改休闲一点",
         current_outfit_id="",
         current_item_ids=[],
     )
@@ -128,6 +128,25 @@ def test_targets_session_candidates_expand(db_dsn: str) -> None:
     assert targets[2]["outfit_id"] == "c"
 
 
+def test_targets_default_to_active_candidate_without_modify_all_request(db_dsn: str) -> None:
+    workflow = _workflow(db_dsn, None)
+    session = {
+        "current_outfit_id": "a",
+        "current_item_ids": ["x", "y"],
+        "current_candidates": _targets(("a", ["x", "y"]), ("b", ["z", "w"])),
+    }
+    task = TaskExecutionInput(
+        user_id="u",
+        request="休闲一点",
+        current_outfit_id="",
+        current_item_ids=[],
+    )
+
+    assert workflow._agentic_targets(task, session) == [
+        {"outfit_id": "a", "item_ids": ["x", "y"]}
+    ]
+
+
 def test_targets_single_candidate_degrades(db_dsn: str) -> None:
     workflow = _workflow(db_dsn, None)
     targets = workflow._agentic_targets(
@@ -142,9 +161,7 @@ def test_targets_no_session_degrades_to_empty(db_dsn: str) -> None:
     workflow = _workflow(db_dsn, None)
     targets = workflow._agentic_targets(_no_outfit_task(), None)
 
-    assert len(targets) == 1
-    assert targets[0]["outfit_id"] == ""
-    assert targets[0]["item_ids"] == []
+    assert targets == []
 
 
 # ── outfit_context_from_payload keeps the full batch (pure) ──────────
@@ -273,8 +290,11 @@ def test_execute_multi_targets_runs_one_harness_per_candidate(db_dsn: str) -> No
     result = payload["result"]
     assert result["status"] == "completed"
     assert len(result["alternatives"]) == 2
-    assert result["alternatives"][0]["outfit_id"].startswith("outfit-a-mod-")
-    assert result["alternatives"][1]["outfit_id"].startswith("outfit-b-mod-")
+    assert result["alternatives"][0]["outfit_id"].startswith("look-")
+    assert result["alternatives"][1]["outfit_id"].startswith("look-")
+    assert result["alternatives"][0]["outfit_id"] != result["alternatives"][1]["outfit_id"]
+    assert result["alternatives"][0]["source_outfit_id"] == "outfit-a"
+    assert result["alternatives"][1]["source_outfit_id"] == "outfit-b"
     # Each harness ran against its own base snapshot — the item sets diverge.
     assert result["alternatives"][0]["item_ids"] == [
         "top-1", "bottom-1", "coat-1", "sneakers-1",
@@ -332,7 +352,10 @@ def test_execute_explicit_outfit_keeps_single_target(db_dsn: str, stored_only: b
 
     assert payload["status"] == "completed"
     assert len(payload["result"]["alternatives"]) == 1
-    assert payload["result"]["alternatives"][0]["outfit_id"].startswith("outfit-1-mod-")
+    alternative = payload["result"]["alternatives"][0]
+    assert alternative["outfit_id"].startswith("look-")
+    assert alternative["outfit_id"] != "outfit-1"
+    assert alternative["source_outfit_id"] == "outfit-1"
     assert payload["llm_call_count"] == 3
     assert payload["result"]["replaced_item_ids"] == ["shoes-1"]
     assert set(payload["result"]["locked_item_ids"]) == {"top-1", "bottom-1", "coat-1"}

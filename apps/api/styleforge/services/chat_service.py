@@ -39,6 +39,22 @@ def session_signals_from_request(request: str) -> dict[str, Any]:
     return signals
 
 
+def _outfit_candidate(
+    outfit_id: Any,
+    item_ids: Any,
+    source_outfit_id: Any = None,
+) -> dict[str, Any]:
+    """Build a session candidate without noisy empty provenance fields."""
+    candidate: dict[str, Any] = {
+        "outfit_id": str(outfit_id or ""),
+        "item_ids": list(item_ids or []),
+    }
+    source = str(source_outfit_id or "")
+    if source:
+        candidate["source_outfit_id"] = source
+    return candidate
+
+
 def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Extract the produced outfit from a task payload, or an empty context.
 
@@ -60,11 +76,11 @@ def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
             recommendations = result.get("recommendations")
         if isinstance(recommendations, list) and recommendations:
             candidates = [
-                {
-                    "outfit_id": str(rec.get("outfit_id", "")),
-                    "item_ids": list(rec.get("item_ids", [])),
-                    "source_outfit_id": str(rec.get("source_outfit_id") or ""),
-                }
+                _outfit_candidate(
+                    rec.get("outfit_id", ""),
+                    rec.get("item_ids", []),
+                    rec.get("source_outfit_id"),
+                )
                 for rec in recommendations
                 if isinstance(rec, dict)
             ]
@@ -91,15 +107,11 @@ def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
                         str(payload.get("request", ""))
                     ),
                     "current_candidates": [
-                        {
-                            "outfit_id": str(alt.get("outfit_id", "")),
-                            "item_ids": list(alt.get("item_ids", [])),
-                            "source_outfit_id": str(
-                                alt.get("source_outfit_id")
-                                or result.get("source_outfit_id")
-                                or ""
-                            ),
-                        }
+                        _outfit_candidate(
+                            alt.get("outfit_id", ""),
+                            alt.get("item_ids", []),
+                            alt.get("source_outfit_id") or result.get("source_outfit_id"),
+                        )
                         for alt in alternatives
                         if isinstance(alt, dict)
                     ],
@@ -112,11 +124,11 @@ def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
     samples = result.get("sample_outfits")
     if isinstance(samples, list) and samples:
         candidates = [
-            {
-                "outfit_id": str(outfit.get("outfit_id") or ""),
-                "item_ids": list(outfit.get("item_ids") or outfit.get("wardrobe_item_ids") or []),
-                "source_outfit_id": str(outfit.get("source_outfit_id") or ""),
-            }
+            _outfit_candidate(
+                outfit.get("outfit_id"),
+                outfit.get("item_ids") or outfit.get("wardrobe_item_ids"),
+                outfit.get("source_outfit_id"),
+            )
             for outfit in samples
             if isinstance(outfit, dict)
             and outfit.get("outfit_id")
