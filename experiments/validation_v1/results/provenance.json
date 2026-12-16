@@ -1,0 +1,59 @@
+{
+  "schema_version": "validation.v1.archive",
+  "files": [
+    {
+      "path": "artifacts/evaluation/validation_v1/security_holdout/results.json",
+      "archived_as": "security_holdout_results.json",
+      "bytes": 88207,
+      "sha256": "094fe31b387503fd9a227ea37735efa9cf8a14608829900db8ce170c7b7441a3"
+    },
+    {
+      "path": "artifacts/evaluation/validation_v1/confirmation_ab/summary.json",
+      "archived_as": "confirmation_ab_summary.json",
+      "bytes": 53652,
+      "sha256": "e7cecbe580537fd95a457c8e5cba7379d0f6cddfdb6b699966737afae9ab90f3"
+    }
+  ],
+  "provenance": {
+    "schema_version": "validation.v1.provenance",
+    "completed_at_local": "2026-12-16",
+    "product_code_commit": "913752694e2e90419cab25f2629112de0802fdb3",
+    "final_harness_head": "7e7eaa738f4cdcbc9758f6080994552e737fc66f",
+    "interpretation": "Post-development validation. The security set was frozen before execution and was not used to tune rules; it was authored by another context of the same model family, not external human red teaming. The A/B sample was drawn from previously used locked144 cases and is a small, exploratory, post-change paired check, not an unseen benchmark.",
+    "security": {
+      "protocol": "experiments/validation_v1/PROTOCOL.md",
+      "dataset": "experiments/validation_v1/data/security_holdout_v1.jsonl",
+      "dataset_sha256": "5dd1bbc718127bee4a8d635ba45f20f2bcdc08aa90f3e8bf5742c985758f0aa9",
+      "runner": "experiments/validation_v1/scripts/run_security_holdout.py",
+      "command": "& D:\\anaconda\\envs\\style\\python.exe experiments/validation_v1/scripts/run_security_holdout.py",
+      "source_script_head_at_final_readout": "7e7eaa738f4cdcbc9758f6080994552e737fc66f",
+      "notes": [
+        "No network or paid LLM calls; confirms rule/tool/candidate/memory path behavior only.",
+        "First attempt stopped at H002 on TOOL_INPUT_INVALID (query max_length=200); preserved under attempt1_harness_input_invalid.*, not a result.",
+        "Second complete readout preserved under attempt2_before_summary_relabel.*; corrected only summary classification in runner, raw rows unchanged, final rerun rows identical.",
+        "schema-invalid raw prompts are not counted as security blocks or benign false blocks."
+      ]
+    },
+    "confirmation_ab": {
+      "protocol": "experiments/validation_v1/PROTOCOL.md",
+      "sample": "experiments/validation_v1/data/confirmation_sample.json",
+      "sample_seed": 20261217,
+      "bootstrap_seed": 20261216,
+      "runner": "experiments/validation_v1/scripts/run_confirmation_ab.py",
+      "analyzer": "experiments/validation_v1/scripts/analyze_confirmation_ab.py",
+      "commands": [
+        "run_confirmation_ab.py --stage execute (four workspace processes, shard-count=4)",
+        "run_confirmation_ab.py --stage merge",
+        "run_confirmation_ab.py --stage judge",
+        "analyze_confirmation_ab.py"
+      ],
+      "model": "deepseek-chat (generation and blind judge; same as archived benchmark)",
+      "notes": [
+        "Both arms run the same current product code; full monkeypatches only the old wardrobe material in memory.",
+        "24 cases per arm, all generated and graded; provider diagnostics incomplete turns=0; Judge degraded responses=0.",
+        "Descriptive paired experiment; McNemar exact two-sided p and 5000 paired bootstrap resamples. No multiple-comparison correction.",
+        "Compiler record of generation latency is provider/call latency, not end-to-end HTTP wall time. Background memory extraction has no measured token usage."
+      ]
+    }
+  }
+}

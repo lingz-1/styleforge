@@ -61,9 +61,10 @@ def main() -> None:
         summary_arm["judge_usage"] = base.aggregate_judge(arm)
         gen_tokens = summary_arm["tokens"]["total_tokens"]
         judge_tokens = summary_arm["judge_usage"]["total_tokens"]
+        generation_latency_ms = sum(row["latency_ms"] for row in rows[arm].values())
         summary_arm["total_tokens_generation_plus_judge"] = gen_tokens + judge_tokens
         summary_arm["total_recorded_latency_ms_generation_plus_judge"] = (
-            summary_arm["tokens"]["latency_ms"] + summary_arm["judge_usage"]["latency_ms_sum"]
+            generation_latency_ms + summary_arm["judge_usage"]["latency_ms_sum"]
         )
         arms[arm] = summary_arm
     summary = {
