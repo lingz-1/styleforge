@@ -1,0 +1,52 @@
+{
+  "schema_version": "supplement_faiss_latency_v1",
+  "status": "completed",
+  "scope": "IndexFlatIP.search CPU, threads=1, top_k=10; excludes FashionCLIP encoding/API/DB/reranking",
+  "index": "artifacts/evaluation/supplement_v1/fashionclip_full_rebuild/fashionclip.index",
+  "index_ntotal": 126928,
+  "index_dimension": 512,
+  "index_type": "IndexFlatIP",
+  "metric": "inner_product",
+  "top_k": 10,
+  "queries": "1200 deterministic unit vectors sampled from the embedding matrix; first 600 single-query measured",
+  "faiss_omp_threads": 1,
+  "index_load_ms": 85.54819999699248,
+  "single_query_ms": {
+    "n": 600,
+    "mean": 14.689498499877422,
+    "p50": 13.987300000735559,
+    "p95": 17.98919000357273,
+    "p99": 19.213985000387762,
+    "max": 21.05469999514753,
+    "min": 13.386099999479484
+  },
+  "batch_search": {
+    "10": {
+      "iterations": 40,
+      "batch_ms_mean": 177.42034499951842,
+      "per_query_ms_mean": 17.742034499951842,
+      "per_query_ms_p95_of_batches": 18.167573000064294
+    },
+    "32": {
+      "iterations": 20,
+      "batch_ms_mean": 591.5103299987095,
+      "per_query_ms_mean": 18.48469781245967,
+      "per_query_ms_p95_of_batches": 19.745563281173872
+    },
+    "100": {
+      "iterations": 10,
+      "batch_ms_mean": 1750.269259999186,
+      "per_query_ms_mean": 17.50269259999186,
+      "per_query_ms_p95_of_batches": 18.0686000000278
+    }
+  },
+  "self_top1_scores": [
+    0.9999999403953552,
+    1.0,
+    1.0
+  ],
+  "encode_build_seconds": 1256.091,
+  "index_build_seconds": 0.714,
+  "index_bytes": 259948589,
+  "note": "Rebuilt local index; not the unavailable original production index. Index-only latency, so it is a floor rather than end-to-end retrieval latency."
+}

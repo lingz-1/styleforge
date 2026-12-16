@@ -1,0 +1,58 @@
+{
+  "schema_version": "supplement.v1.provenance",
+  "created_local_date": "2026-12-16",
+  "git_head": "5412b9812931cca6ca2cca190d9b3151bc5cf41a",
+  "product_code_modified_by_experiments": false,
+  "post_experiment_optimization": "The archived injection_results.json was regenerated after targeted prompt-security and delivery-validation changes to the working tree. It is an in-sample development rerun on the same authored probe, not a held-out result. The context A/B, cost and FAISS results in this archive were produced from the frozen 5412b98 baseline.",
+  "python": "D:\\anaconda\\envs\\style\\python.exe",
+  "raw_artifacts_retained_at": "artifacts/evaluation/supplement_v1",
+  "context_ab": {
+    "full": {
+      "execution.json": {
+        "sha256": "9f5e5681c153d48d98d4eada7d0a8cbb38a3bb202862df6a59f0a842789ed21e",
+        "bytes": 124088449
+      },
+      "judge.json": {
+        "sha256": "863c2454519c3ad54b2eef9fd4aa21e06ce89202a627bf8e66cab4ad46b6eb75",
+        "bytes": 627487
+      },
+      "grades.json": {
+        "sha256": "e765030b033a91ccf8ed06c7297763f087c3a3e6b1ebf8d37355a752052f046d",
+        "bytes": 680796
+      }
+    },
+    "compact": {
+      "execution.json": {
+        "sha256": "908bc684fcaa2c7f7bf6844a3d3110cc910b7d6ca16ae821358ed8e07dba57b9",
+        "bytes": 108696436
+      },
+      "judge.json": {
+        "sha256": "ab42707bcfe05149ef4b6c59c1c36b6118a6bc9bc807c6570b8c1ccd119c95f3",
+        "bytes": 695077
+      },
+      "grades.json": {
+        "sha256": "05d06c57ea30b9904aed830174475829fb44e9336fff55b12b55d57dc14cea21",
+        "bytes": 679776
+      }
+    }
+  },
+  "faiss_index": {
+    "schema_version": "supplement_faiss_full_rebuild_v1",
+    "status": "completed",
+    "source": "workspace-local rebuild from polyvore_image_v1.0_2512.json and read-only images",
+    "catalog_item_count": 126928,
+    "dimension": 512,
+    "metric": "inner_product",
+    "index_type": "IndexFlatIP",
+    "encoder_model": "FashionCLIP local artifacts/models",
+    "encoder_precision": "float16",
+    "encode_build_seconds": 1256.091,
+    "index_build_seconds": 0.714,
+    "metadata_sha256": "ff0b1873168570db513eee7d717fcc652cbcc4508f7bc5ef46a2dec534d4d9d3",
+    "vectors_sha256": "7e61771ba04593104c114693c9c0c317a2ca48017b7202d11c556ab9cb559a4f",
+    "item_ids_sha256": "ddd89f9d27879adae012045e70088e2388c7eb82760e62d78d7e055f2e847012",
+    "index_sha256": "d63599538e08f8a594a1eba3a4e3a0802195dc19996ef8d72028c5e2e1d700a2",
+    "index_bytes": 259948589
+  },
+  "context_metering": "assistant_payload.llm_usage.foreground; separate Judge diagnostics; recorded provider/call latency, not end-to-end wall time"
+}
