@@ -159,7 +159,7 @@ def test_execute_and_read_extended_task_over_http(
         assert replay.status_code == 200
         assert replay.json() == payload
         for changed in ({"item_id": "another"}, {"session_id": "another"},
-                        {"max_results": 1}, {"allow_wardrobe_read": False}):
+                        {"max_results": 1}):
             conflict = client.post("/tasks/execute", json={
                 "user_id": "api-user", "request": "American Vintage 风格应该怎么穿？",
                 "idempotency_key": "extended-task-1", **changed,

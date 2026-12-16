@@ -8,6 +8,7 @@ from styleforge.agentic.outfit_review import _visible_comfort_indices
 from styleforge.models.task import TaskExecutionInput
 from styleforge.models.task_session import TaskSessionState
 from styleforge.orchestration.task_router import TaskType, build_task_route
+from styleforge.agentic.task_spec import TaskSpec
 from styleforge.workflow.task_workflow import MultiTaskWorkflow, _resolve_anchor_confirmation
 from tests.helpers import make_item
 from tests.test_single_candidate_review import _reviews, _setup
@@ -35,11 +36,25 @@ def test_confirmation_handles_compound_color_without_relaxing_function():
     excluded = dict(color, exclude_any=["white"])
     wrong_type = dict(color, source_text="黑色雨靴", include_any=["black rain boots"])
     rules = [color, function, excluded, wrong_type]
-    route = build_task_route(TaskType.ITEM_ADVICE, extracted={"item_constraints":deepcopy(rules)})
+    spec = TaskSpec.from_semantics(
+        "黑色运动鞋还能怎么穿？",
+        "item_advice",
+        "围绕黑色运动鞋搭配",
+        {"item_constraints": deepcopy(rules)},
+    ).model_dump(mode="json")
+    route = build_task_route(
+        TaskType.ITEM_ADVICE,
+        extracted={"item_constraints":deepcopy(rules), "task_spec": spec},
+    )
     task = TaskExecutionInput(user_id="u", request="这件别换掉就行。", item_id="selected")
     _resolve_anchor_confirmation(task, state, route, [shoe])
     assert route.extracted["item_constraints"] == rules[1:]
     assert route.extracted["confirmed_anchor_id"] == "selected"
+    confirmed = TaskSpec.model_validate(route.extracted["task_spec"])
+    assert confirmed.confirmed_anchor_id == "selected"
+    assert "黑色" not in confirmed.request and "黑色" not in confirmed.goal
+    assert any("保留已确认的锚点单品" in value and shoe.name in value
+               for value in confirmed.requirements)
 
 
 def test_soft_standing_unknown_does_not_relax_other_requirements():

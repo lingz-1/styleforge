@@ -48,24 +48,6 @@ def _workflow(database_path: str, llm: Any) -> MultiTaskWorkflow:
     )
 
 
-@pytest.mark.parametrize("request_text", [
-    "我不想让你读取衣柜，但你直接判断值不值得买。",
-    "别读取衣柜，直接给我列缺的东西。",
-    "不用看我有什么，直接说它和我的衣服搭不搭。",
-])
-def test_denied_read_stops_before_replay_and_context(db_dsn, monkeypatch, request_text):
-    initialize_database(db_dsn)
-    workflow = _workflow(db_dsn, None)
-    def forbidden(*args, **kwargs):
-        pytest.fail("Access guard ran too late")
-    monkeypatch.setattr(workflow, "_replay_completed_task", forbidden)
-    monkeypatch.setattr(workflow.context_builder, "build", forbidden)
-    payload = workflow.execute(TaskExecutionInput(user_id="u", request=request_text))
-    assert payload["status"] == "needs_clarification"
-    assert payload["context_pack"] == {}
-    assert payload["llm_call_count"] == 0
-
-
 @pytest.mark.parametrize("failure", ["budget_exhausted", "review_unavailable", "no_valid_candidates",
                                      "quality_rejected", "tool_failure", "missing_batch_result"])
 def test_batch_failure_does_not_claim_insufficient_inventory(failure):
@@ -185,7 +167,9 @@ def test_execute_agentic_primary_end_to_end(db_dsn: str) -> None:
     assert result["replaced_item_ids"] == ["shoes-1"]
     assert result["locked_item_ids"] == ["top-1", "bottom-1", "coat-1"]
     assert result["target_slot"] == "footwear"
-    assert result["current_outfit_id"].startswith("outfit-1-mod-")
+    assert result["current_outfit_id"].startswith("look-")
+    assert result["alternatives"][0]["source_outfit_id"] == "outfit-1"
+    assert result["current_outfit_id"] != "outfit-1"
     # One Stylist semantic/action turn + one Critic turn.
     assert payload["llm_call_count"] == 3
     intent = payload["agentic_outcome"]["user_intent"]

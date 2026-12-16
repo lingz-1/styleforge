@@ -16,7 +16,7 @@ for import_root in (ROOT, ROOT / "apps" / "api"):
         sys.path.insert(0, str(import_root))
 
 from evals.benchmark_v1._canonical import content_sha256  # noqa: E402
-from evals.p_outfit_vision import load_visual_attribute_cache
+from evals.p_outfit_vision import load_visual_attribute_cache  # noqa: E402
 from evals.benchmark_v1.pilot.api_runtime import ApiPilotExecutor  # noqa: E402
 from evals.benchmark_v1.pilot.runtime import PilotConversationRunner  # noqa: E402
 from evals.benchmark_v1.pilot.oracle_grader import (  # noqa: E402

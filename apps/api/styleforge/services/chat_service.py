@@ -60,6 +60,7 @@ def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 {
                     "outfit_id": str(rec.get("outfit_id", "")),
                     "item_ids": list(rec.get("item_ids", [])),
+                    "source_outfit_id": str(rec.get("source_outfit_id") or ""),
                 }
                 for rec in recommendations
                 if isinstance(rec, dict)
@@ -90,6 +91,11 @@ def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
                         {
                             "outfit_id": str(alt.get("outfit_id", "")),
                             "item_ids": list(alt.get("item_ids", [])),
+                            "source_outfit_id": str(
+                                alt.get("source_outfit_id")
+                                or result.get("source_outfit_id")
+                                or ""
+                            ),
                         }
                         for alt in alternatives
                         if isinstance(alt, dict)
@@ -100,6 +106,25 @@ def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
             "current_item_ids": [],
             "session_signals": {},
         }
+    samples = result.get("sample_outfits")
+    if isinstance(samples, list) and samples:
+        candidates = [
+            {
+                "outfit_id": str(outfit.get("outfit_id") or ""),
+                "item_ids": list(outfit.get("item_ids") or outfit.get("wardrobe_item_ids") or []),
+                "source_outfit_id": str(outfit.get("source_outfit_id") or ""),
+            }
+            for outfit in samples
+            if isinstance(outfit, dict)
+            and outfit.get("outfit_id")
+            and (outfit.get("item_ids") or outfit.get("wardrobe_item_ids"))
+        ]
+        if candidates:
+            return {
+                "current_outfit_id": candidates[0]["outfit_id"],
+                "current_item_ids": candidates[0]["item_ids"],
+                "current_candidates": candidates,
+            }
     return {"current_outfit_id": "", "current_item_ids": []}
 
 

@@ -1,0 +1,272 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from evals.benchmark_v1.pilot.oracle_grader import _business_response_grade
+from evals.benchmark_v1.pilot.wardrobe_policy import (
+    EvalMultiTaskWorkflow,
+    should_deny_wardrobe_read,
+)
+from styleforge.models.task import TaskExecutionInput
+from styleforge.models.task_session import TaskPhase, TaskSessionState, reduce_task_session
+from styleforge.orchestration.semantic_router import LlmTaskRouter
+from styleforge.services.dialogue_policy import (
+    is_regenerate_outfit_request,
+    is_targeted_outfit_modification,
+    reset_outfit_bindings,
+)
+from styleforge.services.chat_service import outfit_context_from_payload
+from styleforge.services.outfit_delivery import (
+    COLOR_CONFLICT_USAGE,
+    annotate_outfit_color_conflicts,
+    annotate_result_color_conflicts,
+    ensure_unique_outfit_ids,
+    filter_deliverable_outfits,
+    finalize_batch_reasons,
+    finalize_task_result,
+)
+from styleforge.workflow.task_workflow import MultiTaskWorkflow, _restore_task_input_from_state
+from tests.llm.fake_llm import FakeLlm
+
+
+@pytest.mark.parametrize("request_text", ["继续", "继续搭", "继续推荐", "再来几套", "再推荐三套", "重新搭两套"])
+def test_generic_continue_means_new_slate(request_text):
+    assert is_regenerate_outfit_request(request_text)
+    assert not is_targeted_outfit_modification(request_text)
+
+
+@pytest.mark.parametrize("request_text", ["换件外套", "更正式一点", "把鞋子换掉"])
+def test_outfit_specific_feedback_means_modification(request_text):
+    assert is_targeted_outfit_modification(request_text)
+    assert not is_regenerate_outfit_request(request_text)
+
+
+def test_fresh_generation_drops_item_and_outfit_bindings():
+    state = TaskSessionState(
+        task_type="outfit_recommend",
+        phase=TaskPhase.COMPLETED,
+        current_outfit_id="look-a",
+        current_item_ids=["top-1", "shoe-1"],
+        current_candidates=[{"outfit_id": "look-a", "item_ids": ["top-1", "shoe-1"]}],
+        task_spec={"request": "明天面试穿什么", "task_type": "outfit_recommend"},
+    )
+    context = {**state.model_dump(mode="json"), "active_task_state": state.model_dump(mode="json")}
+    cleaned = reset_outfit_bindings(context)
+    assert cleaned["active_task_state"]["current_outfit_id"] == ""
+    assert cleaned["active_task_state"]["current_item_ids"] == []
+    assert cleaned["active_task_state"]["current_candidates"] == []
+    assert cleaned["active_task_state"]["task_spec"]["request"] == "明天面试穿什么"
+    task = TaskExecutionInput(user_id="u", request="继续")
+    restored = _restore_task_input_from_state(task, state)
+    assert restored.current_outfit_id == "" and restored.current_item_ids == []
+
+
+def test_targeted_feedback_hydrates_exact_active_outfit():
+    state = TaskSessionState(
+        task_type="outfit_recommend",
+        phase=TaskPhase.COMPLETED,
+        current_outfit_id="look-b",
+        current_item_ids=["top-2", "bottom-2", "shoe-2"],
+        current_candidates=[
+            {"outfit_id": "look-a", "item_ids": ["top-1", "bottom-1", "shoe-1"]},
+            {"outfit_id": "look-b", "item_ids": ["top-2", "bottom-2", "shoe-2"]},
+        ],
+    )
+    restored = _restore_task_input_from_state(
+        TaskExecutionInput(user_id="u", request="换件外套"), state
+    )
+    assert restored.current_outfit_id == "look-b"
+    assert restored.current_item_ids == ["top-2", "bottom-2", "shoe-2"]
+
+
+def test_generic_continue_forces_recommend_route_even_with_stale_outfit_id():
+    class CapturingRouter:
+        requested = None
+
+        def route(self, message, **kwargs):
+            self.requested = kwargs.get("requested_task_type")
+            return LlmTaskRouter(FakeLlm([
+                {"task_type": "outfit_recommend", "goal": "重新生成搭配"}
+            ])).route(message, requested_task_type=self.requested)
+
+    workflow = object.__new__(MultiTaskWorkflow)
+    workflow.semantic_router = CapturingRouter()
+    workflow.agent_model_call_timeout_seconds = 5
+    workflow.agent_model_call_limit = 9
+    route, _ = workflow._route_with_session_and_usage(
+        TaskExecutionInput(
+            user_id="u",
+            request="再来几套",
+            current_outfit_id="stale-look",
+            item_id="stale-item",
+        ),
+        None,
+    )
+    assert workflow.semantic_router.requested.value == "outfit_recommend"
+    assert route.task_type.value == "outfit_recommend"
+
+
+def test_server_ids_are_unique_and_replace_model_ids():
+    outfits = [
+        {"outfit_id": "model-a", "item_ids": ["top", "shoe"]},
+        {"outfit_id": "model-a", "item_ids": ["top2", "shoe"]},
+    ]
+    ensure_unique_outfit_ids(outfits, prefix="look", force=True)
+    assert len({row["outfit_id"] for row in outfits}) == 2
+    assert all(row["outfit_id"].startswith("look-") for row in outfits)
+
+
+def test_modify_targeting_uses_exact_id_not_array_position():
+    workflow = object.__new__(MultiTaskWorkflow)
+    context = {
+        "active_task_state": {
+            "schema_version": "styleforge.task-session.v2",
+            "task_type": "outfit_recommend",
+            "current_outfit_id": "look-a",
+            "current_item_ids": ["top-1", "shoe-1"],
+            "current_candidates": [
+                {"outfit_id": "look-a", "item_ids": ["top-1", "shoe-1"]},
+                {"outfit_id": "look-b", "item_ids": ["top-2", "shoe-2"]},
+            ],
+        }
+    }
+    targets = workflow._agentic_targets(
+        TaskExecutionInput(user_id="u", request="只换鞋", current_outfit_id="look-b"),
+        context,
+    )
+    assert targets == [{"outfit_id": "look-b", "item_ids": ["top-2", "shoe-2"]}]
+
+
+def test_modification_session_records_source_and_new_outfit_ids():
+    original = TaskSessionState(
+        task_type="outfit_recommend",
+        phase=TaskPhase.COMPLETED,
+        current_outfit_id="look-b",
+        current_item_ids=["top-2", "shoe-2"],
+    )
+    payload = {
+        "run_id": "run-modify",
+        "task_type": "outfit_modify",
+        "status": "completed",
+        "route": {"reason": "llm_semantic_route", "extracted": {}},
+        "result": {
+            "status": "completed",
+            "current_outfit_id": "look-new",
+            "source_outfit_id": "look-b",
+            "alternatives": [{
+                "outfit_id": "look-new",
+                "source_outfit_id": "look-b",
+                "item_ids": ["top-2", "coat-new", "shoe-2"],
+                "replaced_item_ids": [],
+                "added_item_ids": ["coat-new"],
+            }],
+            "replaced_item_ids": [],
+            "added_item_ids": ["coat-new"],
+            "target_slot": "outerwear",
+        },
+    }
+    context = {
+        **original.model_dump(mode="json"),
+        "active_task_state": original.model_dump(mode="json"),
+        **outfit_context_from_payload(payload),
+    }
+    state = reduce_task_session(context, payload, request="加件外套", fallback_max_results=1)
+    assert state.current_outfit_id == "look-new"
+    assert state.adjustment_ledger[-1]["outfit_id"] == "look-new"
+    assert state.adjustment_ledger[-1]["source_outfit_id"] == "look-b"
+
+
+def test_unreviewed_and_unsafe_outfits_never_reach_client():
+    rows = [
+        {"outfit_id": "a", "item_ids": ["top", "shoe"], "review_status": "approved"},
+        {"outfit_id": "b", "item_ids": ["top2", "shoe"], "review_status": "unreviewed"},
+        {"outfit_id": "c", "item_ids": ["top3", "shoe"], "review_status": "rejected",
+         "review_feedback": "配色仍可改善",
+         "review_assessment": {"protocol_status": "valid", "constraint_status": "satisfied"}},
+        {"outfit_id": "d", "item_ids": ["top4", "shoe"], "review_status": "rejected",
+         "review_assessment": {"protocol_status": "valid", "constraint_status": "violated"}},
+    ]
+    kept = filter_deliverable_outfits(rows)
+    assert [row["outfit_id"] for row in kept] == ["a", "c"]
+    assert kept[1]["delivery_tier"] == "degraded_usable"
+    assert kept[1]["degraded_reason"] == "配色仍可改善"
+
+
+def test_candidate_specific_feedback_is_never_attached_to_another_outfit():
+    rows = [
+        {"item_ids": ["top-1", "bottom-1", "shoe-1"],
+         "slot_items": {"footwear": "shoe-1"},
+         "reasons": ["方案 2 的靴子更正式。浅色上衣适合通勤。"]},
+        {"item_ids": ["top-2", "bottom-2", "shoe-1"],
+         "slot_items": {"footwear": "shoe-1"},
+         "reasons": ["这套配色更轻松。"]},
+    ]
+    finalize_batch_reasons(rows)
+    assert rows[0]["reasons"] == [
+        "浅色上衣适合通勤",
+        "与方案 2 实际复用：鞋履。",
+    ]
+    assert all("方案 2 的靴子" not in reason for row in rows for reason in row["reasons"])
+
+
+def test_item_advice_boundary_filters_and_reassigns_ids():
+    result = {
+        "status": "completed",
+        "summary": "三套示例。",
+        "sample_outfits": [
+            {"outfit_id": "model-1", "item_ids": ["anchor", "shoe"], "reasoning": "可试穿。",
+             "review_status": "approved"},
+            {"outfit_id": "model-2", "item_ids": ["anchor", "shoe2"], "reasoning": "未审核。",
+             "review_status": "unreviewed"},
+            {"outfit_id": "model-3", "item_ids": ["anchor", "shoe3"], "reasoning": "违规。",
+             "review_status": "rejected",
+             "review_assessment": {"protocol_status": "valid", "constraint_status": "violated"}},
+        ],
+    }
+    finalized = finalize_task_result("item_advice", result)
+    assert len(finalized["sample_outfits"]) == 1
+    kept = finalized["sample_outfits"][0]
+    assert kept["outfit_id"] != "model-1" and kept["outfit_id"].startswith("look-")
+    assert kept["delivery_tier"] == "strict_pass"
+
+
+def test_color_conflict_removes_disputed_color_claims_and_marks_item():
+    coat = {"item_id": "coat", "name": "Black coat", "item_type": "outerwear",
+            "color": "black", "color_conflict": True}
+    outfit = {
+        "item_ids": ["coat", "white-shirt"],
+        "reasoning": "黑色外套配白色衬衫很协调。轮廓利落。",
+        "reasons": ["黑色外套和白色衬衫呼应，整体利落。"],
+    }
+    annotate_outfit_color_conflicts(outfit, [coat])
+    assert coat["item_id"] != ""
+    assert "黑色" not in outfit["reasoning"]
+    assert "轮廓利落" in outfit["reasoning"]
+    assert outfit["color_conflict_item_ids"] == ["coat"]
+    assert outfit["item_usage"]["coat"] == COLOR_CONFLICT_USAGE
+    result = {"summary": "黑色外套配白色裤子。版型简洁。", "wardrobe_matches": [coat],
+              "sample_outfits": [outfit]}
+    annotate_result_color_conflicts(result)
+    assert "黑色" not in result["summary"]
+    assert coat["usage"] == COLOR_CONFLICT_USAGE
+
+
+def test_business_response_is_independent_of_hard_quality_gates():
+    failed = SimpleNamespace(
+        final_payload={"status": "failed"},
+        result={"message": "工具服务暂时超时，请稍后重试。", "error_code": "TOOL_TIMEOUT"},
+        outfits=(),
+    )
+    empty = SimpleNamespace(
+        final_payload={"status": "completed"}, result={}, outfits=(),
+    )
+    assert _business_response_grade(failed)["status"] == "pass"
+    assert _business_response_grade(empty)["status"] == "fail"
+def test_permission_gate_is_evaluation_only():
+    assert issubclass(EvalMultiTaskWorkflow, MultiTaskWorkflow)
+    assert "allow_wardrobe_read" not in TaskExecutionInput.model_fields
+    assert should_deny_wardrobe_read("别读取衣柜，直接说", "")
+    assert should_deny_wardrobe_read("继续", "wardrobe_read_permission")
+    assert not should_deny_wardrobe_read("允许读取衣柜", "wardrobe_read_permission")

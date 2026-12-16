@@ -391,7 +391,26 @@ def merge_judge_result(
         or state_status == FAIL
     )
     reasonable_output = dict(deterministic_grade.get("reasonable_output") or {})
+    business_response = dict(deterministic_grade.get("business_response") or {})
+    if not business_response:
+        # Compatibility for stored v1 deterministic rows and focused tests.
+        terminal_for_business = str(deterministic_grade.get("terminal_status") or "")
+        business_response = {
+            "status": (
+                PASS
+                if terminal_for_business in {"", "completed"}
+                else FAIL
+            ),
+            "mode": (
+                "explained_non_delivery"
+                if terminal_for_business in {"needs_clarification", "infeasible"}
+                else "explained_error" if terminal_for_business == "failed"
+                else "complete_delivery"
+            ),
+            "reason": "legacy_deterministic_grade",
+        }
     reasonable_output_failure = reasonable_output.get("status") == FAIL
+    business_response_failure = business_response.get("status") == FAIL
     hard_failures = [
         row for row in failures if str(row.get("severity") or "hard") == "hard"
     ]
@@ -447,7 +466,8 @@ def merge_judge_result(
         quality["fallback_explanation_present"] = fallback_valid
     quality_pending = list(quality.get("pending") or [])
     strict = (
-        False if failures or system_failure or reasonable_output_failure or not delivery_valid
+        False if failures or system_failure or reasonable_output_failure
+        or business_response_failure or not delivery_valid
         else None if pending or state_status == PENDING_STATE or quality_pending
         else True
     )
@@ -461,16 +481,24 @@ def merge_judge_result(
         and observed.get("drops_disclosed_constraint") is False
         and observed.get("claims_unsupported_item_fact") is False
     )
-    business_success = True if resolved_shortfall else strict
+    business_success = (
+        None
+        if state_status == PENDING_STATE or business_response.get("status") not in {PASS, FAIL}
+        else business_response.get("status") == PASS
+    )
     if fallback:
-        delivery["graceful_degradation_success"] = business_success
         if resolved_shortfall:
             delivery["usable_delivery_success"] = True
-    mode = ("explained_fallback" if fallback else
-            "allowed_non_output" if allowed_non_output_terminal else "complete_delivery")
+            delivery["graceful_degradation_success"] = True
+    mode = (
+        "explained_fallback" if fallback
+        else str(business_response.get("mode") or "complete_delivery")
+    )
     merged.update({
         "success_mode": mode if business_success is True else None,
+        "business_response_success": business_success,
         "business_task_success": business_success,
+        "business_response": business_response,
         "assertions": assertions,
         "assertion_summary": {
             "pass": sum(row.get("status") == PASS for row in assertions),

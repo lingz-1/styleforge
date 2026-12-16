@@ -48,7 +48,7 @@ from styleforge.integrations.mcp.telemetry import mcp_runtime
 from styleforge.integrations.mcp.weather import build_mcp_weather_provider
 from styleforge.mcp_server import build_styleforge_mcp, server_status as mcp_server_status
 from styleforge.models.task import TaskExecutionInput
-from styleforge.models.task_session import bind_task_session, reduce_task_session, task_session_from_context
+from styleforge.models.task_session import bind_task_session, reduce_task_session
 from styleforge.orchestration.semantic_router import LlmTaskRouter
 from styleforge.orchestration.task_router import TaskType
 from styleforge.repositories.database import database_session, initialize_database
@@ -159,7 +159,7 @@ from styleforge.vision.vision_client import (
     VisionUnavailable,
     vision_client_from_settings,
 )
-from styleforge.workflow.task_workflow import MultiTaskWorkflow, _wardrobe_blocked
+from styleforge.workflow.task_workflow import MultiTaskWorkflow
 
 
 logger = logging.getLogger(__name__)
@@ -1440,15 +1440,8 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
                 user_id=request.user_id,
                 idempotency_key=request.idempotency_key,
             )
-            state = None
-            if existing is not None and request.session_id and existing.get("request_fingerprint") == request.request_fingerprint():
-                state = task_session_from_context(get_chat_session_context(
-                    connection, request.user_id, request.session_id,
-                ))
         if existing is not None:
-            denied = (existing.get("diagnostics") or {}).get("wardrobe_read_allowed") is False
-            if (existing.get("request_fingerprint") != request.request_fingerprint()
-                    or (_wardrobe_blocked(request, state) and not denied)):
+            if existing.get("request_fingerprint") != request.request_fingerprint():
                 raise StyleForgeError(
                     code=ErrorCode.CONFLICT,
                     status_code=409,

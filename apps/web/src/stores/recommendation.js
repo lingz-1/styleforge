@@ -82,6 +82,7 @@ export const useRecommendationStore = defineStore('recommendation', () => {
         // Agentic 契约 Stage 1：InteractionContext grounding
         // （active_outfit_id 复用旧 current_outfit_id 通道，不动后端路由）
         ...(opts.activeOutfitId ? { current_outfit_id: opts.activeOutfitId } : {}),
+        ...(opts.currentItemIds?.length ? { current_item_ids: opts.currentItemIds } : {}),
         ...(opts.selectedItemId ? { selected_item_id: opts.selectedItemId } : {}),
       })
       if (requestKey === key) {

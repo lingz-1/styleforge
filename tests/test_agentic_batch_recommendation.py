@@ -502,7 +502,7 @@ def test_deterministic_fill_never_adds_candidates_after_target_is_met(monkeypatc
     assert runner._deterministic_fill({}, [{}, {}, {}], target=target, enforce_core_diversity=False) == []
 
 
-def test_batch_model_budget_returns_grounded_candidates_without_overrun() -> None:
+def test_batch_model_budget_does_not_deliver_unreviewed_candidates() -> None:
     environment = _environment()
     llm = FakeLlm(
         [
@@ -527,7 +527,7 @@ def test_batch_model_budget_returns_grounded_candidates_without_overrun() -> Non
     outcome = harness.invoke_batch_recommend(_state(), target_candidates=3)
 
     assert outcome is not None
-    assert len(outcome["candidates"]) == 3
+    assert outcome["candidates"] == []
     assert outcome["batch_budget_exhausted"] is True
     assert outcome["batch_budget_exhausted_reason"] == "model_calls"
     assert harness.model_calls == 1
@@ -854,7 +854,7 @@ def test_incomplete_or_duplicate_critic_indices_report_honest_fallback(indices) 
     assert all(candidate["_review_source"] == "neutral_fallback" for candidate in outcome["candidates"])
 
 
-def test_batch_elapsed_budget_returns_grounded_candidates_without_calling_llm() -> None:
+def test_batch_elapsed_budget_does_not_deliver_unreviewed_candidates() -> None:
     environment = _environment()
     harness = StyleForgeHarness(
         llm=FakeLlm([]),
@@ -868,7 +868,7 @@ def test_batch_elapsed_budget_returns_grounded_candidates_without_calling_llm() 
     outcome = harness.invoke_batch_recommend(_state(), target_candidates=3)
 
     assert outcome is not None
-    assert len(outcome["candidates"]) == 3
+    assert outcome["candidates"] == []
     assert outcome["batch_budget_exhausted_reason"] == "elapsed_time"
     assert harness.model_calls == 0
 
@@ -907,7 +907,7 @@ def test_walking_trip_compares_agent_and_grounded_candidates_in_one_review() -> 
     assert len(llm.calls[1]["user"].split("候选")) > 3
 
 
-def test_walking_trip_ranks_grounded_candidates_when_critic_is_unavailable() -> None:
+def test_walking_trip_does_not_deliver_unreviewed_candidates_when_critic_is_unavailable() -> None:
     items = [
         make_item("best-top", "top", "Casual cotton top"),
         make_item("weak-top", "top", "Off-the-shoulder lace blouse"),
@@ -945,9 +945,7 @@ def test_walking_trip_ranks_grounded_candidates_when_critic_is_unavailable() -> 
     outcome = harness.invoke_batch_recommend(state, target_candidates=3)
 
     assert outcome is not None
-    assert {"best-top", "best-bottom", "walking-shoe"} <= set(
-        outcome["candidates"][0]["item_ids"]
-    )
+    assert outcome["candidates"] == []
 
 
 def test_batch_recommendation_revises_only_rejected_candidates_once() -> None:
@@ -2147,7 +2145,7 @@ def test_creative_style_goal_requires_one_dominant_accent() -> None:
     assert "bag-1" in goal
 
 
-def test_batch_reuses_safe_first_round_rejections_instead_of_full_fallback() -> None:
+def test_batch_does_not_replace_rejected_candidates_with_unreviewed_fillers() -> None:
     environment = _environment()
     llm = FakeLlm(
         [
@@ -2180,19 +2178,7 @@ def test_batch_reuses_safe_first_round_rejections_instead_of_full_fallback() -> 
     outcome = harness.invoke_batch_recommend(_state(), target_candidates=3)
 
     assert outcome is not None
-    assert len(outcome["candidates"]) == 3
-    assert all(
-        candidate["status"] == "DEGRADED_ACCEPTED"
-        for candidate in outcome["candidates"]
-    )
-    rejected_sets = {
-        tuple(sorted([f"top-{index}", f"bottom-{index}", f"shoe-{index}"]))
-        for index in range(1, 4)
-    }
-    assert all(
-        tuple(sorted(candidate["item_ids"])) not in rejected_sets
-        for candidate in outcome["candidates"]
-    )
+    assert outcome["candidates"] == []
     assert harness.model_calls == 3
 
 

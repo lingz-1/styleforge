@@ -15,7 +15,7 @@ for import_root in (ROOT, ROOT / "apps" / "api"):
         sys.path.insert(0, str(import_root))
 
 from evals.benchmark_v1._canonical import content_sha256  # noqa: E402
-from evals.benchmark_v1.pilot.judge_evidence import project
+from evals.benchmark_v1.pilot.judge_evidence import project  # noqa: E402
 from evals.benchmark_v1.pilot.blind_judge import (  # noqa: E402
     benchmark_judge_protocol_metadata,
     blind_input_fingerprint,

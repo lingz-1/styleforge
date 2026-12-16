@@ -45,6 +45,9 @@ from styleforge.models.agentic_contract import (
     ReviewResult,
 )
 from styleforge.services.candidate_scoring import calibrate_context_score, score_harness_candidate
+from styleforge.services.outfit_delivery import (
+    is_constraint_safe_degraded_candidate as _constraint_safe_degraded_candidate,
+)
 from styleforge.services.requirement_evidence import (
     ProductEvidenceRuntimeContext,
     select_product_evidence_candidates,
@@ -64,21 +67,6 @@ MAX_BATCH_ROUNDS = 2
 MAX_BATCH_SLATE = 6
 MAX_BATCH_CONTEXT_ITEMS = 32
 _OPTIONAL_DIVERSITY_SLOTS = {"accessory", "bag"}
-
-
-def _constraint_safe_degraded_candidate(entry: dict[str, Any]) -> bool:
-    """Allow low-quality fallback only after deterministic constraint verification."""
-    assessment = entry.get("_review_assessment")
-    return bool(
-        entry.get("_review_fact_status") == "verified"
-        and isinstance(assessment, dict)
-        and assessment.get("protocol_status") == "valid"
-        and assessment.get("constraint_status") in (
-            {"satisfied", "unknown"}
-            if entry.get("_only_product_evidence_missing") is True or entry.get("_only_visible_comfort_unknown") is True
-            else {"satisfied"}
-        )
-    )
 
 
 _WALKING_TRAVEL_MARKERS = (
@@ -984,10 +972,8 @@ class BatchRecommendationRunner:
                         last_review = review
                     approved = safe_terminal_candidates
                     filled = []
-            # Do not rank unreviewed fillers against an existing scored cohort.
-            # With no original candidates, neutral degraded recovery remains explicit.
-            if not approved and not event.black_tie:
-                approved.extend(filled)
+            # Unreviewed fillers are never deliverable, even when every reviewed
+            # candidate was rejected. Returning no slate is the explicit signal.
 
         if not approved:
             last_stage = round_diagnostics[-1]["status"] if round_diagnostics else "not_started"

@@ -731,7 +731,14 @@ def _analyze_style_or_item(
             clarification_question=style_clarification,
         )
 
-    selected_id = task_input.item_id or task_input.selected_item_id
+    selected_id = str(
+        route.extracted.get("confirmed_anchor_id")
+        or task_input.item_id
+        or task_input.selected_item_id
+        or ""
+    )
+    if not selected_id:
+        selected_id = ""
     anchors = resolve_anchor_items(wardrobe, task_input.request, item_id=selected_id)
     anchor = anchors[0] if len(anchors) == 1 else None
     anchor_source = "wardrobe"
@@ -1653,11 +1660,6 @@ def _analyze_gap(
         for row in _semantic_scenario_gap_requirements(route)
         if str(row.get("id") or "") not in known_scenario_gap_ids
     )
-    normalized_request = task_input.request.casefold()
-    explicit_general_audit = any(marker in normalized_request for marker in (
-        "基础衣橱", "胶囊衣橱", "整体结构", "品类覆盖", "均衡衣橱", "风格单品",
-        "日常完整搭配", "完整日常穿搭", "日常完整穿搭", "关键功能缺口", "核心功能缺口",
-    ))
     # A wardrobe audit can always return a bounded structural assessment.
     # Missing scenario details lower confidence; they do not block delivery.
     gap_clarification = ""

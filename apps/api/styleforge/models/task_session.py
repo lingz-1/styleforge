@@ -226,6 +226,11 @@ def reduce_task_session(
         adjustment_ledger.append({
             "request": request.strip(),
             "outfit_id": current_outfit_id,
+            "source_outfit_id": str(
+                first_alternative.get("source_outfit_id")
+                or result.get("source_outfit_id")
+                or ""
+            ),
             "item_ids": list(first_alternative.get("item_ids") or current_item_ids),
             "replaced_item_ids": list(result.get("replaced_item_ids") or []),
             "added_item_ids": list(result.get("added_item_ids") or []),

@@ -110,6 +110,7 @@
               <el-image :src="itemImage(itemId)" fit="cover">
                 <template #error><div class="image-empty">无图</div></template>
               </el-image>
+              <span v-if="outfitItemUsage(outfit, itemId)" class="color-conflict-badge" :title="outfitItemUsage(outfit, itemId)">颜色待核对</span>
             </div>
           </div>
           <p v-for="reason in outfitNotes(outfit, outfit.reasons || [])" :key="reason">{{ reason }}</p>
@@ -148,7 +149,7 @@
       <div class="section-heading"><h3>{{ result.message || '局部修改方案' }}</h3><span v-if="SLOT_LABELS[result.target_slot]">仅修改 {{ slotLabel(result.target_slot) }}</span></div>
       <p class="muted">锁定：{{ (result.locked_item_ids || []).join('、') || '无' }}</p>
       <div class="outfit-grid">
-        <article v-for="(outfit, index) in result.alternatives || []" :key="outfit.outfit_id || index" class="outfit-card">
+        <article v-for="(outfit, index) in result.alternatives || []" :key="outfit.outfit_id" class="outfit-card">
           <header><span>替换方案 {{ index + 1 }}</span><strong>{{ outfitScore(outfit) }}</strong></header>
           <p v-if="outfit.delivery_tier === 'degraded_usable' || outfit.acceptance_status === 'DEGRADED_ACCEPTED'" class="degraded-note">
             替代方案 · {{ outfitText(outfit.degraded_reason) || '当前衣橱暂时没有更合适的方案' }}
@@ -162,6 +163,7 @@
               @click="emit('select-item', itemId)"
             >
               <el-image :src="itemImage(itemId)" fit="cover" />
+              <span v-if="outfitItemUsage(outfit, itemId)" class="color-conflict-badge" :title="outfitItemUsage(outfit, itemId)">颜色待核对</span>
             </div>
           </div>
           <p v-for="note in outfitNotes(outfit, [outfit.reasoning || outfit.reason])" :key="note">{{ note }}</p>
@@ -188,9 +190,9 @@
         <div class="section-heading"><h3>衣橱内可落实</h3><span>{{ (result.wardrobe_matches || []).length }} 件</span></div>
         <ItemGrid :items="result.wardrobe_matches || []" />
         <div v-if="result.sample_outfits?.length" class="section-heading"><h3>完整搭配示例</h3></div>
-        <article v-for="(outfit, index) in result.sample_outfits || []" :key="outfit.outfit_id || index" class="outfit-card">
+        <article v-for="(outfit, index) in result.sample_outfits || []" :key="outfit.outfit_id" class="outfit-card">
           <header><span>组合 {{ index + 1 }}</span><strong>{{ outfitScore(outfit) }}</strong></header>
-          <div class="image-grid"><div v-for="itemId in outfitIds(outfit)" :key="itemId" class="image-cell clickable" @click="emit('select-item', itemId)"><el-image :src="itemImage(itemId)" fit="cover" /></div></div>
+          <div class="image-grid"><div v-for="itemId in outfitIds(outfit)" :key="itemId" class="image-cell clickable" @click="emit('select-item', itemId)"><el-image :src="itemImage(itemId)" fit="cover" /><span v-if="outfitItemUsage(outfit, itemId)" class="color-conflict-badge" :title="outfitItemUsage(outfit, itemId)">颜色待核对</span></div></div>
           <p>{{ outfitText(outfit.reasoning) }}</p>
           <el-button size="small" plain @click="emit('modify-here', outfit)">在此基础上修改</el-button>
         </article>
@@ -206,10 +208,10 @@
         <ItemGrid :items="items" />
       </div>
       <div v-if="result.sample_outfits?.length" class="outfit-grid">
-        <article v-for="(outfit, index) in result.sample_outfits" :key="outfit.outfit_id || index" class="outfit-card">
+        <article v-for="(outfit, index) in result.sample_outfits" :key="outfit.outfit_id" class="outfit-card">
           <header><span>示例搭配 {{ index + 1 }}</span><strong>{{ outfitScore(outfit) }}</strong></header>
           <p v-if="outfit.review_status === 'rejected' && outfit.review_feedback" class="degraded-note">{{ outfit.review_feedback }}</p>
-          <div class="image-grid"><el-image v-for="itemId in outfitIds(outfit)" :key="itemId" :src="itemImage(itemId)" fit="cover" /></div>
+          <div class="image-grid"><div v-for="itemId in outfitIds(outfit)" :key="itemId" class="image-cell"><el-image :src="itemImage(itemId)" fit="cover" /><span v-if="outfitItemUsage(outfit, itemId)" class="color-conflict-badge" :title="outfitItemUsage(outfit, itemId)">颜色待核对</span></div></div>
           <p>{{ outfitText(outfit.reasoning) }}</p>
           <p v-if="outfit.review_evidence" class="muted">审校依据：{{ outfit.review_evidence }}</p>
         </article>
@@ -342,11 +344,16 @@ async function saveAsOutfit(outfit) {
     ElMessage.warning('这套搭配没有可保存的单品')
     return
   }
+  const outfitId = String(outfit.outfit_id || '').trim()
+  if (!outfitId) {
+    ElMessage.warning('方案标识缺失，请重新生成后再保存')
+    return
+  }
   savingOutfit.value = true
   try {
     await saveOutfit({
       user_id: props.userId,
-      outfit_id: outfit.outfit_id || `saved_${props.payload?.run_id || 'outfit'}`.replace(/[^a-zA-Z0-9_-]/g, '_'),
+      outfit_id: outfitId,
       item_ids: itemIds,
       source_run_id: props.payload?.run_id || '',
     })
@@ -603,12 +610,18 @@ const ItemGrid = defineComponent({
       h(ElImage, { src: itemImage(item.item_id), fit: 'cover' }),
       h('strong', item.name || item.item_id),
       h('span', [item.color, item.slot || item.item_type].filter(Boolean).join(' · ')),
+      item.color_conflict ? h('small', {
+        class: 'item-usage item-conflict',
+        style: 'display:block;color:#8a4b24;line-height:1.35;font-weight:600',
+      }, item.usage || '颜色待核对，请以实物为准') : null,
     ])))
   },
 })
 
 const itemImage = (itemId) => props.imageResolver?.(itemId) ?? imageUrl(`/items/${itemId}/image`)
 const outfitIds = (outfit) => outfit.item_ids || outfit.wardrobe_item_ids || (outfit.items || []).map((item) => item.item_id)
+const outfitItemUsage = (outfit, itemId) => outfit.item_usage?.[itemId]
+  || ((outfit.color_conflict_item_ids || []).includes(itemId) ? '颜色待核对，请以实物为准' : '')
 const fmtScore = (value) => (typeof value === 'number' ? value.toFixed(1) : '—')
 const outfitScore = (outfit) => Number.isFinite(outfit.score) && !['neutral_fallback', 'unscored'].includes(outfit.score_source)
   ? `参考分 ${fmtScore(outfit.score)} / 100` : '暂无评分'
@@ -646,7 +659,9 @@ const scenarioFitLabel = (value) => ({ supported: '适配', conditional: '有条
 .outfit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }.outfit-card { padding: 14px; border: 1px solid #d5dbd6; background: #fff; }
 .outfit-card header { display: flex; justify-content: space-between; margin-bottom: 10px; color: #69736e; font-size: 12px; letter-spacing: .08em; }.outfit-card header strong { color: var(--copper); font-size: 16px; }
 .outfit-card .degraded-note { padding: 7px 9px; border-left: 2px solid #b66a31; background: #fff5e8; color: #8a4b20; font-size: 12px; }.outfit-card .score-note { color: #7c8580; font-size: 11px; }
-.image-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }.image-cell { min-width: 0; }.image-grid :deep(.el-image) { width: 100%; height: 150px; background: #ecefea; }.image-empty { height: 150px; display: grid; place-items: center; color: #9ba39f; }.image-cell.clickable { cursor: pointer; }.image-cell.clickable:hover :deep(.el-image) { outline: 2px solid var(--copper); outline-offset: -2px; }.outfit-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e3e7e2; }
+.image-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }.image-cell { min-width: 0; position: relative; }.image-grid :deep(.el-image) { width: 100%; height: 150px; background: #ecefea; }.image-empty { height: 150px; display: grid; place-items: center; color: #9ba39f; }.image-cell.clickable { cursor: pointer; }.image-cell.clickable:hover :deep(.el-image) { outline: 2px solid var(--copper); outline-offset: -2px; }.outfit-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e3e7e2; }
+.color-conflict-badge { position: absolute; left: 5px; bottom: 5px; padding: 2px 6px; border-radius: 4px; background: rgba(126, 63, 26, .92); color: #fff; font-size: 11px; line-height: 1.4; pointer-events: none; }
+.item-usage { display: block; color: #8a4b24; line-height: 1.35; }.item-usage.item-conflict { font-weight: 600; }
 .outfit-card p { color: #5e6863; font-size: 13px; line-height: 1.6; }.knowledge-layout { display: grid; grid-template-columns: .9fr 1.1fr; gap: 28px; }.summary { font-size: 16px; line-height: 1.8; color: #4f5a54; }
 .principle { padding: 13px 0; border-top: 1px solid #e0e4e0; }.principle p { margin-bottom: 0; color: #68726d; }.item-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }.item-tile { min-width: 0; }.item-tile :deep(.el-image) { width: 100%; height: 130px; background: #edf0ec; }.item-tile strong, .item-tile span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.item-tile strong { margin-top: 7px; font-size: 13px; }.item-tile span { color: #818984; font-size: 11px; }
 .anchor { display: flex; gap: 14px; width: fit-content; min-width: 300px; margin: 16px 0 28px; padding: 10px; border: 1px solid #d6dbd6; }.anchor :deep(.el-image) { width: 96px; height: 110px; }.anchor div { display: flex; flex-direction: column; justify-content: center; }.anchor small { color: var(--copper); }.anchor strong { margin: 6px 0; }.anchor span, .muted { color: #7c8580; font-size: 12px; }.slot-group { margin-top: 26px; }

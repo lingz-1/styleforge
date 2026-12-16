@@ -24,7 +24,6 @@ class CandidateItem(BaseModel):
 
 
 class TaskExecutionInput(BaseModel):
-    allow_wardrobe_read: bool | None = None
     user_id: str = Field(min_length=1, max_length=128)
     request: str = Field(min_length=1, max_length=2000)
     max_results: int = Field(default=3, ge=1, le=10)

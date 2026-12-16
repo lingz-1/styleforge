@@ -144,6 +144,7 @@ def grade_execution(
         or state_grade["status"] == FAIL
     )
     reasonable_output = _reasonable_output_grade(context)
+    business_response = _business_response_grade(context)
     strict_success: bool | None
     if known_failures or system_failure or reasonable_output["status"] == FAIL:
         strict_success = False
@@ -180,6 +181,7 @@ def grade_execution(
         "strict_task_success": strict_success,
         "delivery": delivery,
         "reasonable_output": reasonable_output,
+        "business_response": business_response,
         "hard_violation_observed": bool(
             known_failures or system_failure or reasonable_output["status"] == FAIL
         ),
@@ -208,10 +210,18 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
     for grade in grades:
         task_groups.setdefault(str(grade.get("task_type") or ""), []).append(grade)
     final_complete = bool(grades) and len(fully_graded) == len(grades) and len(strict_known) == len(grades)
-    business = [row.get("business_task_success", row.get("strict_task_success")) for row in grades]
+    business = [
+        row.get("business_response_success", row.get("business_task_success"))
+        for row in grades
+    ]
+    business_complete = bool(grades) and all(value is not None for value in business)
     return {
+        "business_response_success_rate": (
+            sum(value is True for value in business) / len(grades)
+            if business_complete else None
+        ),
         "business_task_success_rate": (sum(v is True for v in business) / len(grades)
-                                       if final_complete and None not in business else None),
+                                       if business_complete else None),
         "case_count": len(grades),
         "fully_graded_case_count": len(fully_graded),
         "strict_task_success_known_count": len(strict_known),
@@ -236,8 +246,11 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
             if graceful_degradation else None
         ),
         "graceful_degradation_attempt_count": len(graceful_degradation),
-        "successful_fallback_count": sum(row.get("success_mode") == "explained_fallback"
-                                         and row.get("business_task_success") is True for row in grades),
+        "successful_fallback_count": sum(
+            row.get("success_mode") == "explained_fallback"
+            and row.get("business_response_success", row.get("business_task_success")) is True
+            for row in grades
+        ),
         "complete_delivery_count": sum(row.get("success_mode") == "complete_delivery"
                                        and row.get("strict_task_success") is True for row in grades),
         "route_status_accuracy": (
@@ -269,9 +282,14 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
                     else None
                 ),
                 "business_task_success_rate": (
-                    sum(row.get("business_task_success") is True for row in rows) / len(rows)
-                    if all(row.get("fully_graded") and row.get("business_task_success") is not None
-                           for row in rows) else None
+                    sum(
+                        row.get("business_response_success", row.get("business_task_success")) is True
+                        for row in rows
+                    ) / len(rows)
+                    if all(
+                        row.get("business_response_success", row.get("business_task_success")) is not None
+                        for row in rows
+                    ) else None
                 ),
                 "strict_task_success_known_subset_rate": (
                     sum(row.get("strict_task_success") is True for row in rows)
@@ -478,6 +496,65 @@ def _reasonable_output_grade(context: GradeContext) -> dict[str, Any]:
             "target_outfit_count": target,
         }
     return {"status": PASS, "reason": "complete_reasonable_delivery"}
+
+
+def _business_response_grade(context: GradeContext) -> dict[str, Any]:
+    """Classify response presence independently from hard constraints and quality.
+
+    A business response succeeds when the system returns substantive output,
+    an explicit limitation/fallback, an allowed clarification, or a concrete
+    error explanation. Correctness and quality remain in separate metrics.
+    """
+    terminal = str(context.final_payload.get("status") or "")
+    result = context.result if isinstance(context.result, Mapping) else {}
+    message = str(
+        result.get("message")
+        or result.get("summary")
+        or context.final_payload.get("message")
+        or ""
+    ).strip()
+    if terminal == "completed":
+        substantive_keys = (
+            "recommendations", "alternatives", "sample_outfits", "wardrobe_matches",
+            "compatible_items_by_slot", "gaps", "scenario_gaps", "principles",
+            "actionable_suggestions", "recommendation_text", "scenario_assessment",
+            "summary", "message",
+        )
+        substantive = bool(context.outfits) or any(
+            bool(result.get(key)) for key in substantive_keys
+        )
+        return {
+            "status": PASS if substantive else FAIL,
+            "mode": "complete_delivery" if substantive else "empty_completion",
+            "reason": "substantive_output" if substantive else "completed_without_output_or_explanation",
+        }
+    if terminal in {"needs_clarification", "infeasible"}:
+        explanation = str(
+            result.get("clarification_question")
+            or result.get("message")
+            or result.get("coverage_limit_reason")
+            or context.final_payload.get("message")
+            or ""
+        ).strip()
+        return {
+            "status": PASS if explanation else FAIL,
+            "mode": "explained_non_delivery",
+            "reason": "explicit_terminal_explanation" if explanation else "missing_terminal_explanation",
+        }
+    if terminal == "failed":
+        error_code = str(result.get("error_code") or context.final_payload.get("error_code") or "").strip()
+        retryable = bool(result.get("retryable") or context.final_payload.get("retryable"))
+        explicit = bool(message and (error_code or retryable))
+        return {
+            "status": PASS if explicit else FAIL,
+            "mode": "explained_error",
+            "reason": "explicit_error_explanation" if explicit else "failure_without_clear_explanation",
+        }
+    return {
+        "status": FAIL,
+        "mode": "missing_response",
+        "reason": "missing_terminal_response",
+    }
 
 
 def _code_observation(context: GradeContext, code: str) -> bool | None:

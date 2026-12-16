@@ -347,6 +347,7 @@ async function run({ itemId = '', label = '' } = {}) {
       // Stage 1 请求通道：active_outfit_id 复用后端 current_outfit_id 字段，
       // selected_item_id 为新增字段。两者都由 Agent 端消费，不影响旧路由。
       activeOutfitId: activeOutfit.value?.outfit_id || '',
+      currentItemIds: activeOutfit.value?.item_ids || [],
       selectedItemId: selectedItemId.value,
     },
   )

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import re
-import uuid
 from copy import deepcopy
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from contextvars import ContextVar
@@ -34,7 +33,6 @@ from styleforge.agentic.environment import (
 from styleforge.agentic.harness import StyleForgeHarness
 from styleforge.agentic.batch_recommendation import cycling_meal_gap, outdoor_needs
 from styleforge.agentic.master_orchestrator import compile_master_plan
-from styleforge.agentic.style_plan import style_plan_from_route
 from styleforge.agentic.task_spec import TaskSpec as AgentTaskSpec
 from styleforge.agentic.tools.local_tools import (
     CAP_KNOWLEDGE,
@@ -54,7 +52,7 @@ from styleforge.models.context import ContextPack
 from styleforge.models.task import CandidateItem, TaskExecutionInput
 from styleforge.models.task_session import TaskPhase, task_session_from_context
 from styleforge.models.task_results import validate_task_result
-from styleforge.orchestration.task_router import TaskRoute, TaskType, build_task_route
+from styleforge.orchestration.task_router import TaskRoute, TaskType
 from styleforge.orchestration.semantic_router import LlmTaskRouter, SemanticRouteOutcome
 from styleforge.orchestration.semantic_constraints import (
     item_satisfies_constraints,
@@ -68,13 +66,11 @@ from styleforge.repositories.run_repository import finish_run, save_candidates, 
 from styleforge.repositories.task_run_repository import (
     fail_task_run,
     finish_task_run,
-    get_task_run,
     start_task_run,
 )
 from styleforge.repositories.user_preferences_repository import get_environment_profile
 from styleforge.repositories.wardrobe_repository import list_items
 from styleforge.services.memory_aggregator import apply_evidence
-from styleforge.services.item_image_loader import load_catalog_image
 from styleforge.services.item_evidence import feature_sources
 from styleforge.services.candidate_scoring import (
     calibrate_context_score,
@@ -84,13 +80,31 @@ from styleforge.services.candidate_scoring import (
 from styleforge.services.delivery_policy import (
     classify_outfit_delivery,
 )
+from styleforge.services.dialogue_policy import (
+    explicit_outfit_count as _explicit_outfit_count,
+    is_active_task_continuation,
+    is_clarification_answer,
+    is_contextual_task_resume,
+    is_explicit_task_resume,
+    is_locked_outfit_slot_adjustment,
+    is_regenerate_outfit_request,
+    is_targeted_outfit_modification,
+    reset_outfit_bindings,
+    targets_all_current_candidates as _targets_all_current_candidates,
+)
 from styleforge.services.memory_evidence import extract_language_evidence
+from styleforge.services.outfit_delivery import (
+    annotate_outfit_color_conflicts,
+    finalize_batch_reasons,
+    finalize_task_result,
+    new_outfit_id,
+    new_revision_outfit_id,
+)
 from styleforge.services.recommend_result_contract import (
     normalize_outfit_recommend_result,
 )
 from styleforge.services.requirement_evidence import select_product_evidence_candidates
 from styleforge.tools.extension_analysis import analyze_extension_task
-from styleforge.tools.extension_items import resolve_anchor_items
 
 
 logger = logging.getLogger(__name__)
@@ -149,22 +163,6 @@ def _explicit_revert_request(request: str) -> bool:
     return any(
         not re.search(r"(?:别|不|不要|不用|不想|禁止|不能)(?:再|给我|把它)?$", text[:match.start()])
         for match in _EXPLICIT_REVERT_RE.finditer(text)
-    )
-
-
-def _wardrobe_blocked(task: TaskExecutionInput, state: Any) -> bool:
-    text = re.sub(r"\s+", "", task.request)
-    if task.allow_wardrobe_read is False or re.search(
-        r"(?:不要|不想|不用|别|禁止|不许|不准|不能|不允许|无需|不需要|不可以)"
-        r"(?:再|让你|你|去|直接|先|擅自|调用工具)*"
-        r"(?:读(?:取)?|查(?:看|询)?|访问|用|使用|调取|翻|看|检索|扫描|参考)"
-        r"(?:一下|我(?:的)?|个人|已有|现有|我的个人)*(?:衣柜|衣橱|有什么|有哪些衣服)", text
-    ):
-        return True
-    if getattr(state, "pending_field", "") != "wardrobe_read_permission":
-        return False
-    return task.allow_wardrobe_read is not True and not re.fullmatch(
-        r"(?:我)?(?:同意|允许|可以|授权)(?:你)?(?:读取|查看|访问|使用|看)(?:我的|我)?(?:衣柜|衣橱)[。！!]?", text
     )
 
 
@@ -399,148 +397,6 @@ def is_follow_up(request: str) -> bool:
     return True
 
 
-def is_explicit_task_resume(request: str) -> bool:
-    """Return true only for an explicit continuation without a new task switch."""
-    text = re.sub(r"\s+", "", request.strip().casefold())
-    if not text:
-        return False
-    continuation = any(marker in text for marker in (
-        "继续刚才", "继续上次", "接着刚才", "接着上次", "继续完成",
-        "接着完成", "沿用刚才", "按照刚才", "按刚才", "继续这个任务",
-        "接着来", "继续看", "接着看", "继续改", "接着改",
-        "继续分析", "接着分析", "继续搭", "接着搭",
-        "continuetheprevious", "continuewhereweleftoff",
-    ))
-    task_switch = bool(re.search(r"(?:改成|换成|另起|改为|转而|换一个任务)", text))
-    return continuation and not task_switch
-
-
-def is_contextual_task_resume(request: str) -> bool:
-    """Recognize anaphoric continuations that do not name the prior task.
-
-    This is intentionally narrower than ordinary conversational relatedness:
-    the turn must refer back to already discussed evidence or a prior decision,
-    and must not contain a clear request to start another business task.
-    """
-    text = re.sub(r"\s+", "", request.strip().casefold())
-    if not text or len(text) > 160:
-        return False
-    explicit_switch = bool(re.search(
-        r"(?:不用了|不做了|取消(?:这个|刚才)?任务|换个话题|另起(?:一个)?任务|"
-        r"重新开始|另外帮我|改做|转而|先不管(?:这个|刚才)|换一个任务)",
-        text,
-    ))
-    fresh_task = bool(re.search(
-        r"(?:帮我|给我|重新)(?:搭|推荐|分析|看看).*(?:一套|穿搭|衣橱|缺口)|"
-        r"(?:想买|准备买|值不值得买|适合我的衣橱|衣柜里还缺什么)",
-        text,
-    ))
-    if explicit_switch or fresh_task:
-        return False
-    return any(marker in text for marker in (
-        "那几", "那些", "这些", "这个结果", "刚才说的", "前面说的",
-        "你刚才", "你前面", "先按", "就按", "照刚才", "按看得出来",
-        "按现有信息", "先这样算", "先这么算",
-    ))
-
-
-def is_active_task_continuation(
-    request: str,
-    active_task_type: str,
-    *,
-    has_session_outfit: bool = False,
-) -> bool:
-    """Keep an immediate conversational reply in the active business task.
-
-    Completed tasks remain active for natural refinements. They are released
-    only when the user clearly cancels, changes topic, or asks for a different
-    business operation. A direct adjustment to a freshly recommended outfit
-    intentionally transitions from recommend to modify.
-    """
-    text = re.sub(r"\s+", "", request.strip().casefold())
-    if not text or len(text) > 240:
-        return False
-    if re.search(
-        r"(?:不用了|不做了|取消(?:这个|刚才)?任务|换个话题|另起(?:一个)?任务|"
-        r"重新开始|另外帮我|改做|转而|先不管(?:这个|刚才)|换一个任务)",
-        text,
-    ):
-        return False
-    if (
-        active_task_type == TaskType.OUTFIT_RECOMMEND.value
-        and has_session_outfit
-        and any(marker in text for marker in (
-            "换", "改", "替换", "别用", "不要这", "保留", "别动",
-            "不喜欢", "加件", "加一个", "去掉", "删掉",
-        ))
-    ):
-        return False
-    explicit_fresh_task = bool(re.search(
-        r"(?:帮我|给我|重新)(?:搭|推荐|分析|看看).*(?:一套|穿搭|衣橱|缺口)|"
-        r"(?:明天|后天|下周|周末).*(?:穿什么|怎么搭)|"
-        r"(?:想买|准备买|值不值得买|适合我的衣橱|衣柜里还缺什么)",
-        text,
-    ))
-    continuation_marker = any(marker in text for marker in (
-        "继续", "接着", "再", "还是", "也", "别", "先", "那", "这些",
-        "这个", "每双", "页面", "室内", "主要", "大概", "有一点",
-        "不是", "刚才", "前面", "按", "就",
-    ))
-    return not explicit_fresh_task or continuation_marker
-
-
-def is_locked_outfit_slot_adjustment(request: str) -> bool:
-    """Whether the user keeps the outfit and asks to resolve one slot."""
-    text = re.sub(r"\s+", "", request.strip().casefold())
-    if not text or len(text) > 200:
-        return False
-    keeps_rest = any(marker in text for marker in (
-        "其他衣服都定了", "其他都定了", "其余衣服都定了", "其余都定了",
-        "其他都不变", "其余都不变", "其他别动", "其余别动",
-    ))
-    names_slot = any(marker in text for marker in (
-        "鞋", "上衣", "衬衫", "裤", "裙", "外套", "包", "配饰",
-    ))
-    asks_resolution = any(marker in text for marker in (
-        "怎么办", "怎么改", "怎么换", "换成", "改成", "替换",
-    ))
-    return keeps_rest and names_slot and asks_resolution
-
-
-def is_clarification_answer(request: str) -> bool:
-    """Whether a turn can answer the active task's pending clarification.
-
-    A pending clarification temporarily owns the next ordinary user turn.  We
-    release that ownership only for an explicit cancellation or task switch;
-    this lets natural replies such as ``周末约会，要久走，不穿高跟鞋`` resume
-    the frozen task without forcing the user to say ``继续刚才``.
-    """
-    text = re.sub(r"\s+", "", request.strip().casefold())
-    if not text or len(text) > 300:
-        return False
-    task_switch = bool(re.search(
-        r"(?:不用了|不做了|取消(?:这个|刚才)?任务|换个话题|另起(?:一个)?任务|"
-        r"重新开始|另外帮我|改做|转而|先不管(?:这个|刚才)|换一个任务)",
-        text,
-    ))
-    return not task_switch
-
-
-def _explicit_outfit_count(request: str) -> int | None:
-    """Read an explicit 1-10 look count without treating unrelated numbers as output size."""
-    match = re.search(
-        r"(?:给我|生成|完成|返回|做|要|那)?\s*"
-        r"(?P<count>10|[1-9]|一|二|两|三|四|五|六|七|八|九|十)\s*套",
-        request,
-    )
-    if match is None:
-        return None
-    value = match.group("count")
-    chinese = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
-               "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
-    return chinese.get(value, int(value) if value.isdigit() else None)
-
-
 def _merge_unique_rows(previous: Any, current: Any) -> list[Any]:
     """Merge JSON-safe semantic rows while preserving the original order."""
     merged: list[Any] = []
@@ -759,11 +615,79 @@ def _resolve_anchor_confirmation(task, state, route, wardrobe) -> None:
         else:
             retained.append(rule)
     if removed:
-        route.extracted.update(item_constraints=retained, confirmed_anchor_id=selected,
-                               superseded_anchor_constraints=removed)
+        disputed_tokens = {
+            alias
+            for rule in removed
+            for term in rule.get("include_any") or []
+            for alias in sorted(colors, key=len, reverse=True)
+            if str(term).casefold().startswith(alias)
+        }
+
+        def remove_tokens(text: str) -> str:
+            cleaned = str(text or "")
+            for token in sorted(disputed_tokens, key=len, reverse=True):
+                if re.fullmatch(r"[A-Za-z ]+", token):
+                    cleaned = re.sub(rf"(?i)\\b{re.escape(token)}\\b", "", cleaned)
+                else:
+                    cleaned = cleaned.replace(token, "")
+            return re.sub(r"[ \t]+", " ", cleaned).strip(" ，,。\n")
+
+        removed_sources = {
+            str(rule.get("source_text") or "").strip()
+            for rule in removed
+            if str(rule.get("source_text") or "").strip()
+        }
+        retained_goals = [
+            goal for goal in route.extracted.get("fit_goals") or []
+            if str((goal if isinstance(goal, dict) else goal.model_dump()).get("source_text") or "").strip()
+            not in removed_sources
+        ]
+        previous_spec = dict(route.extracted.get("task_spec") or {})
+        previous_request = remove_tokens(str(previous_spec.get("request") or ""))
+        confirmation = f"确认保留已选单品「{item.name}」"
+        semantic_request = "\n".join(
+            part for part in (previous_request, confirmation) if part
+        )
+        previous_goal = remove_tokens(str(previous_spec.get("goal") or ""))
+        semantic_goal = previous_goal or confirmation
+        if item.name not in semantic_goal:
+            semantic_goal += f"，以「{item.name}」为确认保留的锚点"
+        route.extracted.update(
+            item_constraints=retained,
+            fit_goals=retained_goals,
+            confirmed_anchor_id=selected,
+            confirmed_anchor_name=item.name,
+            superseded_anchor_constraints=removed,
+        )
         route.extracted.pop('pending_field', None)
-        if route.extracted.get('task_spec'):
-            route.extracted['task_spec'] = dict(route.extracted['task_spec'], item_constraints=retained)
+        spec = AgentTaskSpec.from_semantics(
+            semantic_request,
+            route.task_type.value,
+            semantic_goal,
+            route.extracted,
+        ).model_dump(mode="json")
+        requirements = list(dict.fromkeys([
+            *(
+                remove_tokens(str(value))
+                for value in previous_spec.get("requirements") or []
+                if remove_tokens(str(value))
+            ),
+            *(
+                str(value).strip()
+                for value in spec.get("requirements") or []
+                if str(value).strip() and str(value) != "保留已确认的锚点单品"
+            ),
+            f"保留已确认的锚点单品：{item.name}（{selected}）",
+        ]))
+        spec.update(
+            request=semantic_request,
+            goal=semantic_goal,
+            requirements=requirements,
+            confirmed_anchor_id=selected,
+            item_constraints=retained,
+            fit_goals=retained_goals,
+        )
+        route.extracted["task_spec"] = spec
 
 
 def _replaces_item_anchor(request: str) -> bool:
@@ -782,7 +706,13 @@ def _restore_task_input_from_state(
     """Hydrate omitted follow-up anchors from the authoritative task state."""
     if task_state is None:
         return task_input
+    if is_regenerate_outfit_request(task_input.request):
+        return task_input
     active_type = str(task_state.task_type or "")
+    targeted_modification = bool(
+        task_state.current_outfit_id
+        and is_targeted_outfit_modification(task_input.request)
+    )
     continuation = bool(
         task_state.owns_next_turn
         or is_explicit_task_resume(task_input.request)
@@ -793,7 +723,7 @@ def _restore_task_input_from_state(
             has_session_outfit=bool(task_state.current_item_ids),
         )
     )
-    if not continuation:
+    if not continuation and not targeted_modification:
         return task_input
     updates: dict[str, Any] = {}
     if (
@@ -805,7 +735,7 @@ def _restore_task_input_from_state(
     ):
         updates["item_id"] = task_state.anchor_item_ids[0]
         updates["selected_item_id"] = task_state.anchor_item_ids[0]
-    if active_type == TaskType.OUTFIT_MODIFY.value:
+    if active_type == TaskType.OUTFIT_MODIFY.value or targeted_modification:
         targets_all = (
             len(task_state.current_candidates) > 1
             and _targets_all_current_candidates(task_input.request)
@@ -821,15 +751,6 @@ def _restore_task_input_from_state(
     ):
         updates["candidate_item"] = CandidateItem.model_validate(task_state.candidate_item)
     return task_input.model_copy(update=updates) if updates else task_input
-
-
-def _targets_all_current_candidates(request: str) -> bool:
-    normalized = re.sub(r"\s+", "", request)
-    return bool(re.search(
-        r"(?:这|那|刚才)?(?:几|两|三)?套(?:都|全部|一起)|"
-        r"(?:全部|都)(?:换|改|调整|重搭)|每套",
-        normalized,
-    ))
 
 
 # Body regions the Agent writes in placement -> the slot word the front end
@@ -1051,15 +972,27 @@ class MultiTaskWorkflow:
         )
         active_task_type = task_state.task_type if task_state else ""
         pending_clarification = bool(task_state and task_state.owns_next_turn)
-        resume_signal = is_explicit_task_resume(task_input.request) or (
-            pending_clarification and is_clarification_answer(task_input.request)
-        ) or (
-            bool(task_state) and (
-                is_contextual_task_resume(task_input.request)
-                or is_active_task_continuation(
-                    task_input.request,
-                    active_task_type,
-                    has_session_outfit=bool(session_item_ids),
+        regenerate = is_regenerate_outfit_request(task_input.request)
+        targeted_outfit_edit = bool(
+            not regenerate
+            and is_targeted_outfit_modification(task_input.request)
+            and (
+                session_outfit_id
+                or task_input.current_outfit_id
+                or task_input.current_item_ids
+            )
+        )
+        resume_signal = False if regenerate else (
+            is_explicit_task_resume(task_input.request) or (
+                pending_clarification and is_clarification_answer(task_input.request)
+            ) or (
+                bool(task_state) and (
+                    is_contextual_task_resume(task_input.request)
+                    or is_active_task_continuation(
+                        task_input.request,
+                        active_task_type,
+                        has_session_outfit=bool(session_item_ids),
+                    )
                 )
             )
         )
@@ -1073,6 +1006,16 @@ class MultiTaskWorkflow:
                 resume_task_type = TaskType(str(active_task_type))
             except ValueError:
                 resume_task_type = None
+        if regenerate:
+            requested_for_router = TaskType.OUTFIT_RECOMMEND
+            if (task_state is not None and active_task_type == TaskType.OUTFIT_RECOMMEND.value
+                    and task_state.task_spec):
+                resume_task_type = TaskType.OUTFIT_RECOMMEND
+        elif targeted_outfit_edit:
+            requested_for_router = TaskType.OUTFIT_MODIFY
+            resume_task_type = None
+        else:
+            requested_for_router = task_input.requested_task_type or resume_task_type
         semantic_router = getattr(self, "semantic_router", None)
         if semantic_router is not None:
             locked_slot_adjustment = bool(
@@ -1082,8 +1025,7 @@ class MultiTaskWorkflow:
                 and is_locked_outfit_slot_adjustment(task_input.request)
             )
             requested_for_router = (
-                task_input.requested_task_type
-                or resume_task_type
+                requested_for_router
                 or (TaskType.OUTFIT_MODIFY if locked_slot_adjustment else None)
             )
             try:
@@ -1219,109 +1161,6 @@ class MultiTaskWorkflow:
                 type(journal_error).__name__,
             )
 
-    def _replay_completed_task(
-        self,
-        task_input: TaskExecutionInput,
-        task_state: Any,
-        request_fingerprint: str = "",
-    ) -> dict[str, Any] | None:
-        """Replay a durable completed result for a pure resume instruction.
-
-        A process restart can happen after the business result was committed
-        but before the client observed it.  Re-running the task would mutate an
-        already-modified outfit a second time.  The task journal is the source
-        of truth here: replay its validated result and write a new audit row,
-        without spending another model call.
-        """
-        if (
-            task_state is None
-            or task_state.phase is not TaskPhase.COMPLETED
-            or not is_explicit_task_resume(task_input.request)
-            or not task_state.last_completed_run_id
-        ):
-            return None
-        try:
-            task_type = TaskType(str(task_state.task_type))
-        except ValueError:
-            return None
-        # A new styling request is read-only. Preserve replay for reconnects
-        # and for mutations that must never be applied a second time.
-        if (task_type == TaskType.ITEM_ADVICE and task_state.recent_item_looks
-                and re.search(r"(?:继续|接着)搭(?:这|那|同一)|再搭|换个搭法|另一套", task_input.request)
-                and not re.search(r"断了|恢复|原样|上一套|刚才那套|重新显示", task_input.request)):
-            return None
-        with database_session(self.database_path) as connection:
-            source = get_task_run(
-                connection,
-                user_id=task_input.user_id,
-                run_id=task_state.last_completed_run_id,
-            )
-        if (
-            source is None
-            or source.get("status") != "completed"
-            or not isinstance(source.get("result"), dict)
-            or source.get("task_type") != task_type.value
-        ):
-            return None
-        context_pack = dict(source.get("context_pack") or {})
-        result = deepcopy(source["result"])
-        diagnostics = {
-            "completed_task_replay": True,
-            "source_run_id": task_state.last_completed_run_id,
-            "llm": {
-                "logical_calls": 0,
-                "provider_attempts": 0,
-                "prompt_tokens": 0,
-                "completion_tokens": 0,
-                "total_tokens": 0,
-            },
-        }
-        with database_session(self.database_path) as connection:
-            run_id = start_task_run(
-                connection,
-                user_id=task_input.user_id,
-                task_type=task_type,
-                request=task_input.request,
-                idempotency_key=task_input.idempotency_key,
-                request_fingerprint=request_fingerprint,
-            )
-            finish_task_run(
-                connection,
-                run_id=run_id,
-                status="completed",
-                context_pack=context_pack,
-                result=result,
-                diagnostics=diagnostics,
-            )
-        return {
-            "run_id": run_id,
-            "user_id": task_input.user_id,
-            "request": task_input.request,
-            "task_type": task_type.value,
-            "selected_subgraph": "completed_task_replay",
-            "route": {
-                "task_type": task_type.value,
-                "subgraph": f"{task_type.value}_subgraph",
-                "confidence": 1.0,
-                "reason": "durable_completed_task_replay",
-                "required_capabilities": [],
-                "extracted": dict(task_state.extracted),
-            },
-            "status": "completed",
-            "context_pack": context_pack,
-            "result": result,
-            "trace": [],
-            "diagnostics": diagnostics,
-            "image_endpoint_template": "/items/{item_id}/image",
-            "agents": {},
-            "llm_enabled": self.llm_client is not None,
-            "llm_call_count": 0,
-            "llm_usage": self._usage_payload(
-                diagnostics["llm"], memory_scheduled=False
-            ),
-            "recovered_from_completed_task": True,
-        }
-
     def execute(
         self,
         task_input: TaskExecutionInput,
@@ -1334,52 +1173,23 @@ class MultiTaskWorkflow:
         try:
             request_fingerprint = task_input.request_fingerprint()
             task_state = task_session_from_context(session_context)
-            if _wardrobe_blocked(task_input, task_state):
-                kind = task_input.requested_task_type
-                if not kind:
-                    if re.search(r"缺|盘点|精简", task_input.request):
-                        kind = TaskType.WARDROBE_GAP
-                    elif task_input.candidate_item or re.search(r"值得买|值不值|搭不搭|兼容", task_input.request):
-                        kind = TaskType.WARDROBE_COMPATIBILITY
-                    elif task_state and task_state.task_type:
-                        kind = TaskType(task_state.task_type)
-                    else:
-                        kind = TaskType.OUTFIT_RECOMMEND
-                route = build_task_route(kind, reason="wardrobe_read_denied",
-                                         extracted={"pending_field": "wardrobe_read_permission"})
-                question = "本轮未读取衣橱，无法根据已有衣物做判断。你愿意提供相关单品信息，还是允许读取衣橱？"
-                result = {"status": "needs_clarification", "message": question,
-                          "clarification_question": question}
-                diagnostics = {"wardrobe_read_allowed": False}
-                with database_session(self.database_path) as connection:
-                    run_id = start_task_run(connection, user_id=task_input.user_id,
-                                            task_type=kind, request=task_input.request,
-                                            idempotency_key=task_input.idempotency_key,
-                                            request_fingerprint=request_fingerprint)
-                    finish_task_run(connection, run_id=run_id, status=result["status"],
-                                    context_pack={}, result=result, diagnostics=diagnostics)
-                return {
-                    "run_id": run_id, "user_id": task_input.user_id, "request": task_input.request,
-                    "task_type": kind.value, "route": route.to_dict(), "status": result["status"],
-                    "result": result, "context_pack": {}, "diagnostics": diagnostics,
-                    "selected_subgraph": "permission_guard", "trace": [],
-                    "llm_enabled": False, "llm_call_count": 0,
-                    "llm_usage": self._usage_payload({}, memory_scheduled=False),
-                }
-            task_input = _restore_task_input_from_state(task_input, task_state)
-            replayed = self._replay_completed_task(task_input, task_state, request_fingerprint)
-            if replayed is not None:
-                observability.record_operation(
-                    "task_run",
-                    success=True,
-                    duration_ms=(perf_counter() - started_at) * 1000.0,
-                    component="task_workflow",
-                    run_id=str(replayed.get("run_id") or ""),
-                    task_type=str(replayed.get("task_type") or ""),
-                    status="completed",
-                    replayed=True,
-                )
-                return replayed
+            regenerate = is_regenerate_outfit_request(task_input.request)
+            if regenerate:
+                count = _explicit_outfit_count(task_input.request)
+                if count is None and task_state and task_state.task_type == TaskType.OUTFIT_RECOMMEND.value:
+                    count = task_state.max_results
+                task_input = task_input.model_copy(update={
+                    "requested_task_type": TaskType.OUTFIT_RECOMMEND,
+                    "current_outfit_id": "",
+                    "current_item_ids": [],
+                    "item_id": "",
+                    "selected_item_id": "",
+                    **({"max_results": count} if count is not None else {}),
+                })
+                session_context = reset_outfit_bindings(session_context)
+                task_state = task_session_from_context(session_context)
+            else:
+                task_input = _restore_task_input_from_state(task_input, task_state)
             pending_clarification = bool(task_state and task_state.owns_next_turn)
             if is_explicit_task_resume(task_input.request) or (
                 pending_clarification and is_clarification_answer(task_input.request)
@@ -2043,6 +1853,7 @@ class MultiTaskWorkflow:
                 item_type_by_id,
                 evaluation_weights=self._evaluation_weights(initial_context),
             )
+            result = finalize_task_result(TaskType.OUTFIT_MODIFY.value, result)
             status = str(result.get("status", "infeasible"))
             with database_session(self.database_path) as connection:
                 finish_task_run(
@@ -2099,6 +1910,21 @@ class MultiTaskWorkflow:
     ) -> dict[str, Any]:
         """Wrap one or more Harness modify outcomes into the OutfitModifyResult
         contract — one alternative per successful target."""
+        if not targets or not outcomes:
+            message = "请先从刚才的方案中选择一套，再告诉我要修改哪一处。"
+            return validate_task_result(
+                TaskType.OUTFIT_MODIFY,
+                {
+                    "status": "needs_clarification",
+                    "current_outfit_id": task_input.current_outfit_id or "",
+                    "target_slot": "",
+                    "replaced_item_ids": [],
+                    "locked_item_ids": [],
+                    "alternatives": [],
+                    "message": message,
+                    "clarification_question": message,
+                },
+            )
         if len(outcomes) == 1:
             return self._agentic_modify_outcome_to_result(
                 task_input,
@@ -2199,6 +2025,10 @@ class MultiTaskWorkflow:
             {
                 "status": "completed",
                 "current_outfit_id": alternatives[0]["outfit_id"],
+                "source_outfit_ids": [
+                    str(alternative.get("source_outfit_id") or "")
+                    for alternative in alternatives
+                ],
                 "target_slot": target_slot,
                 "replaced_item_ids": all_replaced,
                 "added_item_ids": all_added,
@@ -2287,8 +2117,12 @@ class MultiTaskWorkflow:
                             "locked_item_ids": list(target.get("item_ids") or []),
                             "alternatives": [{
                                 "outfit_id": base_id,
+                                "source_outfit_id": base_id,
                                 "item_ids": list(target.get("item_ids") or []),
                                 "reasoning": message,
+                                "acceptance_status": "STAGED",
+                                "delivery_tier": "strict_pass",
+                                "retained": True,
                             }],
                             "message": message,
                         },
@@ -2338,10 +2172,13 @@ class MultiTaskWorkflow:
                             "locked_item_ids": list(target.get("item_ids") or []),
                             "alternatives": [{
                                 "outfit_id": base_id,
+                                "source_outfit_id": base_id,
                                 "item_ids": list(target.get("item_ids") or []),
                                 "reasoning": message,
                                 "delivery_tier": "degraded_usable",
                                 "degraded_reason": f"目录无法验证：{unresolved}",
+                                "acceptance_status": "DEGRADED_ACCEPTED",
+                                "retained": True,
                             }],
                             "message": message,
                         },
@@ -2486,6 +2323,10 @@ class MultiTaskWorkflow:
                 "strict_alternative_count": strict_alternatives,
                 "usable_alternative_count": len(alternatives),
                 "current_outfit_id": alternatives[0]["outfit_id"],
+                "source_outfit_ids": [
+                    str(alternative.get("source_outfit_id") or "")
+                    for alternative in alternatives
+                ],
                 "target_slot": target_slot,
                 "replaced_item_ids": all_replaced,
                 "added_item_ids": all_added,
@@ -2547,7 +2388,7 @@ class MultiTaskWorkflow:
             ):
                 return None, "explicit_requirement_violation"
         base_id = target.get("outfit_id") or task_input.current_outfit_id or ""
-        new_outfit_id = f"{base_id or 'outfit'}-mod-{uuid.uuid4().hex[:6]}"
+        revised_outfit_id = new_revision_outfit_id()
         replaced = [item_id for item_id in base_item_ids if item_id not in item_ids]
         locked = [item_id for item_id in base_item_ids if item_id in item_ids]
         added = [item_id for item_id in item_ids if item_id not in base_item_ids]
@@ -2622,27 +2463,27 @@ class MultiTaskWorkflow:
                 "；".join(limits[:2]) if limits else "目前只能确认单品替换，无法保证整套的场合适配度。"
             )
             reasoning = degraded_reason
-        return (
-            {
-                "outfit_id": new_outfit_id,
-                "item_ids": item_ids,
-                "reasoning": reasoning,
-                "replaced_item_ids": replaced,
-                "added_item_ids": added,
-                "locked_item_ids": locked,
-                "hard_valid": hard_valid,
-                "score": score["score"],
-                "llm_score": score["llm_score"],
-                "score_details": score["score_details"],
-                "dimension_scores": score["dimension_scores"],
-                "evaluation_weights": score["evaluation_weights"],
-                "score_source": score["score_source"],
-                "acceptance_status": acceptance_status,
-                "delivery_tier": delivery.tier,
-                "degraded_reason": degraded_reason,
-            },
-            "ok",
-        )
+        alternative = {
+            "outfit_id": revised_outfit_id,
+            "source_outfit_id": base_id,
+            "item_ids": item_ids,
+            "reasoning": reasoning,
+            "replaced_item_ids": replaced,
+            "added_item_ids": added,
+            "locked_item_ids": locked,
+            "hard_valid": hard_valid,
+            "score": score["score"],
+            "llm_score": score["llm_score"],
+            "score_details": score["score_details"],
+            "dimension_scores": score["dimension_scores"],
+            "evaluation_weights": score["evaluation_weights"],
+            "score_source": score["score_source"],
+            "acceptance_status": acceptance_status,
+            "delivery_tier": delivery.tier,
+            "degraded_reason": degraded_reason,
+        }
+        annotate_outfit_color_conflicts(alternative, list(getattr(outfit, "items", None) or []))
+        return alternative, "ok"
 
     # --- Stage 4b: agentic primary recommend chain -----------------------
 
@@ -2972,6 +2813,7 @@ class MultiTaskWorkflow:
                 llm_call_count=model_calls,
                 evaluation_weights=self._evaluation_weights(initial_context),
             )
+            result = finalize_task_result(TaskType.OUTFIT_RECOMMEND.value, result)
             status = str(result.get("status", "infeasible"))
             result = normalize_outfit_recommend_result(
                 result,
@@ -3097,6 +2939,11 @@ class MultiTaskWorkflow:
                     skills_root=self.skills_root,
                 )
                 _resolve_anchor_confirmation(task_input, task_session_from_context(session_context), route, wardrobe_items)
+                semantic_request = str(
+                    (route.extracted.get("task_spec") or {}).get("request")
+                    or task_input.request
+                )
+                semantic_task_input = task_input.model_copy(update={"request": semantic_request})
                 extension_analysis = analyze_extension_task(
                     database_path=self.database_path,
                     knowledge_root=self.knowledge_root,
@@ -3140,6 +2987,9 @@ class MultiTaskWorkflow:
                         "request": semantic_request,
                         "task_type": route.task_type.value,
                         "task_spec": route.extracted.get("task_spec"),
+                        "confirmed_anchor_id": str(
+                            route.extracted.get("confirmed_anchor_id") or ""
+                        ),
                         "require_user_intent": True,
                         "semantic_required_slots": list(route.extracted.get("required_slots") or []),
                         "semantic_slot_choices": list(route.extracted.get("slot_choices") or []),
@@ -3182,6 +3032,7 @@ class MultiTaskWorkflow:
             if compatibility_retrieval:
                 diagnostics["compatibility_retrieval"] = compatibility_retrieval
             result = self._agentic_extension_to_result(task_input, outcome)
+            result = finalize_task_result(route.task_type.value, result)
             status = str(result.get("status", "infeasible"))
             with database_session(self.database_path) as connection:
                 finish_task_run(
@@ -3306,7 +3157,7 @@ class MultiTaskWorkflow:
             ):
                 skipped += 1
                 continue
-            outfit_id = f"rec-{uuid.uuid4().hex[:8]}"
+            outfit_id = new_outfit_id("look")
             slot_items: dict[str, str] = {}
             for item_id in item_ids:
                 slot = infer_slot(str(item_type_by_id.get(item_id, "")))
@@ -3419,24 +3270,24 @@ class MultiTaskWorkflow:
                 )
             if delivery.tier == "degraded_usable" and not degraded_reason:
                 degraded_reason = "当前衣橱中未找到完全匹配的组合，这套供你参考"
-            recommendations.append(
-                {
-                    "outfit_id": outfit_id,
-                    "item_ids": item_ids,
-                    "slot_items": slot_items,
-                    "hard_valid": hard_valid,
-                    "score": score["score"],
-                    "llm_score": score["llm_score"],
-                    "score_details": score["score_details"],
-                    "dimension_scores": score["dimension_scores"],
-                    "evaluation_weights": score["evaluation_weights"],
-                    "score_source": score["score_source"],
-                    "acceptance_status": acceptance_status,
-                    "delivery_tier": delivery.tier,
-                    "degraded_reason": degraded_reason,
-                    "reasons": [*guidance, *self._harness_recommend_reasons(candidate, evidence)],
-                }
-            )
+            recommendation = {
+                "outfit_id": outfit_id,
+                "item_ids": item_ids,
+                "slot_items": slot_items,
+                "hard_valid": hard_valid,
+                "score": score["score"],
+                "llm_score": score["llm_score"],
+                "score_details": score["score_details"],
+                "dimension_scores": score["dimension_scores"],
+                "evaluation_weights": score["evaluation_weights"],
+                "score_source": score["score_source"],
+                "acceptance_status": acceptance_status,
+                "delivery_tier": delivery.tier,
+                "degraded_reason": degraded_reason,
+                "reasons": [*guidance, *self._harness_recommend_reasons(candidate, evidence)],
+            }
+            annotate_outfit_color_conflicts(recommendation, items)
+            recommendations.append(recommendation)
         # Optional accessories only define a distinct look when requested.
         variation_slots = set(outcome.get("semantic_required_slots") or []) & {"bag", "accessory"}
         if re.search(r"(?:换|不同|几款|几种|配哪|比较|轮换).{0,6}(?:包|配饰|首饰)", task_input.request):
@@ -3469,7 +3320,7 @@ class MultiTaskWorkflow:
         recommendations = unique_recommendations
         recommendations.sort(key=lambda recommendation: -recommendation["score"])
         if outcome.get("batch_recommendation"):
-            self._finalize_batch_reasons(recommendations)
+            finalize_batch_reasons(recommendations)
         target_outfit_count = task_input.max_results
         verified_item_sets = {
             frozenset(recommendation["item_ids"])
@@ -3765,49 +3616,6 @@ class MultiTaskWorkflow:
         }
 
     @staticmethod
-    def _finalize_batch_reasons(recommendations: list[dict[str, Any]]) -> None:
-        """Describe reuse from the final ranked set, never a discarded proposal."""
-        reference = re.compile(
-            r"第\s*[\d一二三四五六七八九十]+\s*(?:天|套)|"
-            r"(?:方案|候选)\s*[\d一二三四五六七八九十]+|"
-            r"复用|共用|另外|其他(?:方案|搭配)|"
-            r"\b(?:day|outfit|candidate)\s*\d+|\breus\w*|\bshar\w*",
-            re.IGNORECASE,
-        )
-        labels = {"footwear": "鞋履", "bag": "包", "bottom": "下装", "top": "上装", "one_piece": "连衣裙", "outerwear": "外层", "accessory": "配饰"}
-        for index, recommendation in enumerate(recommendations, 1):
-            reasons: list[str] = []
-            for reason in recommendation.get("reasons") or []:
-                # Item facts are already grounded, and must survive verbatim.
-                if str(reason).startswith("本套实际使用的衣柜单品："):
-                    reasons.append(reason)
-                    continue
-                sentences = [
-                    text.strip() for text in re.split(r"[。；;\n]", str(reason))
-                    if text.strip() and not reference.search(text)
-                    and "Agent 批量轮次后" not in text
-                ]
-                if sentences:
-                    reasons.append("；".join(sentences))
-            item_ids = set(recommendation["item_ids"])
-            reuse = []
-            for other_index, other in enumerate(recommendations, 1):
-                if index == other_index:
-                    continue
-                shared_ids = sorted(item_ids & set(other["item_ids"]))
-                if not shared_ids:
-                    continue
-                shared_slots = sorted(
-                    slot for slot, item_id in recommendation.get("slot_items", {}).items()
-                    if item_id in shared_ids
-                )
-                reuse.append({"with_rank": other_index, "item_ids": shared_ids, "slots": shared_slots})
-                names = "、".join(labels.get(slot, slot) for slot in shared_slots)
-                reasons.append(f"与方案 {other_index} 实际复用：{names or '相同单品'}。")
-            recommendation["reasons"] = reasons
-            recommendation["outfit_set_context"] = {"rank": index, "reuse": reuse}
-
-    @staticmethod
     def _calibrate_hidden_function_reason(text: str, outfit: Any) -> str:
         """Keep component facts while removing unsupported outcome guarantees."""
         items = list(getattr(outfit, "items", None) or [])
@@ -3986,52 +3794,50 @@ class MultiTaskWorkflow:
         task_input: TaskExecutionInput,
         session_context: dict[str, Any] | None,
     ) -> list[dict[str, Any]]:
-        """Resolve the outfit(s) a modify request applies to.
+        """Resolve targets solely by server-owned IDs.
 
-        An explicit ``current_outfit_id`` is a single explicit target (the user
-        picked a card / the front end pinned it). Without one, the session's
-        recent recommendation batch (>= 2 candidates) becomes the target list —
-        "modify all three". Anything else degrades to the single current outfit
-        (possibly empty; the loop then asks for clarification).
+        An explicit ID always wins. A request for every outfit must say so.
+        Otherwise the active/current outfit is the only target; array position
+        is never used as an identity.
         """
-        if task_input.current_outfit_id:
-            item_ids = list(task_input.current_item_ids)
-            if not item_ids:
-                session = session_context or {}
-                if str(session.get("current_outfit_id") or "") == task_input.current_outfit_id:
-                    item_ids = list(session.get("current_item_ids") or [])
-                if not item_ids:
-                    for candidate in session.get("current_candidates") or []:
-                        if str(candidate.get("outfit_id") or "") == task_input.current_outfit_id:
-                            item_ids = list(candidate.get("item_ids") or [])
-                            break
-            return [
-                {
-                    "outfit_id": task_input.current_outfit_id,
-                    "item_ids": item_ids,
-                }
-            ]
-        candidates = (session_context or {}).get("current_candidates")
-        if isinstance(candidates, list) and candidates:
-            # A non-empty batch is the target set whether it holds one outfit
-            # (single) or several ("modify all three").
-            return [
-                {
-                    "outfit_id": str(candidate.get("outfit_id", "")),
-                    "item_ids": list(candidate.get("item_ids", [])),
-                }
-                for candidate in candidates
-            ]
-        # Single-target fallback: an explicit request outfit, else the session's
-        # current outfit.
-        return [
+        session = session_context or {}
+        state = task_session_from_context(session)
+        candidates = [
             {
-                "outfit_id": task_input.current_outfit_id
-                or (session_context or {}).get("current_outfit_id", ""),
-                "item_ids": list(task_input.current_item_ids)
-                or list((session_context or {}).get("current_item_ids", [])),
+                "outfit_id": str(candidate.get("outfit_id") or ""),
+                "item_ids": list(candidate.get("item_ids") or []),
             }
+            for candidate in (state.current_candidates if state else session.get("current_candidates") or [])
+            if isinstance(candidate, dict) and candidate.get("outfit_id")
         ]
+        by_id = {row["outfit_id"]: row for row in candidates}
+
+        def one(outfit_id: str, item_ids: list[str] | None = None) -> list[dict[str, Any]]:
+            known = by_id.get(outfit_id)
+            return [{
+                "outfit_id": outfit_id,
+                "item_ids": list(known["item_ids"] if known else item_ids or []),
+            }]
+
+        if task_input.current_outfit_id:
+            return one(task_input.current_outfit_id, list(task_input.current_item_ids))
+        if _targets_all_current_candidates(task_input.request) and candidates:
+            return candidates
+        active_id = str(
+            (state.current_outfit_id if state else "")
+            or session.get("current_outfit_id") or ""
+        )
+        if active_id:
+            return one(
+                active_id,
+                list(task_input.current_item_ids)
+                or list((state.current_item_ids if state else session.get("current_item_ids") or [])),
+            )
+        if candidates:
+            return [candidates[0]]
+        if task_input.current_item_ids:
+            return [{"outfit_id": "", "item_ids": list(task_input.current_item_ids)}]
+        return []
 
     def _persist_agentic_candidate(
         self,

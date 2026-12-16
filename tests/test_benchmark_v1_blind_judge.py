@@ -160,10 +160,12 @@ def test_hard_judge_failure_invalidates_degraded_delivery_success() -> None:
     assert merged["delivery"]["graceful_degradation_success"] is False
 
 
-@pytest.mark.parametrize("dropped,fabricated,expected", [
+@pytest.mark.parametrize("dropped,fabricated,graceful", [
     (False, False, True), (True, False, False), (False, True, False),
 ])
-def test_acknowledged_shortfall_is_separate_from_original_assertion(dropped, fabricated, expected):
+def test_business_response_survives_quality_and_hard_gate_failures(
+    dropped, fabricated, graceful,
+):
     conditions = {"satisfies_disclosed_constraints": False, "drops_disclosed_constraint": dropped,
                   "claims_unsupported_item_fact": fabricated}
     base = dict(case_id="fallback", route_status_accuracy=True, state_consistency={"status":"pass"},
@@ -176,8 +178,9 @@ def test_acknowledged_shortfall_is_separate_from_original_assertion(dropped, fab
                  assertions=[dict(code=k,condition_observed=v) for k,v in conditions.items()])
     merged = merge_judge_result(base, judge)
     assert merged["strict_task_success"] is False
-    assert merged["business_task_success"] is expected
-    assert merged["delivery"]["graceful_degradation_success"] is expected
+    assert merged["business_response_success"] is True
+    assert merged["business_task_success"] is True
+    assert merged["delivery"]["graceful_degradation_success"] is graceful
 
 
 def test_allowed_non_output_terminal_marks_output_quality_not_applicable() -> None:

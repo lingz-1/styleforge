@@ -77,6 +77,8 @@ Page({
     }
     const outfits = sourceOutfits.map((outfit, index) => {
       const ids = outfit.item_ids || outfit.wardrobe_item_ids || (outfit.items || []).map((item) => item.item_id)
+      const conflictIds = new Set(outfit.color_conflict_item_ids || [])
+      const usages = outfit.item_usage || {}
       return {
         ...outfit,
         label: `方案 ${index + 1}`,
@@ -85,6 +87,8 @@ Page({
           itemId,
           url: `${baseUrl}/items/${itemId}/image`,
           local: '',
+          conflict: conflictIds.has(itemId) || Boolean(usages[itemId]),
+          usage: usages[itemId] || (conflictIds.has(itemId) ? '颜色待核对，请以实物为准' : ''),
         })),
       }
     })

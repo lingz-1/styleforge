@@ -506,6 +506,5 @@ def test_unknown_evidence_does_not_trigger_new_outfit_generation():
     ])
     harness = StyleForgeHarness(llm=llm, environment=_environment())
     outcome = harness.invoke_batch_recommend(_state(), target_candidates=3)
-    assert outcome["batch_rounds"] == 1
     assert sum("tools" in call for call in llm.calls) == 1
-    assert len(outcome["candidates"]) == 3
+    assert outcome["candidates"] == []

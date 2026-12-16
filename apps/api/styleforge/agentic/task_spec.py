@@ -48,17 +48,23 @@ class TaskSpec(BaseModel):
     slot_choices: tuple[_SlotChoice, ...] = ()
     item_constraints: tuple[_ItemConstraint, ...] = ()
     fit_goals: tuple[_FitGoal, ...] = ()
+    confirmed_anchor_id: str = ""
 
     @classmethod
     def from_semantics(cls, request: str, task_type: str, goal: str, extracted: dict[str, Any]) -> TaskSpec:
         keys = ("required_slots", "preserve_slots", "slot_choices", "item_constraints", "fit_goals")
-        excerpts = tuple(dict.fromkeys(
+        excerpts = list(dict.fromkeys(
             row["source_text"] for key in ("slot_choices", "item_constraints", "fit_goals")
             for row in extracted.get(key, [])
         ))
+        confirmed_anchor_id = str(extracted.get("confirmed_anchor_id") or "")
+        if confirmed_anchor_id and "保留已确认的锚点单品" not in excerpts:
+            excerpts.append("保留已确认的锚点单品")
         return cls(request=request, task_type=task_type, goal=goal or request,
                    scenarios=tuple(dict.fromkeys(extracted.get("scenarios", ()))),
-                   requirements=excerpts, **{key: extracted.get(key, ()) for key in keys})
+                   requirements=tuple(excerpts),
+                   confirmed_anchor_id=confirmed_anchor_id,
+                   **{key: extracted.get(key, ()) for key in keys})
 
     def intent(self) -> UserIntent:
         return UserIntent(message=self.request, goal=self.goal, requirements=list(self.requirements))
@@ -72,6 +78,7 @@ class TaskSpec(BaseModel):
             "goal": self.goal,
             "scenarios": list(self.scenarios),
             "user_intent": self.intent(),
+            "confirmed_anchor_id": self.confirmed_anchor_id,
             **{f"semantic_{key}": deepcopy(values[key]) for key in (
                 "required_slots", "preserve_slots", "slot_choices", "item_constraints", "fit_goals",
             )},

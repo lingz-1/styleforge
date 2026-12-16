@@ -12,35 +12,35 @@ from styleforge.orchestration.task_router import TaskType
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.repositories.task_run_repository import (
     finish_task_run,
-    get_task_run,
     start_task_run,
 )
 from styleforge.workflow.task_workflow import (
-    MultiTaskWorkflow, _wardrobe_blocked, _restore_task_input_from_state,
+    MultiTaskWorkflow, _restore_task_input_from_state,
     _explicit_revert_request,
 )
 
 
-def test_unsuccessful_turn_keeps_explicit_anchor_for_resume():
+def test_generic_continue_does_not_bind_previous_item():
     state = reduce_task_session(
         {}, {"task_type": "item_advice", "status": "infeasible"},
         request="这件怎么配", fallback_max_results=1, selected_item_id="known",
     )
     task = TaskExecutionInput(user_id="user", request="继续")
-    assert _restore_task_input_from_state(task, state).item_id == "known"
+    assert _restore_task_input_from_state(task, state).item_id == ""
     changed = task.model_copy(update={"item_id": "new"})
     assert _restore_task_input_from_state(changed, state).item_id == "new"
 
 
-def test_wardrobe_permission_needs_explicit_consent():
+def test_wardrobe_permission_simulation_lives_in_evaluation_layer():
+    from evals.benchmark_v1.pilot.wardrobe_policy import should_deny_wardrobe_read
+
     payload = _clarification_payload()
     payload["route"]["extracted"]["pending_field"] = "wardrobe_read_permission"
-    state = reduce_task_session({}, payload, request="别看我衣柜", fallback_max_results=1)
-    task = TaskExecutionInput(user_id="user", request="继续")
-    assert _wardrobe_blocked(task, state)
-    allowed = task.model_copy(update={"request": "允许读取衣橱"})
-    assert not _wardrobe_blocked(allowed, state)
-    assert _wardrobe_blocked(allowed.model_copy(update={"allow_wardrobe_read": False}), state)
+    reduce_task_session({}, payload, request="别看我衣柜", fallback_max_results=1)
+    assert should_deny_wardrobe_read("继续", "wardrobe_read_permission")
+    assert not should_deny_wardrobe_read("允许读取衣橱", "wardrobe_read_permission")
+    assert should_deny_wardrobe_read("别读取衣柜", "")
+    assert "allow_wardrobe_read" not in TaskExecutionInput.model_fields
     assert not _explicit_revert_request("别换回原来的那件")
     assert not _explicit_revert_request("还是穿黑色吧")
     assert _explicit_revert_request("换回之前那件")
@@ -308,7 +308,7 @@ def test_modify_session_does_not_replace_active_ledger_with_stale_flat_mirror() 
     assert second.adjustment_ledger[-1]["replaced_item_ids"] == ["coat-hard"]
 
 
-def test_completed_task_resume_replays_durable_result_without_router(db_dsn: str) -> None:
+def test_completed_task_resume_has_no_phrase_replay_bypass(db_dsn: str) -> None:
     initialize_database(db_dsn)
     result = {
         "status": "completed",
@@ -357,25 +357,5 @@ def test_completed_task_resume_replays_durable_result_without_router(db_dsn: str
     workflow = object.__new__(MultiTaskWorkflow)
     workflow.database_path = db_dsn
     workflow.llm_client = object()
-
-    payload = workflow.execute(
-        TaskExecutionInput(
-            user_id="u",
-            request="接着来，还是刚才那身。",
-            session_id="s",
-        ),
-        session_context=bind_task_session({}, state),
-    )
-
-    assert payload["status"] == "completed"
-    assert payload["result"] == result
-    assert payload["recovered_from_completed_task"] is True
-    assert payload["llm_call_count"] == 0
-    assert payload["run_id"] != source_run_id
-    with database_session(db_dsn) as connection:
-        replay = get_task_run(
-            connection, user_id="u", run_id=payload["run_id"]
-        )
-    assert replay is not None
-    assert replay["status"] == "completed"
-    assert replay["diagnostics"]["source_run_id"] == source_run_id
+    assert not hasattr(workflow, "_replay_completed_task")
+    assert state.last_completed_run_id == source_run_id

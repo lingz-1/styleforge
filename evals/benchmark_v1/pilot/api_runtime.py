@@ -25,7 +25,7 @@ from styleforge.repositories.chat_repository import (
 )
 from styleforge.services.wardrobe_retrieval import WardrobeHybridRetriever
 from styleforge.tools.weather.schemas import ResolvedLocation, WeatherDay, WeatherFacts
-from styleforge.workflow.task_workflow import MultiTaskWorkflow
+from evals.benchmark_v1.pilot.wardrobe_policy import EvalMultiTaskWorkflow
 
 
 class FrozenBenchmarkWebSearchProvider:
@@ -195,7 +195,7 @@ class ApiPilotExecutor:
         self.user_id = ""
         self.session_id = ""
         self.turn_index = 0
-        self.workflow: MultiTaskWorkflow | None = None
+        self.workflow: EvalMultiTaskWorkflow | None = None
         self.client: TestClient | None = None
         self.restart_log: list[dict[str, Any]] = []
         self._api_module: Any | None = None
@@ -417,7 +417,7 @@ class ApiPilotExecutor:
         for provider in (weather_provider,web_provider):
             if provider is not None:
                 provider.observations = self.context_observations
-        self.workflow = MultiTaskWorkflow(
+        self.workflow = EvalMultiTaskWorkflow(
             database_path=self.dsn,
             knowledge_root=self.settings.knowledge_root,
             llm_client=llm,

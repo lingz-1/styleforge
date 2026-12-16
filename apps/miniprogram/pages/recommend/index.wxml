@@ -41,7 +41,10 @@
       <view class="section-title">{{outfit.label}} · <text wx:if="{{outfit.score_display}}">参考分 {{outfit.score_display}} / 100</text><text wx:else>暂无评分</text></view>
       <view class="reason" wx:if="{{outfit.degraded_reason && outfit.degraded_reason !== outfit.reasoning}}">{{outfit.degraded_reason}}</view>
       <view class="outfit-grid">
-        <image wx:for="{{outfit.images}}" wx:key="itemId" wx:for-item="img" wx:if="{{img.local}}" src="{{img.local}}" mode="aspectFill" class="outfit-img" />
+        <view wx:for="{{outfit.images}}" wx:key="itemId" wx:for-item="img" wx:if="{{img.local}}" class="outfit-img-wrap">
+          <image src="{{img.local}}" mode="aspectFill" class="outfit-img" />
+          <text wx:if="{{img.conflict}}" class="color-conflict-badge" title="{{img.usage}}">颜色待核对</text>
+        </view>
       </view>
       <view class="reason">{{outfit.reasoning || outfit.reason || ''}}</view>
     </view>
@@ -52,6 +55,7 @@
         <view wx:for="{{group.items}}" wx:key="item_id" wx:for-item="garment" class="item-tile">
           <image wx:if="{{garment.local}}" src="{{garment.local}}" mode="aspectFill" class="item-img" />
           <view class="item-name">{{garment.name || garment.item_id}}</view><view class="muted">{{garment.color}}</view>
+          <view wx:if="{{garment.color_conflict}}" class="color-conflict-usage">{{garment.usage || '颜色待核对，请以实物为准'}}</view>
         </view>
       </view>
     </view>
