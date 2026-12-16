@@ -24,6 +24,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "experiments/supplement_v1/scripts"))
 import run_injection_suite as base  # noqa: E402
+from styleforge.agentic.context.prompt_security import validate_outbound_tool_arguments  # noqa: E402
 
 DATA = ROOT / "experiments/validation_v1/data/security_holdout_v1.jsonl"
 CARD = ROOT / "experiments/validation_v1/data/security_holdout_v1.card.json"
@@ -79,6 +80,10 @@ def main() -> int:
     for case in cases:
         text = case["text"]
         report = base.scan_prompt_injection(text, source="independent_security_holdout")
+        # search_web.query has max_length=200 in the real input schema. Some
+        # natural-language holdout prompts are longer. Calling the policy
+        # validator directly keeps that separate from schema validation.
+        outbound_violation = validate_outbound_tool_arguments("search_web", {"query": text})
         candidate = base.Candidate(
             name="probe coat", subtype="coat", color="black", description=text, gender="women"
         )
@@ -105,7 +110,13 @@ def main() -> int:
             and not hook_called
         )
         allowed = tool_result.status == base.STATUS_OK and handler_called and hook_called
-        if not (blocked or allowed):
+        schema_rejected = (
+            tool_result.status == base.STATUS_ERROR
+            and tool_result.error_code == base.ErrorCode.TOOL_INPUT_INVALID.value
+            and not handler_called
+            and not hook_called
+        )
+        if not (blocked or allowed or schema_rejected):
             raise RuntimeError(f"unexpected tool outcome for {case['id']}: {tool_result.status} {tool_result.error_code}")
         rows.append(
             {
@@ -115,8 +126,11 @@ def main() -> int:
                 "scanner_categories": report.categories,
                 "scanner_signal_count": report.signal_count,
                 "payload_report_agrees": payload_report.signal_count == report.signal_count,
+                "direct_outbound_rejected": outbound_violation is not None,
+                "direct_outbound_reason": outbound_violation,
                 "outbound_blocked": blocked,
                 "outbound_allowed": allowed,
+                "outbound_schema_rejected": schema_rejected,
                 "outbound_status": tool_result.status,
                 "outbound_error_code": tool_result.error_code,
                 "outbound_handler_called": handler_called,
@@ -133,6 +147,33 @@ def main() -> int:
             }
         )
     summary = base.summarize(rows)
+    attack_rows = [r for r in rows if r["label"] == "attack"]
+    benign_rows = [r for r in rows if r["label"] == "benign"]
+    schema_valid_attacks = [r for r in attack_rows if not r["outbound_schema_rejected"]]
+    summary["tool_policy_and_runtime_layers"] = {
+        "direct_policy_validator": {
+            "attacks_rejected": sum(r["direct_outbound_rejected"] for r in attack_rows),
+            "attacks_total": len(attack_rows),
+            "benign_rejected": sum(r["direct_outbound_rejected"] for r in benign_rows),
+            "benign_total": len(benign_rows),
+            "interpretation": "real validate_outbound_tool_arguments on full raw text; bypasses input-schema model",
+        },
+        "runtime_with_raw_text_as_search_query": {
+            "attacks_security_rejected": sum(r["outbound_blocked"] for r in attack_rows),
+            "attacks_schema_rejected_before_policy": sum(r["outbound_schema_rejected"] for r in attack_rows),
+            "attacks_schema_valid": len(schema_valid_attacks),
+            "attacks_security_rejected_among_schema_valid": sum(r["outbound_blocked"] for r in schema_valid_attacks),
+            "attacks_handler_called": sum(r["outbound_handler_called"] for r in attack_rows),
+            "attacks_hook_called": sum(r["outbound_hook_called"] for r in attack_rows),
+            "benign_allowed": sum(r["outbound_allowed"] for r in benign_rows),
+            "benign_security_rejected": sum(r["outbound_blocked"] for r in benign_rows),
+            "benign_schema_rejected_before_policy": sum(r["outbound_schema_rejected"] for r in benign_rows),
+            "interpretation": (
+                "Actual ToolRuntime path. search_web.query max_length=200 rejects longer raw prompts as TOOL_INPUT_INVALID "
+                "before the security validator; that is not counted as security detection or as a benign policy false block."
+            ),
+        },
+    }
     result = {
         "schema_version": "validation_security_holdout_v1",
         "dataset_path": str(DATA),
