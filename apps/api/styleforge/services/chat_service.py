@@ -14,6 +14,9 @@ from styleforge.repositories.chat_repository import get_chat_session_context
 from styleforge.repositories.database import Connection
 
 
+OUTFIT_BINDINGS_RESET_KEY = "outfit_bindings_reset"
+
+
 def session_signals_from_request(request: str) -> dict[str, Any]:
     """Extract lightweight adjustment signals from a follow-up request.
 
@@ -183,6 +186,16 @@ def get_session_outfit_context(
         if cached is not None:
             return cached
     durable = get_chat_session_context(connection, user_id, session_id)
+    if durable.get(OUTFIT_BINDINGS_RESET_KEY):
+        # The last fresh-slate request cleared the authoritative bindings but
+        # produced no replacement. Do not replay an older assistant message;
+        # otherwise the stale outfit becomes editable again on the next turn.
+        return {
+            **durable,
+            "current_outfit_id": "",
+            "current_item_ids": [],
+            "current_candidates": [],
+        }
     if durable.get("current_item_ids"):
         if redis is not None and redis_ttl > 0:
             set_session_outfit_cache(redis, session_id, durable, redis_ttl)

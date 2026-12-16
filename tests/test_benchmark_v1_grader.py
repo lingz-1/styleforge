@@ -100,6 +100,36 @@ def test_delivery_metrics_are_reported_separately_from_strict_success() -> None:
     assert aggregate["graceful_degradation_success_rate"] == 1.0
 
 
+def test_aggregate_separates_response_presence_from_business_success() -> None:
+    aggregate = aggregate_grades([
+        {
+            "task_type": "wardrobe_gap",
+            "strict_task_success": False,
+            "fully_graded": True,
+            "route_status_accuracy": True,
+            "hard_violation_observed": False,
+            "assertion_summary": {},
+            "response_presence_success": True,
+            "business_task_success": False,
+            "business_response_success": False,
+        },
+        {
+            "task_type": "wardrobe_gap",
+            "strict_task_success": True,
+            "fully_graded": True,
+            "route_status_accuracy": True,
+            "hard_violation_observed": False,
+            "assertion_summary": {},
+            "response_presence_success": True,
+            "business_task_success": True,
+            "business_response_success": True,
+        },
+    ])
+
+    assert aggregate["response_presence_success_rate"] == 1.0
+    assert aggregate["business_task_success_rate"] == 0.5
+
+
 def test_modify_delivery_requires_owned_items_and_disclosed_limit():
     case, artifacts, snapshot = _case_and_artifacts("PILOT-M01")
     alternative = {

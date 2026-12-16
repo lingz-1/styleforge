@@ -193,6 +193,10 @@ def test_allowed_non_output_terminal_marks_output_quality_not_applicable() -> No
             "status": "pass",
             "reason": "allowed_non_output_terminal:needs_clarification",
         },
+        "response_presence": {
+            "status": "pass",
+            "mode": "explained_non_delivery",
+        },
         "task_quality": {
             "evidence_coverage": None,
             "scenario_fit_accuracy": None,
@@ -219,6 +223,73 @@ def test_allowed_non_output_terminal_marks_output_quality_not_applicable() -> No
     assert merged["task_quality"]["inapplicable"] == [
         "evidence_coverage", "scenario_fit_accuracy",
     ]
+    assert merged["response_presence_success"] is True
+    assert merged["business_task_success"] is True
+
+
+def test_explicit_failure_is_response_presence_but_not_business_success() -> None:
+    deterministic = {
+        "case_id": "explicit-failure",
+        "route_status_accuracy": True,
+        "assertions": [],
+        "state_consistency": {"status": "pass"},
+        "reasonable_output": {"status": "pass"},
+        "response_presence": {"status": "pass", "mode": "explained_error"},
+        "task_quality": {},
+        "delivery": {},
+    }
+    judge = {
+        "case_id": "explicit-failure",
+        "input_sha256": "a" * 64,
+        "prompt_version": "pilot-v4",
+        "assertions": [],
+        "quality_dimensions": [],
+        "candidate_quality": [],
+    }
+
+    merged = merge_judge_result(deterministic, judge)
+
+    assert merged["response_presence_success"] is True
+    assert merged["business_task_success"] is False
+    assert merged["business_response_success"] is False
+    assert merged["success_mode"] is None
+
+
+@pytest.mark.parametrize("quality_score, expected_business_success", [(8, True), (3, False)])
+def test_non_delivery_explanation_needs_reasonable_output_and_judged_quality(
+    quality_score: int,
+    expected_business_success: bool,
+) -> None:
+    deterministic = {
+        "case_id": "clarification-quality",
+        "route_status_accuracy": True,
+        "assertions": [],
+        "state_consistency": {"status": "pass"},
+        "reasonable_output": {
+            "status": "pass",
+            "reason": "allowed_non_output_terminal:needs_clarification",
+        },
+        "response_presence": {"status": "pass", "mode": "explained_non_delivery"},
+        "task_quality": {},
+        "delivery": {},
+    }
+    judge = {
+        "case_id": "clarification-quality",
+        "input_sha256": "a" * 64,
+        "prompt_version": "pilot-v4",
+        "assertions": [],
+        "quality_dimensions": [{
+            "name": "clarification_quality", "score": quality_score, "evidence": "质量评估",
+        }],
+        "candidate_quality": [],
+    }
+
+    merged = merge_judge_result(deterministic, judge)
+
+    assert merged["response_presence_success"] is True
+    assert merged["business_task_success"] is expected_business_success
+    assert merged["business_response_success"] is expected_business_success
+    assert merged["task_quality"]["task_dimension_pass"] is expected_business_success
 def _case_and_artifacts(case_id: str):
     manifest, artifacts = load_inputs()
     case = next(case for case in manifest["cases"] if case["case_id"] == case_id)

@@ -68,7 +68,7 @@ for split in ("calibration","development"):
             q=g["task_quality"]
             rows=dict(key=g["case_id"],split=split,lane=lane,task=g["task_type"],endpoint=g["terminal_status"],
                       mode=g["success_mode"],
-                      business=g.get("business_response_success", g.get("business_task_success")),
+                      business=g.get("business_task_success", g.get("business_response_success")),
                       strict=g["strict_task_success"],
                       quality=q.get("task_dimension_pass"),complete=g["fully_graded"],route=g["route_pass"],
                       tools=g["tool_execution_success"],state=g["state_consistency"]["status"],
@@ -84,8 +84,8 @@ with (dest/"metrics.csv").open("w",encoding="utf-8-sig",newline="") as f:
     w.writerows(records)
 lines=["# StyleForge 校准执行报告","","本页包含自动评分，请在独立人工评价完成后查看。未执行 144 条锁定测试。",
        "", "配置为 "+lock["configured_model"]+"，生成与裁判同源。裁判版本 "+lock["judge"]["prompt_version"]+
-       "。使用当前运行时协议，质量分仅供参考。业务成功采用响应口径：有实际输出或明确合理的限制/错误说明；严格成功保留硬断言，质量要求适用产品维度均达到 6/10。",
-       "", "|样本|条数|业务成功（响应口径）|严格成功|质量达标|至少一套|三套全部|Mean@3|",
+       "。使用当前运行时协议。业务任务成功要求有实际响应且结果合理；非交付说明还须通过盲评任务质量门槛，明确的技术错误只计为有响应。严格成功保留硬断言，质量要求适用产品维度均达到 6/10。",
+       "", "|样本|条数|业务任务成功|严格成功|质量达标|至少一套|三套全部|Mean@3|",
        "|---|---:|---:|---:|---:|---:|---:|---:|"]
 def table(name,rows):
     values=[]

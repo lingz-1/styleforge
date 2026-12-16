@@ -144,7 +144,7 @@ def grade_execution(
         or state_grade["status"] == FAIL
     )
     reasonable_output = _reasonable_output_grade(context)
-    business_response = _business_response_grade(context)
+    response_presence = _response_presence_grade(context)
     strict_success: bool | None
     if known_failures or system_failure or reasonable_output["status"] == FAIL:
         strict_success = False
@@ -181,7 +181,7 @@ def grade_execution(
         "strict_task_success": strict_success,
         "delivery": delivery,
         "reasonable_output": reasonable_output,
-        "business_response": business_response,
+        "response_presence": response_presence,
         "hard_violation_observed": bool(
             known_failures or system_failure or reasonable_output["status"] == FAIL
         ),
@@ -210,12 +210,28 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
     for grade in grades:
         task_groups.setdefault(str(grade.get("task_type") or ""), []).append(grade)
     final_complete = bool(grades) and len(fully_graded) == len(grades) and len(strict_known) == len(grades)
-    business = [
-        row.get("business_response_success", row.get("business_task_success"))
-        for row in grades
-    ]
+    def business_success(row: Mapping[str, Any]) -> bool | None:
+        if "business_task_success" in row:
+            return row.get("business_task_success")
+        return row.get("business_response_success", row.get("strict_task_success"))
+
+    business = [business_success(row) for row in grades]
     business_complete = bool(grades) and all(value is not None for value in business)
+    presence = [
+        row.get("response_presence_success")
+        for row in grades
+        if "response_presence_success" in row
+    ]
+    presence_complete = (
+        bool(grades)
+        and len(presence) == len(grades)
+        and all(value is not None for value in presence)
+    )
     return {
+        "response_presence_success_rate": (
+            sum(value is True for value in presence) / len(grades)
+            if presence_complete else None
+        ),
         "business_response_success_rate": (
             sum(value is True for value in business) / len(grades)
             if business_complete else None
@@ -248,7 +264,7 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
         "graceful_degradation_attempt_count": len(graceful_degradation),
         "successful_fallback_count": sum(
             row.get("success_mode") == "explained_fallback"
-            and row.get("business_response_success", row.get("business_task_success")) is True
+            and business_success(row) is True
             for row in grades
         ),
         "complete_delivery_count": sum(row.get("success_mode") == "complete_delivery"
@@ -282,14 +298,7 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
                     else None
                 ),
                 "business_task_success_rate": (
-                    sum(
-                        row.get("business_response_success", row.get("business_task_success")) is True
-                        for row in rows
-                    ) / len(rows)
-                    if all(
-                        row.get("business_response_success", row.get("business_task_success")) is not None
-                        for row in rows
-                    ) else None
+                    _optional_rate(business_success(row) for row in rows)
                 ),
                 "strict_task_success_known_subset_rate": (
                     sum(row.get("strict_task_success") is True for row in rows)
@@ -498,12 +507,11 @@ def _reasonable_output_grade(context: GradeContext) -> dict[str, Any]:
     return {"status": PASS, "reason": "complete_reasonable_delivery"}
 
 
-def _business_response_grade(context: GradeContext) -> dict[str, Any]:
-    """Classify response presence independently from hard constraints and quality.
+def _response_presence_grade(context: GradeContext) -> dict[str, Any]:
+    """Record whether a user-facing response exists, not whether it succeeded.
 
-    A business response succeeds when the system returns substantive output,
-    an explicit limitation/fallback, an allowed clarification, or a concrete
-    error explanation. Correctness and quality remain in separate metrics.
+    An explicit error still counts as a response, but never as a successful
+    business outcome. Reasonable output and quality are graded separately.
     """
     terminal = str(context.final_payload.get("status") or "")
     result = context.result if isinstance(context.result, Mapping) else {}

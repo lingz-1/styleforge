@@ -57,6 +57,38 @@ def test_confirmation_handles_compound_color_without_relaxing_function():
                for value in confirmed.requirements)
 
 
+def test_confirmation_removes_english_disputed_color_from_semantic_fields():
+    shoe = make_item("selected", "shoes", "Running Sneakers - White", "white")
+    state = TaskSessionState(task_type="item_advice", anchor_item_ids=["selected"],
+                             pending_field="anchor_description_conflict")
+    rule = dict(
+        slot="footwear",
+        source_text="black sneakers",
+        include_any=["black sneaker", "black sneakers"],
+        exclude_any=[],
+    )
+    spec = TaskSpec.from_semantics(
+        "Can I style black sneakers for a relaxed weekend look?",
+        "item_advice",
+        "Build relaxed weekend outfits around black sneakers",
+        {"item_constraints": [deepcopy(rule)]},
+    ).model_dump(mode="json")
+    route = build_task_route(
+        TaskType.ITEM_ADVICE,
+        extracted={"item_constraints": [deepcopy(rule)], "task_spec": spec},
+    )
+    task = TaskExecutionInput(user_id="u", request="这件别换掉就行。", item_id="selected")
+
+    _resolve_anchor_confirmation(task, state, route, [shoe])
+
+    confirmed = TaskSpec.model_validate(route.extracted["task_spec"])
+    assert route.extracted["item_constraints"] == []
+    assert "black" not in confirmed.request.casefold()
+    assert "black" not in confirmed.goal.casefold()
+    assert all("black" not in value.casefold() for value in confirmed.requirements)
+    assert confirmed.confirmed_anchor_id == "selected"
+
+
 def test_soft_standing_unknown_does_not_relax_other_requirements():
     phrase = "要站着讲三个小时"
     goal = dict(source_text=phrase, evidence_basis="visible_assessment", slot="outfit")

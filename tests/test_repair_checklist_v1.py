@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evals.benchmark_v1.pilot.oracle_grader import _business_response_grade
+from evals.benchmark_v1.pilot.oracle_grader import _response_presence_grade
 from evals.benchmark_v1.pilot.wardrobe_policy import (
     EvalMultiTaskWorkflow,
     should_deny_wardrobe_read,
@@ -253,7 +253,7 @@ def test_color_conflict_removes_disputed_color_claims_and_marks_item():
     assert coat["usage"] == COLOR_CONFLICT_USAGE
 
 
-def test_business_response_is_independent_of_hard_quality_gates():
+def test_response_presence_is_independent_of_business_success():
     failed = SimpleNamespace(
         final_payload={"status": "failed"},
         result={"message": "工具服务暂时超时，请稍后重试。", "error_code": "TOOL_TIMEOUT"},
@@ -262,8 +262,11 @@ def test_business_response_is_independent_of_hard_quality_gates():
     empty = SimpleNamespace(
         final_payload={"status": "completed"}, result={}, outfits=(),
     )
-    assert _business_response_grade(failed)["status"] == "pass"
-    assert _business_response_grade(empty)["status"] == "fail"
+    assert _response_presence_grade(failed)["status"] == "pass"
+    assert _response_presence_grade(failed)["mode"] == "explained_error"
+    assert _response_presence_grade(empty)["status"] == "fail"
+
+
 def test_permission_gate_is_evaluation_only():
     assert issubclass(EvalMultiTaskWorkflow, MultiTaskWorkflow)
     assert "allow_wardrobe_read" not in TaskExecutionInput.model_fields

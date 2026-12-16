@@ -627,7 +627,7 @@ def _resolve_anchor_confirmation(task, state, route, wardrobe) -> None:
             cleaned = str(text or "")
             for token in sorted(disputed_tokens, key=len, reverse=True):
                 if re.fullmatch(r"[A-Za-z ]+", token):
-                    cleaned = re.sub(rf"(?i)\\b{re.escape(token)}\\b", "", cleaned)
+                    cleaned = re.sub(rf"(?i)\b{re.escape(token)}\b", "", cleaned)
                 else:
                     cleaned = cleaned.replace(token, "")
             return re.sub(r"[ \t]+", " ", cleaned).strip(" ，,。\n")

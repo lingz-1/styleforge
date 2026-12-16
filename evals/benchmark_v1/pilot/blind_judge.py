@@ -391,11 +391,15 @@ def merge_judge_result(
         or state_status == FAIL
     )
     reasonable_output = dict(deterministic_grade.get("reasonable_output") or {})
-    business_response = dict(deterministic_grade.get("business_response") or {})
-    if not business_response:
+    response_presence = dict(
+        deterministic_grade.get("response_presence")
+        or deterministic_grade.get("business_response")
+        or {}
+    )
+    if not response_presence:
         # Compatibility for stored v1 deterministic rows and focused tests.
         terminal_for_business = str(deterministic_grade.get("terminal_status") or "")
-        business_response = {
+        response_presence = {
             "status": (
                 PASS
                 if terminal_for_business in {"", "completed"}
@@ -410,7 +414,7 @@ def merge_judge_result(
             "reason": "legacy_deterministic_grade",
         }
     reasonable_output_failure = reasonable_output.get("status") == FAIL
-    business_response_failure = business_response.get("status") == FAIL
+    response_presence_failure = response_presence.get("status") == FAIL
     hard_failures = [
         row for row in failures if str(row.get("severity") or "hard") == "hard"
     ]
@@ -467,7 +471,7 @@ def merge_judge_result(
     quality_pending = list(quality.get("pending") or [])
     strict = (
         False if failures or system_failure or reasonable_output_failure
-        or business_response_failure or not delivery_valid
+        or response_presence_failure or not delivery_valid
         else None if pending or state_status == PENDING_STATE or quality_pending
         else True
     )
@@ -481,10 +485,24 @@ def merge_judge_result(
         and observed.get("drops_disclosed_constraint") is False
         and observed.get("claims_unsupported_item_fact") is False
     )
+    response_present = (
+        None
+        if state_status == PENDING_STATE or response_presence.get("status") not in {PASS, FAIL}
+        else response_presence.get("status") == PASS
+    )
+    response_mode = str(response_presence.get("mode") or "missing_response")
+    reasoned_non_delivery = (
+        response_mode != "explained_non_delivery" or task_dimension_pass
+    )
     business_success = (
         None
-        if state_status == PENDING_STATE or business_response.get("status") not in {PASS, FAIL}
-        else business_response.get("status") == PASS
+        if response_present is None
+        else bool(
+            response_present
+            and response_mode != "explained_error"
+            and not reasonable_output_failure
+            and reasoned_non_delivery
+        )
     )
     if fallback:
         if resolved_shortfall:
@@ -492,13 +510,16 @@ def merge_judge_result(
             delivery["graceful_degradation_success"] = True
     mode = (
         "explained_fallback" if fallback
-        else str(business_response.get("mode") or "complete_delivery")
+        else response_mode
     )
     merged.update({
         "success_mode": mode if business_success is True else None,
+        "response_presence_success": response_present,
         "business_response_success": business_success,
         "business_task_success": business_success,
-        "business_response": business_response,
+        "response_presence": response_presence,
+        # Backward-compatible packet key; its meaning is response presence.
+        "business_response": response_presence,
         "assertions": assertions,
         "assertion_summary": {
             "pass": sum(row.get("status") == PASS for row in assertions),

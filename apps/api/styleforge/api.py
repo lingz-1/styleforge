@@ -124,7 +124,12 @@ from styleforge.services.chat_service import (
     cache_session_outfit,
     get_session_outfit_context,
     outfit_context_from_payload,
+    OUTFIT_BINDINGS_RESET_KEY,
     trim_message_payload,
+)
+from styleforge.services.dialogue_policy import (
+    is_regenerate_outfit_request,
+    reset_outfit_bindings,
 )
 from styleforge.services.order_import import parse_order_workbook
 from styleforge.services.personal_embeddings import embed_personal_items
@@ -1253,6 +1258,12 @@ def _update_thread_views(
             session_context.get("thread_grounding") or {}, request.request
         ),
     }
+    if is_regenerate_outfit_request(request.request):
+        # A fresh-slate request retires the old outfit at turn acceptance, not
+        # only when a replacement is delivered. Otherwise a failed/empty
+        # regeneration leaves the previous look addressable by later edits.
+        updated = reset_outfit_bindings(updated) or {}
+        updated[OUTFIT_BINDINGS_RESET_KEY] = True
     if request.session_id:
         with database_session(settings.database_dsn) as connection:
             set_chat_session_context(
@@ -1279,11 +1290,20 @@ def _append_chat_success(
         durable = get_chat_session_context(
             connection, request.user_id, request.session_id
         )
+        if is_regenerate_outfit_request(request.request):
+            # Also cover direct callers that did not pass through
+            # _update_thread_views, and guard against a stale cache/DB view.
+            durable = reset_outfit_bindings(durable) or {}
+            durable[OUTFIT_BINDINGS_RESET_KEY] = True
         outfit_context = (
             {**durable, **produced_context}
             if produced_context.get("current_item_ids")
             else {**produced_context, **durable}
         )
+        if produced_context.get("current_item_ids"):
+            # Only a newly delivered/looked-up outfit clears the reset marker;
+            # a successful non-outfit response must not revive older looks.
+            outfit_context.pop(OUTFIT_BINDINGS_RESET_KEY, None)
         outfit_context = bind_task_session(
             outfit_context,
             reduce_task_session(

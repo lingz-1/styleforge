@@ -26,7 +26,7 @@ for case, types in [('SPECIAL-X004',{'outwear'}),('SPECIAL-X005',{'dress','skirt
         p = x['turns'][-1]['assistant_payload']
         r = p['result']['recommendations']
         q = g['task_quality']
-        lines += ['', f'### {title}', '', f"交付 {len(r)} 套，业务成功（响应口径） {g.get('business_response_success', g.get('business_task_success'))}，Mean@3 为 {q['mean_at_3']}，各维度分数 {g['blind_judge']['dimension_scores']}。",'']
+        lines += ['', f'### {title}', '', f"交付 {len(r)} 套，业务任务成功 {g.get('business_task_success', g.get('business_response_success'))}，Mean@3 为 {q['mean_at_3']}，各维度分数 {g['blind_judge']['dimension_scores']}。",'']
         for b in p['agentic_outcome']['batch_generation_contexts']:
             cards = list(dict.fromkeys(b['prompt_card_ids']))
             visible = [items[i]['name'] for i in cards if items[i]['item_type'] in types]

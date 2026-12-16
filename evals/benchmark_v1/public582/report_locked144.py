@@ -99,7 +99,7 @@ for lane in ("shared", "boundary"):
             complexity=cases[key]["complexity"], turns=len(execution["turns"]),
             route=g["route_pass"], tools=g["tool_execution_success"], state=g["state_consistency"]["status"],
             terminal=g["terminal_status"], mode=g["success_mode"],
-            business=g.get("business_response_success", g.get("business_task_success")),
+            business=g.get("business_task_success", g.get("business_response_success")),
             strict=g["strict_task_success"],
             quality=q.get("task_dimension_pass") if dims else None,
             joint=g["strict_task_success"] is True and q.get("task_dimension_pass") is True,
@@ -148,8 +148,8 @@ lines = [
     "", f"样本：144 条锁定用例；当前取得完整执行和盲评 {len(all_rows)} 条。模型 {protocol['configured_model']}，"
     f"Judge {protocol['judge']['prompt_version']}，温度 {protocol['judge']['temperature']}，逐套参考线 "
     f"{protocol['judge']['outfit_quality_threshold']}，任务维度参考线 {protocol['judge']['task_dimension_pass_threshold']}/10。",
-    "", "业务成功采用响应口径：有实际输出，或给出明确、合理的限制/降级/错误说明；硬断言与质量分数另记，不再反向否决业务成功。严格成功保留原始硬断言。",
-    "", "|任务|条数|业务成功（响应口径）|严格成功|质量达标|双达标|至少一套|全部三套|Mean@3|",
+    "", "业务任务成功要求有实际响应且合理：非交付的限制/降级说明须通过适用输出合理性与盲评任务质量门槛；明确的技术错误只计为有响应，不算业务成功。严格成功与质量分另记。",
+    "", "|任务|条数|业务任务成功|严格成功|质量达标|双达标|至少一套|全部三套|Mean@3|",
     "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
 ]
 
@@ -171,7 +171,7 @@ for task in labels:
         table(labels[task], group)
 
 lines.extend(["", "## 可靠性", "", "|指标|结果|95% Wilson 区间或说明|", "|---|---:|---|"])
-for field, name in (("business", "业务成功（响应口径）"), ("strict", "严格成功"), ("quality", "质量达标"),
+for field, name in (("business", "业务任务成功"), ("strict", "严格成功"), ("quality", "质量达标"),
                     ("joint", "严格与质量同时达标"), ("candidate", "至少一套质量达标"),
                     ("slate", "三套全部质量达标")):
     hit, total = rate(all_rows, field)

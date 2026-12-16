@@ -78,7 +78,7 @@ for scope, keys in lock["cases"].items():
                        complexity=case["complexity"], turns=len(execution["turns"]), route=g["route_pass"],
                        tools=g["tool_execution_success"], state=g["state_consistency"]["status"],
                        terminal=g["terminal_status"], mode=g["success_mode"],
-                       business=g.get("business_response_success", g.get("business_task_success")),
+                       business=g.get("business_task_success", g.get("business_response_success")),
                        strict=g["strict_task_success"], fully_graded=g["fully_graded"],
                        quality=q.get("task_dimension_pass") if dims else None, triple=triple,
                        planned_triple=case["output_contract"].get("three_outfit_metrics_applicable",False),

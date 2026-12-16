@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from styleforge.models.task import TaskExecutionInput
 from styleforge.repositories.database import database_session, initialize_database
+from styleforge.services.chat_service import outfit_context_from_payload
 
 
 def _import_api(db_dsn: str, monkeypatch) -> dict:
@@ -172,6 +173,129 @@ def test_append_chat_success_preserves_thread_views(db_dsn, monkeypatch) -> None
 
     assert written["active_task_state"]["phase"] == "completed"
     assert written["active_task_state"]["pending_question"] == ""
+
+
+def test_regenerate_without_delivery_never_revives_the_old_outfit(db_dsn, monkeypatch) -> None:
+    context = _import_api(db_dsn, monkeypatch)
+    api = context["api"]
+    from styleforge.models.task_session import TaskPhase, TaskSessionState
+    from styleforge.repositories.chat_repository import (
+        append_message,
+        create_chat_session,
+        set_chat_session_context,
+    )
+
+    old_payload = {
+        "run_id": "old-run",
+        "task_type": "outfit_recommend",
+        "status": "completed",
+        "result": {
+            "recommendations": [{"outfit_id": "look-old", "item_ids": ["top-old", "shoe-old"]}],
+        },
+    }
+    old_state = TaskSessionState(
+        task_type="outfit_recommend",
+        phase=TaskPhase.COMPLETED,
+        current_outfit_id="look-old",
+        current_item_ids=["top-old", "shoe-old"],
+        current_candidates=[{"outfit_id": "look-old", "item_ids": ["top-old", "shoe-old"]}],
+    )
+    old_context = {
+        **outfit_context_from_payload(old_payload),
+        "active_task_state": old_state.model_dump(mode="json"),
+    }
+    with database_session(context["database_path"]) as connection:
+        session_id = create_chat_session(connection, user_id="u", title="")["session_id"]
+        set_chat_session_context(connection, "u", session_id, old_context)
+        append_message(
+            connection,
+            session_id=session_id,
+            user_id="u",
+            role="assistant",
+            content="旧方案",
+            task_type="outfit_recommend",
+            run_id="old-run",
+            result_json=old_payload,
+        )
+
+    request = TaskExecutionInput(user_id="u", session_id=session_id, request="继续")
+    failed_payload = {
+        "run_id": "new-run",
+        "task_type": "outfit_recommend",
+        "status": "failed",
+        "result": {"status": "failed", "message": "暂时无法生成新方案", "error_code": "EMPTY"},
+    }
+    api._append_chat_success(request, failed_payload)
+
+    with database_session(context["database_path"]) as connection:
+        durable = api.get_chat_session_context(connection, "u", session_id)
+        resume = api.get_session_outfit_context(connection, "u", session_id)
+    assert durable["outfit_bindings_reset"] is True
+    assert durable["current_outfit_id"] == ""
+    assert durable["current_item_ids"] == []
+    assert durable["active_task_state"]["current_outfit_id"] == ""
+    assert durable["active_task_state"]["current_item_ids"] == []
+    assert durable["active_task_state"]["current_candidates"] == []
+    assert resume["current_outfit_id"] == ""
+    assert resume["current_item_ids"] == []
+    assert resume["current_candidates"] == []
+
+    fresh_payload = {
+        "run_id": "fresh-run",
+        "task_type": "outfit_recommend",
+        "status": "completed",
+        "result": {
+            "recommendations": [{"outfit_id": "look-new", "item_ids": ["top-new", "shoe-new"]}],
+        },
+    }
+    api._append_chat_success(request, fresh_payload)
+    with database_session(context["database_path"]) as connection:
+        durable = api.get_chat_session_context(connection, "u", session_id)
+        resume = api.get_session_outfit_context(connection, "u", session_id)
+    assert "outfit_bindings_reset" not in durable
+    assert durable["current_outfit_id"] == "look-new"
+    assert durable["current_item_ids"] == ["top-new", "shoe-new"]
+    assert resume["current_outfit_id"] == "look-new"
+
+
+def test_regenerate_clears_bindings_when_the_turn_is_accepted(db_dsn, monkeypatch) -> None:
+    context = _import_api(db_dsn, monkeypatch)
+    api = context["api"]
+    from styleforge.models.task_session import TaskPhase, TaskSessionState
+    from styleforge.repositories.chat_repository import (
+        create_chat_session,
+        set_chat_session_context,
+    )
+
+    old_state = TaskSessionState(
+        task_type="outfit_recommend",
+        phase=TaskPhase.COMPLETED,
+        current_outfit_id="look-old",
+        current_item_ids=["top-old", "shoe-old"],
+        current_candidates=[{"outfit_id": "look-old", "item_ids": ["top-old", "shoe-old"]}],
+    )
+    old_context = {
+        "current_outfit_id": "look-old",
+        "current_item_ids": ["top-old", "shoe-old"],
+        "current_candidates": old_state.current_candidates,
+        "active_task_state": old_state.model_dump(mode="json"),
+    }
+    written: dict = {}
+    monkeypatch.setattr(api, "set_session_outfit_cache", lambda *args, **kwargs: written.update(args[2]))
+    with database_session(context["database_path"]) as connection:
+        session_id = create_chat_session(connection, user_id="u", title="")["session_id"]
+        set_chat_session_context(connection, "u", session_id, old_context)
+
+    request = TaskExecutionInput(user_id="u", session_id=session_id, request="再来几套")
+    updated = api._update_thread_views(request, old_context)
+
+    with database_session(context["database_path"]) as connection:
+        durable = api.get_chat_session_context(connection, "u", session_id)
+    for value in (updated, written, durable):
+        assert value["outfit_bindings_reset"] is True
+        assert not value.get("current_outfit_id")
+        assert not value.get("current_item_ids")
+        assert value["active_task_state"]["current_candidates"] == []
 
 
 def test_clarification_state_is_available_to_the_next_api_turn(

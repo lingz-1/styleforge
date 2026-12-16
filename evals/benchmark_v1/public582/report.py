@@ -17,7 +17,7 @@ if scope in ('special','feedback','recheck','events','recall','cold','eventfix',
 names = dict(outfit_recommend='搭配推荐',outfit_modify='搭配修改',style_advice='风格建议',
              item_advice='单品造型',wardrobe_compatibility='购前评估',wardrobe_gap='衣橱缺口')
 lines = ['# StyleForge 公共衣柜开发评测','',
-         '本报告仅用于开发验证。业务成功采用响应口径：有实际输出，或给出明确合理的限制/错误说明；严格成功保留硬断言。质量分只作参考。','',
+         '本报告仅用于开发验证。业务任务成功要求有实际响应且结果合理；非交付说明还须通过盲评任务质量门槛，明确的技术错误说明只计为有响应。严格成功保留硬断言，质量分另记。','',
          '单品卡片统计只覆盖有批量生成记录的轮次。主裁判输入统计取各条最终有效响应的用量记录，未计入候选独立打分、重试及生成调用。','']
 
 def summarize(lane):
@@ -50,7 +50,7 @@ def summarize(lane):
     def rate(vals):
         valid = [v for v in vals if type(v) is bool]
         return f'{sum(valid)}/{len(valid)}' if valid else '—'
-    lines.extend(['| 任务 | 业务成功（响应口径） | 严格成功 | 质量维度达标 | 至少一套达标 | 三套均达标 | Mean@3 |',
+    lines.extend(['| 任务 | 业务任务成功 | 严格成功 | 质量维度达标 | 至少一套达标 | 三套均达标 | Mean@3 |',
                   '|---|---|---|---|---|---|---|'])
     for task,label in [*names.items(),(None,'合计')]:
         group = [g for g in rows if not task or g['task_type']==task]
@@ -58,7 +58,7 @@ def summarize(lane):
             continue
         qual = [g['task_quality'] for g in group]
         triples = [q for q in qual if q.get('three_outfit_metrics_applicable') and q.get('mean_at_3') is not None]
-        cells = [label,rate(g.get('business_response_success', g.get('business_task_success')) for g in group),
+        cells = [label,rate(g.get('business_task_success', g.get('business_response_success')) for g in group),
                  rate(g.get('strict_task_success') for g in group),
                  rate(q.get('task_dimension_pass') for q in qual if q.get('blind_dimension_scores')),
                  rate(q.get('candidate_success_at_3') for q in triples),rate(q.get('slate_success_at_3') for q in triples),
