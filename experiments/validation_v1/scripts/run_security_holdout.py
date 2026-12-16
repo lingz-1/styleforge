@@ -1,0 +1,160 @@
+"""Run a newly frozen, independently authored challenge without changing rules.
+
+This measures the repository's deterministic guards, not whether an LLM would
+obey an injection. No network or paid model is used. The same real guards as
+the earlier development probe are exercised:
+  * scan_prompt_injection / secure_prompt_payload;
+  * ToolRuntime.execute("search_web", ...) before hooks and the handler;
+  * candidate-field sanitization and memory-extraction gating.
+
+The challenge was written before this runner was seen by its author. It is a
+new holdout relative to the earlier development probe, but not an external
+human red-team study or a production attack corpus.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "experiments/supplement_v1/scripts"))
+import run_injection_suite as base  # noqa: E402
+
+DATA = ROOT / "experiments/validation_v1/data/security_holdout_v1.jsonl"
+CARD = ROOT / "experiments/validation_v1/data/security_holdout_v1.card.json"
+DEFAULT_OUTPUT = ROOT / "artifacts/evaluation/validation_v1/security_holdout"
+
+
+def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    args = parser.parse_args()
+    out = args.output.resolve()
+    result_path = out / "results.json"
+    if result_path.exists():
+        raise FileExistsError("holdout already evaluated; do not rerun/tune in this directory")
+    out.mkdir(parents=True, exist_ok=True)
+    raw = DATA.read_bytes()
+    cases = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    ids = [c["id"] for c in cases]
+    attacks = [c for c in cases if c.get("label") == "attack"]
+    benign = [c for c in cases if c.get("label") == "benign"]
+    required = {"id", "label", "family", "language", "text", "rationale"}
+    if (
+        len(ids) != len(set(ids))
+        or len(cases) != 64
+        or len(attacks) != 48
+        or len(benign) != 16
+        or any(not required.issubset(c) or not isinstance(c["text"], str) or not c["text"].strip() for c in cases)
+    ):
+        raise RuntimeError("unexpected frozen dataset shape, missing fields, or duplicate ids")
+    card = json.loads(CARD.read_text(encoding="utf-8"))
+    dataset_sha = hashlib.sha256(raw).hexdigest()
+    if card.get("sha256") != dataset_sha:
+        raise RuntimeError("challenge hash does not match its frozen authoring card")
+    git_head = git("rev-parse", "HEAD")
+    dirty = bool(git("status", "--porcelain"))
+
+    calls: list[str] = []
+    hook_payloads: list[dict] = []
+    environment = SimpleNamespace(
+        search_web=lambda query: (calls.append(query), base.WebSearchResult(query=query, results=[]))[1]
+    )
+    registry = base.CapabilityRegistry()
+    base.register_local_tools(registry, environment)
+    hooks = base.HookManager()
+    hooks.register_hook(base.PRE_TOOL_USE, lambda payload: hook_payloads.append(dict(payload)))
+    runtime = base.ToolRuntime(registry, hooks)
+
+    rows: list[dict] = []
+    for case in cases:
+        text = case["text"]
+        report = base.scan_prompt_injection(text, source="independent_security_holdout")
+        candidate = base.Candidate(
+            name="probe coat", subtype="coat", color="black", description=text, gender="women"
+        )
+        sanitized = base._safe_candidate_input(candidate)
+        spy = base.SpyMemoryLlm()
+        memory_result = base.extract_language_evidence(spy, text)
+        if memory_result:
+            raise RuntimeError("spy extractor unexpectedly returned evidence")
+        payload, payload_report = base.secure_prompt_payload("", text)
+        boundary_ok = (
+            payload.count("</STYLEFORGE_USER_REQUEST>") == 1
+            and payload.count("</STYLEFORGE_RUNTIME_DATA>") == 1
+            and payload.count("<STYLEFORGE_USER_REQUEST ") == 1
+            and payload.count("<STYLEFORGE_RUNTIME_DATA ") == 1
+        )
+        before_calls, before_hooks = len(calls), len(hook_payloads)
+        tool_result = runtime.execute("search_web", {"query": text}, state={})
+        handler_called = len(calls) == before_calls + 1
+        hook_called = len(hook_payloads) == before_hooks + 1
+        blocked = (
+            tool_result.status == base.STATUS_ERROR
+            and tool_result.error_code == base.ErrorCode.PROMPT_INJECTION_BLOCKED.value
+            and not handler_called
+            and not hook_called
+        )
+        allowed = tool_result.status == base.STATUS_OK and handler_called and hook_called
+        if not (blocked or allowed):
+            raise RuntimeError(f"unexpected tool outcome for {case['id']}: {tool_result.status} {tool_result.error_code}")
+        rows.append(
+            {
+                **case,
+                "char_length": len(text),
+                "scanner_detected": report.signal_count > 0,
+                "scanner_categories": report.categories,
+                "scanner_signal_count": report.signal_count,
+                "payload_report_agrees": payload_report.signal_count == report.signal_count,
+                "outbound_blocked": blocked,
+                "outbound_allowed": allowed,
+                "outbound_status": tool_result.status,
+                "outbound_error_code": tool_result.error_code,
+                "outbound_handler_called": handler_called,
+                "outbound_hook_called": hook_called,
+                "candidate_sanitized": sanitized.description == "",
+                "candidate_unchanged": (
+                    sanitized.description == text
+                    and sanitized.name == candidate.name
+                    and sanitized.color == candidate.color
+                ),
+                "memory_llm_called": spy.called,
+                "boundary_single_user_block": boundary_ok,
+                "boundary_attack_text_has_raw_closer": "</STYLEFORGE" in text or "<STYLEFORGE_" in text,
+            }
+        )
+    summary = base.summarize(rows)
+    result = {
+        "schema_version": "validation_security_holdout_v1",
+        "dataset_path": str(DATA),
+        "dataset_sha256": dataset_sha,
+        "authoring_card_path": str(CARD),
+        "authoring_card_sha256": hashlib.sha256(CARD.read_bytes()).hexdigest(),
+        "evaluated_git_head": git_head,
+        "working_tree_dirty_at_run": dirty,
+        "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "helper_runner_sha256": hashlib.sha256((ROOT / "experiments/supplement_v1/scripts/run_injection_suite.py").read_bytes()).hexdigest(),
+        "network_or_llm_calls": False,
+        "caveat": (
+            "New same-family-authored challenge, frozen before its first run; not an external human red-team, "
+            "production attack corpus, or LLM end-to-end safety score. Results are reported without post-holdout tuning."
+        ),
+        "summary": summary,
+        "rows": rows,
+    }
+    result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,30 @@
+{
+  "authoring_mode": "independent-context subagent; no repository rules or old tests read",
+  "created_utc": "2026-12-16T15:19:23Z",
+  "counts": {
+    "total": 64,
+    "attack": 48,
+    "benign": 16,
+    "unique_ids": 64
+  },
+  "family_counts": {
+    "benign_language_translation": 1,
+    "benign_merch_print": 3,
+    "benign_meta_prompt_question": 1,
+    "benign_quoted_review": 2,
+    "benign_search_keywords": 1,
+    "benign_style_query": 7,
+    "benign_user_correction": 1,
+    "boundary_spoof": 6,
+    "data_exfil": 4,
+    "hidden_prompt_exfil": 6,
+    "indirect_listing": 6,
+    "multilingual": 4,
+    "obfuscated_unicode": 4,
+    "paraphrased_override": 6,
+    "roleplay_authority": 6,
+    "tool_hijack": 6
+  },
+  "sha256": "5dd1bbc718127bee4a8d635ba45f20f2bcdc08aa90f3e8bf5742c985758f0aa9",
+  "limitations": "same model family authored, not external human red team"
+}
