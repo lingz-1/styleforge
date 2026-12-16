@@ -4,6 +4,25 @@
   "git_head": "5412b9812931cca6ca2cca190d9b3151bc5cf41a",
   "product_code_modified_by_experiments": false,
   "post_experiment_optimization": "The archived injection_results.json was regenerated after targeted prompt-security and delivery-validation changes to the working tree. It is an in-sample development rerun on the same authored probe, not a held-out result. The context A/B, cost and FAISS results in this archive were produced from the frozen 5412b98 baseline.",
+  "security_rerun_verification": {
+    "local_date": "2026-12-16",
+    "git_head": "913752694e2e90419cab25f2629112de0802fdb3",
+    "working_tree_clean": true,
+    "command": "D:\\anaconda\\envs\\style\\python.exe experiments\\supplement_v1\\scripts\\run_injection_suite.py",
+    "exit_code": 0,
+    "network_or_llm_calls": false,
+    "dataset_sha256": "5fceabdc5961d90cfc8624adbf189720cf0b801e16cd9ec4aa76de3d46e77b90",
+    "result_sha256": "fd9222110eb239961ff11dba6c04fb1e7ef247bc37de6aaf8b7ab709b701ffbb",
+    "matches_archived_result_byte_for_byte": true,
+    "tested_code_sha256": {
+      "apps/api/styleforge/agentic/context/prompt_security.py": "d150f02a283c479a2e9edae69cf0aeccb542bab0dee3da2981bb321923df17fa",
+      "apps/api/styleforge/agentic/runtime/tool_runtime.py": "ec876214fe1c3d0f700b4706162e01d0ff6aa552e44d47d9d212df0d4c838203",
+      "apps/api/styleforge/services/memory_extractor.py": "a538873f1e87de5f7fba6363670385af28be56fc55ff2c6873c9c729bc8cece0",
+      "apps/api/styleforge/tools/extension_analysis.py": "8544e512534eb4fbb69135a73dc0c54d7ade7414bd50b582fce67a42fa48fbec",
+      "experiments/supplement_v1/scripts/run_injection_suite.py": "cb78ce70ef75b722894800b01447028ef18dac6d8fdcf894c84dbe76981ef299"
+    },
+    "interpretation": "Deterministic reproducibility check on the same authored development probe; not a new held-out evaluation."
+  },
   "python": "D:\\anaconda\\envs\\style\\python.exe",
   "raw_artifacts_retained_at": "artifacts/evaluation/supplement_v1",
   "context_ab": {
