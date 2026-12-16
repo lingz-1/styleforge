@@ -21,6 +21,8 @@ Git 标签：`styleforge-benchmark-v1.0-auto`
 2. `locked144_01/protocol.json`
 3. `formal_integrity_v1_1.json`
 
+原始逐例运行载荷仍只保存在被 Git 忽略的本地 `artifacts/evaluation/public582_v1/`；面向审阅和版本管理的轻量副本，以及文件用途、限制和校验方式，见 [Benchmark v1.0 实验结果归档](../experiments/benchmark_v1_public582/README.md)。该副本没有改动冻结结果或口径。
+
 ## 已完成证据
 
 | 集合 | 条数 | 业务成功 | 严格成功 | Judge 质量达标 | Mean@3 |

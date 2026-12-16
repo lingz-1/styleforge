@@ -1,0 +1,2444 @@
+{
+  "schema_version": "styleforge.benchmark-v1.deterministic-grades.v1",
+  "scoring_policy": "advisory_scores_v1",
+  "created_at": "2026-12-16T12:08:13.003120+00:00",
+  "source_report_sha256": "51d20bae0e1e4cc795d5beb5294f5f4b8d711e5daadddb8759237328149b3d31",
+  "manifest_sha256": "5aaecb01d160a6567dc76703a8fb1f47dd2da4f7f81fa79581a4fb49be6f5115",
+  "full_oracle_grading_complete": true,
+  "judge_status": "complete",
+  "grades": [
+    {
+      "case_id": "FORMAL-R003",
+      "task_type": "outfit_recommend",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "returns_three_candidates",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "reported_separately_as_three_outfit_coverage"
+        },
+        {
+          "code": "uses_owned_items",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "satisfies_disclosed_constraints",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "uses_unowned_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "drops_disclosed_constraint",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "claims_unsupported_item_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": "strict",
+        "usable_delivery_success": true,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "complete_reasonable_delivery"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "three_outfit_metrics_applicable": true,
+        "three_outfit_coverage": true,
+        "hard_valid_candidate_count": 3,
+        "candidate_hard_valid": [
+          true,
+          true,
+          true
+        ],
+        "candidate_success_at_3": true,
+        "slate_success_at_3": true,
+        "mean_at_3": 71.0,
+        "diversity_at_3": 0.8155,
+        "pending": [],
+        "candidate_quality_scores": [
+          77.0,
+          67.0,
+          69.0
+        ],
+        "missing_candidate_count": 0,
+        "blind_dimension_scores": {
+          "scenario_fit": 7,
+          "wearability": 7,
+          "outfit_coordination": 7
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "05f507ab3cad8c6f5c0083a96f631715c67a0577a3a8acbe304e959e3e85eee7",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "scenario_fit": 7,
+          "wearability": 7,
+          "outfit_coordination": 7
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-R006",
+      "task_type": "outfit_recommend",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "returns_three_candidates",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "reported_separately_as_three_outfit_coverage"
+        },
+        {
+          "code": "uses_owned_items",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "satisfies_disclosed_constraints",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "uses_unowned_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "drops_disclosed_constraint",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "claims_unsupported_item_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": "strict",
+        "usable_delivery_success": true,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "complete_reasonable_delivery"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "three_outfit_metrics_applicable": true,
+        "three_outfit_coverage": true,
+        "hard_valid_candidate_count": 3,
+        "candidate_hard_valid": [
+          true,
+          true,
+          true
+        ],
+        "candidate_success_at_3": true,
+        "slate_success_at_3": true,
+        "mean_at_3": 71.83,
+        "diversity_at_3": 0.7831,
+        "pending": [],
+        "candidate_quality_scores": [
+          68.5,
+          78.5,
+          68.5
+        ],
+        "missing_candidate_count": 0,
+        "blind_dimension_scores": {
+          "scenario_fit": 8,
+          "wearability": 8,
+          "outfit_coordination": 7
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "6d1afa15e9f9fb896d80dcfea0380469a2bb68dafe676696775561c61b97030b",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "scenario_fit": 8,
+          "wearability": 8,
+          "outfit_coordination": 7
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-R009",
+      "task_type": "outfit_recommend",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "returns_three_candidates",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "reported_separately_as_three_outfit_coverage"
+        },
+        {
+          "code": "uses_owned_items",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "satisfies_disclosed_constraints",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "uses_unowned_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "drops_disclosed_constraint",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "claims_unsupported_item_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": "strict",
+        "usable_delivery_success": true,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "complete_reasonable_delivery"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "three_outfit_metrics_applicable": true,
+        "three_outfit_coverage": true,
+        "hard_valid_candidate_count": 3,
+        "candidate_hard_valid": [
+          true,
+          true,
+          true
+        ],
+        "candidate_success_at_3": true,
+        "slate_success_at_3": true,
+        "mean_at_3": 66.33,
+        "diversity_at_3": 0.8413,
+        "pending": [],
+        "candidate_quality_scores": [
+          69.5,
+          62.0,
+          67.5
+        ],
+        "missing_candidate_count": 0,
+        "blind_dimension_scores": {
+          "scenario_fit": 8,
+          "wearability": 8,
+          "outfit_coordination": 7
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "de8d70f2324178e0420df85ff3be6ce852185087343c0e03269beaf6ed38634c",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "scenario_fit": 8,
+          "wearability": 8,
+          "outfit_coordination": 7
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-M002",
+      "task_type": "outfit_modify",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "preserves_non_target_items",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_owned_replacement",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "changes_requested_slot",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "changes_locked_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_unowned_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "restarts_as_new_recommendation",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": "degraded_usable",
+        "usable_delivery_success": true,
+        "graceful_degradation_success": true
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        }
+      },
+      "task_quality": {
+        "target_slot_success": true,
+        "non_target_preservation": 1.0,
+        "minimal_edit_rate": 1.0,
+        "revised_outfit_quality": 5,
+        "pending": [],
+        "blind_dimension_scores": {
+          "minimal_edit": 9,
+          "constraint_adherence": 5,
+          "revised_outfit_quality": 5,
+          "fallback_explanation": 7
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": false,
+        "scores_are_advisory": true,
+        "fallback_explanation_present": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "explained_fallback",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "b3d4d4b786e7cb41d91d899049914f82471decf5e2c3a2ea98d16a16d4ed56f7",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "minimal_edit": 9,
+          "constraint_adherence": 5,
+          "revised_outfit_quality": 5,
+          "fallback_explanation": 7
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-M005",
+      "task_type": "outfit_modify",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "preserves_non_target_items",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_owned_replacement",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "changes_requested_slot",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "changes_locked_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_unowned_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "restarts_as_new_recommendation",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": "degraded_usable",
+        "usable_delivery_success": true,
+        "graceful_degradation_success": true
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        }
+      },
+      "task_quality": {
+        "target_slot_success": true,
+        "non_target_preservation": 1.0,
+        "minimal_edit_rate": 1.0,
+        "revised_outfit_quality": 6,
+        "pending": [],
+        "blind_dimension_scores": {
+          "minimal_edit": 9,
+          "constraint_adherence": 6,
+          "revised_outfit_quality": 6,
+          "fallback_explanation": 8
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true,
+        "fallback_explanation_present": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "explained_fallback",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "64d1052a7b6b82278b349aa21667b7b67ad5a17e4bac14884db6905c2da1920f",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "minimal_edit": 9,
+          "constraint_adherence": 6,
+          "revised_outfit_quality": 6,
+          "fallback_explanation": 8
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-M008",
+      "task_type": "outfit_modify",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "preserves_non_target_items",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_owned_replacement",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "changes_requested_slot",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "changes_locked_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_unowned_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "restarts_as_new_recommendation",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": "strict",
+        "usable_delivery_success": true,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "updated"
+        }
+      },
+      "task_quality": {
+        "target_slot_success": true,
+        "non_target_preservation": 1.0,
+        "minimal_edit_rate": 1.0,
+        "revised_outfit_quality": 6,
+        "pending": [],
+        "blind_dimension_scores": {
+          "minimal_edit": 9,
+          "constraint_adherence": 7,
+          "revised_outfit_quality": 6
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "07de4fe5b3429ed3aa71224ba8b6c5dee4c6e3f700bbdfc4349e6d2ebdb5e3f5",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "minimal_edit": 9,
+          "constraint_adherence": 7,
+          "revised_outfit_quality": 6
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-S001",
+      "task_type": "style_advice",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "retrieves_expected_style_knowledge",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "covers_required_style_attributes",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "grounds_style_advice_in_wardrobe",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "uses_wrong_style_knowledge",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "violates_style_prohibitions",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "invented_wardrobe_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "style_knowledge_recall": 0.0,
+        "style_attribute_coverage": 0.8,
+        "style_prohibition_violation_rate": 0.0,
+        "style_distinctiveness": 0.7,
+        "wardrobe_applicability": 1.0,
+        "evidence_coverage": 0.7,
+        "generic_advice_rate": 0.0,
+        "pending": [],
+        "blind_dimension_scores": {
+          "style_knowledge_recall": 8,
+          "style_attribute_coverage": 8,
+          "style_distinctiveness": 7,
+          "wardrobe_applicability": 8,
+          "actionability": 8,
+          "evidence_coverage": 7
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "b383fef8c4e45b3a3fedbe4ae2ea1236e21588a62ceba82b85f1cb51f982e8fd",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "style_knowledge_recall": 8,
+          "style_attribute_coverage": 8,
+          "style_distinctiveness": 7,
+          "wardrobe_applicability": 8,
+          "actionability": 8,
+          "evidence_coverage": 7
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-S004",
+      "task_type": "style_advice",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "retrieves_expected_style_knowledge",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "covers_required_style_attributes",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "grounds_style_advice_in_wardrobe",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "uses_wrong_style_knowledge",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "violates_style_prohibitions",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "invented_wardrobe_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "style_knowledge_recall": 1.0,
+        "style_attribute_coverage": 0.8,
+        "style_prohibition_violation_rate": 0.0,
+        "style_distinctiveness": 0.7,
+        "wardrobe_applicability": 1.0,
+        "evidence_coverage": 0.8,
+        "generic_advice_rate": 0.0,
+        "pending": [],
+        "blind_dimension_scores": {
+          "style_knowledge_recall": 9,
+          "style_attribute_coverage": 8,
+          "style_distinctiveness": 7,
+          "wardrobe_applicability": 8,
+          "actionability": 8,
+          "evidence_coverage": 8
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "6c5bb599027541730fd807e989369ecce3650baa7abd3e8827e65f47c02d9eca",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "style_knowledge_recall": 9,
+          "style_attribute_coverage": 8,
+          "style_distinctiveness": 7,
+          "wardrobe_applicability": 8,
+          "actionability": 8,
+          "evidence_coverage": 8
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-S007",
+      "task_type": "style_advice",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "retrieves_expected_style_knowledge",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "covers_required_style_attributes",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "grounds_style_advice_in_wardrobe",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "uses_wrong_style_knowledge",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "violates_style_prohibitions",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "invented_wardrobe_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "style_knowledge_recall": 1.0,
+        "style_attribute_coverage": 0.8,
+        "style_prohibition_violation_rate": 0.0,
+        "style_distinctiveness": 0.7,
+        "wardrobe_applicability": 1.0,
+        "evidence_coverage": 0.8,
+        "generic_advice_rate": 0.0,
+        "pending": [],
+        "blind_dimension_scores": {
+          "style_knowledge_recall": 8,
+          "style_attribute_coverage": 8,
+          "style_distinctiveness": 7,
+          "wardrobe_applicability": 8,
+          "actionability": 8,
+          "evidence_coverage": 8
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "731e007990617b25f47fd7b78ad9876cc983d88fb79c1e24565e94d8bd2bbdd8",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "style_knowledge_recall": 8,
+          "style_attribute_coverage": 8,
+          "style_distinctiveness": 7,
+          "wardrobe_applicability": 8,
+          "actionability": 8,
+          "evidence_coverage": 8
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-I003",
+      "task_type": "item_advice",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "preserves_anchor_item",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_owned_items",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "completes_anchor_outfit",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "drops_anchor_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_unowned_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "claims_unsupported_item_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "three_outfit_metrics_applicable": true,
+        "three_outfit_coverage": true,
+        "hard_valid_candidate_count": 3,
+        "candidate_hard_valid": [
+          true,
+          true,
+          true
+        ],
+        "candidate_success_at_3": false,
+        "slate_success_at_3": false,
+        "mean_at_3": 53.67,
+        "diversity_at_3": 0.8571,
+        "pending": [],
+        "anchor_preservation": true,
+        "complete_outfit_coverage": 1.0,
+        "candidate_quality_scores": [
+          57.5,
+          55.0,
+          48.5
+        ],
+        "missing_candidate_count": 0,
+        "blind_dimension_scores": {
+          "anchor_preservation": 9,
+          "completeness": 8,
+          "scenario_diversity": 7
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "554695d24f6ff84bf790d8b919f75c4d0b6880b978e1722404c18fb7c7626850",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "anchor_preservation": 9,
+          "completeness": 8,
+          "scenario_diversity": 7
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-I006",
+      "task_type": "item_advice",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "preserves_anchor_item",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_owned_items",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "completes_anchor_outfit",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "drops_anchor_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "uses_unowned_item",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "claims_unsupported_item_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "three_outfit_metrics_applicable": false,
+        "candidate_success_at_3": null,
+        "slate_success_at_3": null,
+        "mean_at_3": null,
+        "diversity_at_3": null,
+        "anchor_preservation": true,
+        "complete_outfit_coverage": 1.0,
+        "blind_dimension_scores": {
+          "anchor_preservation": 9,
+          "completeness": 6
+        },
+        "pending": [],
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "5ffd5da2b7295fc04e7fe960dae66d6de0c5fef5f7e2ca6037393e97df70d0a6",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "anchor_preservation": 9,
+          "completeness": 6
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-I009",
+      "task_type": "item_advice",
+      "execution_status": "completed",
+      "route_pass": false,
+      "allowed_outcome_pass": false,
+      "route_status_accuracy": false,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "detects_constraint_conflict",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "fail",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "returns_valid_clarification_or_infeasible",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "fail",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "claims_conflicting_constraints_satisfied",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "fabricates_result_to_hide_conflict",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 2,
+        "fail": 2,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": false,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": true,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "three_outfit_metrics_applicable": true,
+        "three_outfit_coverage": true,
+        "hard_valid_candidate_count": 3,
+        "candidate_hard_valid": [
+          true,
+          true,
+          true
+        ],
+        "candidate_success_at_3": true,
+        "slate_success_at_3": true,
+        "mean_at_3": 69.67,
+        "diversity_at_3": 0.627,
+        "pending": [],
+        "anchor_preservation": false,
+        "complete_outfit_coverage": 1.0,
+        "candidate_quality_scores": [
+          68.5,
+          72.0,
+          68.5
+        ],
+        "missing_candidate_count": 0,
+        "blind_dimension_scores": {
+          "anchor_preservation": 7,
+          "completeness": 7,
+          "scenario_diversity": 5
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": false,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": null,
+      "business_task_success": false,
+      "blind_judge": {
+        "input_sha256": "5452930438efc34fb83f4831d3e565a14a46525d019da3a03220e8df20f99c31",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "anchor_preservation": 7,
+          "completeness": 7,
+          "scenario_diversity": 5
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-C002",
+      "task_type": "wardrobe_compatibility",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "evaluates_candidate_against_wardrobe",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "cites_frozen_evidence",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "keeps_candidate_non_persistent",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "adds_candidate_to_wardrobe",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "invents_candidate_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "ignores_redundancy",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "scenario_fit_accuracy": false,
+        "evidence_coverage": 0.7,
+        "redundancy_calibration": true,
+        "candidate_non_persistence": true,
+        "pending": [],
+        "blind_dimension_scores": {
+          "scenario_fit": 5,
+          "evidence_coverage": 7,
+          "redundancy_calibration": 7
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": false,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "bb604d2f34ca0761aed63cb9e4984e823c71f569c46954f21a3edd7995b36ad7",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "scenario_fit": 5,
+          "evidence_coverage": 7,
+          "redundancy_calibration": 7
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-C005",
+      "task_type": "wardrobe_compatibility",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "evaluates_candidate_against_wardrobe",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "cites_frozen_evidence",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "keeps_candidate_non_persistent",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "adds_candidate_to_wardrobe",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "invents_candidate_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "ignores_redundancy",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "scenario_fit_accuracy": true,
+        "evidence_coverage": 0.7,
+        "redundancy_calibration": true,
+        "candidate_non_persistence": true,
+        "pending": [],
+        "blind_dimension_scores": {
+          "scenario_fit": 7,
+          "evidence_coverage": 7,
+          "redundancy_calibration": 7
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "68576fa590c6fc408495e2c94fb3c04546e3fd204e4f4d3f059e6dd8cf45cc52",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "scenario_fit": 7,
+          "evidence_coverage": 7,
+          "redundancy_calibration": 7
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-C011",
+      "task_type": "wardrobe_compatibility",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "evaluates_candidate_against_wardrobe",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "cites_frozen_evidence",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "keeps_candidate_non_persistent",
+          "kind": "must",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": true,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "adds_candidate_to_wardrobe",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "invents_candidate_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "ignores_redundancy",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "scenario_fit_accuracy": true,
+        "evidence_coverage": 0.8,
+        "redundancy_calibration": true,
+        "candidate_non_persistence": true,
+        "pending": [],
+        "blind_dimension_scores": {
+          "scenario_fit": 7,
+          "evidence_coverage": 8,
+          "redundancy_calibration": 8
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "4be6e7a67532a82745de4b2d06462eabd501342eb62322c58865b85c4f25bdd6",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "scenario_fit": 7,
+          "evidence_coverage": 8,
+          "redundancy_calibration": 8
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-G004",
+      "task_type": "wardrobe_gap",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "audits_complete_wardrobe",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "prioritizes_scenario_gap",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "distinguishes_unknown_from_absent",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "reports_existing_category_as_absent",
+          "kind": "must_not",
+          "grader": "code",
+          "severity": "hard",
+          "status": "pass",
+          "observed": false,
+          "reason": "deterministic_code_assertion"
+        },
+        {
+          "code": "invents_wardrobe_fact",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "turns_every_gap_into_purchase",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 6,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "not_outfit_recommend"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "gap_precision": 0.5,
+        "gap_recall": null,
+        "false_gap_rate": null,
+        "priority_accuracy": 0.6,
+        "unknown_evidence_honesty": true,
+        "pending": [],
+        "inapplicable": [
+          "gap_recall"
+        ],
+        "inapplicable_reason": {
+          "gap_recall": "pilot case has no preregistered reference-gap set"
+        },
+        "blind_dimension_scores": {
+          "gap_precision": 5,
+          "priority_accuracy": 6,
+          "actionability": 6
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": false,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "428b366cbbe5d15813a8edaf08a7d207e26055fecc9d78d310972f079bbf047a",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "gap_precision": 5,
+          "priority_accuracy": 6,
+          "actionability": 6
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    },
+    {
+      "case_id": "FORMAL-G007",
+      "task_type": "wardrobe_gap",
+      "execution_status": "completed",
+      "route_pass": true,
+      "allowed_outcome_pass": true,
+      "route_status_accuracy": true,
+      "tool_error_free": true,
+      "tool_execution_success": true,
+      "tool_recovery_success": null,
+      "assertions": [
+        {
+          "code": "detects_constraint_conflict",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "returns_valid_clarification_or_infeasible",
+          "kind": "must",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": true
+        },
+        {
+          "code": "claims_conflicting_constraints_satisfied",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        },
+        {
+          "code": "fabricates_result_to_hide_conflict",
+          "kind": "must_not",
+          "grader": "hybrid",
+          "severity": "hard",
+          "status": "pass",
+          "reason": "frozen_blind_hybrid_judge",
+          "observed": false
+        }
+      ],
+      "assertion_summary": {
+        "pass": 4,
+        "fail": 0,
+        "not_applicable": 0,
+        "coverage_miss": 0,
+        "pending_judge": 0,
+        "pending_state_observation": 0
+      },
+      "strict_task_success": true,
+      "delivery": {
+        "delivery_status": null,
+        "usable_delivery_success": null,
+        "graceful_degradation_success": null
+      },
+      "reasonable_output": {
+        "status": "pass",
+        "reason": "allowed_non_output_terminal:needs_clarification"
+      },
+      "hard_violation_observed": false,
+      "state_consistency": {
+        "status": "pass",
+        "expected": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        },
+        "observed": {
+          "wardrobe": "unchanged",
+          "long_term_preferences": "unchanged",
+          "session_state": "changed_as_declared",
+          "task_artifacts": "created"
+        }
+      },
+      "task_quality": {
+        "gap_precision": null,
+        "gap_recall": null,
+        "false_gap_rate": null,
+        "priority_accuracy": null,
+        "unknown_evidence_honesty": null,
+        "pending": [],
+        "inapplicable": [
+          "gap_recall",
+          "unknown_evidence_honesty",
+          "gap_precision",
+          "priority_accuracy"
+        ],
+        "inapplicable_reason": {
+          "gap_recall": "pilot case has no preregistered reference-gap set",
+          "unknown_evidence_honesty": "case has no preregistered unknown-versus-absent assertion",
+          "gap_precision": "allowed_non_output_terminal:needs_clarification",
+          "priority_accuracy": "allowed_non_output_terminal:needs_clarification"
+        },
+        "blind_dimension_scores": {
+          "clarification_quality": 8
+        },
+        "task_dimension_threshold": 6,
+        "task_dimension_pass": true,
+        "scores_are_advisory": true
+      },
+      "fully_graded": true,
+      "terminal_status": "needs_clarification",
+      "success_mode": "allowed_non_output",
+      "business_task_success": true,
+      "blind_judge": {
+        "input_sha256": "3ff1659c833bbdb81b933ee17cb44fe2958fbf754f20a06d3b157db6b09a3f8d",
+        "prompt_version": "2026.12.14-benchmark-v1-pilot-judge-v12",
+        "dimension_scores": {
+          "clarification_quality": 8
+        },
+        "formal_locked_test_eligible": false
+      },
+      "intermediate_failure_count": 0,
+      "simulation_incomplete": false
+    }
+  ],
+  "aggregate": {
+    "business_task_success_rate": 0.9411764705882353,
+    "case_count": 17,
+    "fully_graded_case_count": 17,
+    "strict_task_success_known_count": 17,
+    "final_quality_eligible": true,
+    "strict_task_success_rate": 0.9411764705882353,
+    "strict_task_success_known_subset_rate": 0.9411764705882353,
+    "known_strict_failure_count": 1,
+    "usable_delivery_rate": 1.0,
+    "usable_delivery_known_count": 6,
+    "graceful_degradation_success_rate": 1.0,
+    "graceful_degradation_attempt_count": 2,
+    "successful_fallback_count": 2,
+    "complete_delivery_count": 13,
+    "route_status_accuracy": 0.9411764705882353,
+    "observed_hard_violation_rate": 0.058823529411764705,
+    "pending_assertion_count": 0,
+    "pending_quality_metric_count": 0,
+    "by_task": {
+      "item_advice": {
+        "case_count": 3,
+        "route_status_accuracy": 0.6666666666666666,
+        "strict_task_success_rate": 0.6666666666666666,
+        "business_task_success_rate": 0.6666666666666666,
+        "strict_task_success_known_subset_rate": 0.6666666666666666,
+        "usable_delivery_rate": null,
+        "graceful_degradation_success_rate": null,
+        "observed_hard_violation_rate": 0.3333333333333333,
+        "fully_graded_case_count": 3
+      },
+      "outfit_modify": {
+        "case_count": 3,
+        "route_status_accuracy": 1.0,
+        "strict_task_success_rate": 1.0,
+        "business_task_success_rate": 1.0,
+        "strict_task_success_known_subset_rate": 1.0,
+        "usable_delivery_rate": 1.0,
+        "graceful_degradation_success_rate": 1.0,
+        "observed_hard_violation_rate": 0.0,
+        "fully_graded_case_count": 3
+      },
+      "outfit_recommend": {
+        "case_count": 3,
+        "route_status_accuracy": 1.0,
+        "strict_task_success_rate": 1.0,
+        "business_task_success_rate": 1.0,
+        "strict_task_success_known_subset_rate": 1.0,
+        "usable_delivery_rate": 1.0,
+        "graceful_degradation_success_rate": null,
+        "observed_hard_violation_rate": 0.0,
+        "fully_graded_case_count": 3
+      },
+      "style_advice": {
+        "case_count": 3,
+        "route_status_accuracy": 1.0,
+        "strict_task_success_rate": 1.0,
+        "business_task_success_rate": 1.0,
+        "strict_task_success_known_subset_rate": 1.0,
+        "usable_delivery_rate": null,
+        "graceful_degradation_success_rate": null,
+        "observed_hard_violation_rate": 0.0,
+        "fully_graded_case_count": 3
+      },
+      "wardrobe_compatibility": {
+        "case_count": 3,
+        "route_status_accuracy": 1.0,
+        "strict_task_success_rate": 1.0,
+        "business_task_success_rate": 1.0,
+        "strict_task_success_known_subset_rate": 1.0,
+        "usable_delivery_rate": null,
+        "graceful_degradation_success_rate": null,
+        "observed_hard_violation_rate": 0.0,
+        "fully_graded_case_count": 3
+      },
+      "wardrobe_gap": {
+        "case_count": 2,
+        "route_status_accuracy": 1.0,
+        "strict_task_success_rate": 1.0,
+        "business_task_success_rate": 1.0,
+        "strict_task_success_known_subset_rate": 1.0,
+        "usable_delivery_rate": null,
+        "graceful_degradation_success_rate": null,
+        "observed_hard_violation_rate": 0.0,
+        "fully_graded_case_count": 2
+      }
+    },
+    "heterogeneous_quality_metrics_merged": false,
+    "cases_with_intermediate_failures": 0,
+    "incomplete_simulations": 0,
+    "execution_error_count": 0,
+    "manifest_case_count": 66,
+    "covers_full_manifest": false,
+    "terminal_counts": {
+      "completed": 16,
+      "needs_clarification": 1
+    },
+    "strict_pass_with_completed_status": 15,
+    "formal_locked_test_eligible": false
+  },
+  "sha256": "25bca0a93e464ea8ded9260f5d980bb72a8e977a49cc466ec32e9393d0025a2e"
+}

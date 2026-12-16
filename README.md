@@ -4,6 +4,8 @@
 
 完整文档入口：[docs/README.md](docs/README.md)。当前完成度、未验证改动和下一验收顺序请先阅读[项目状态](docs/PROJECT_STATUS.md)。
 
+Benchmark v1.0 的必要结果文件已按集合整理为可版本管理的精简副本，入口见 [Benchmark v1.0 实验结果归档](experiments/benchmark_v1_public582/README.md)；原始逐例载荷仍留在被 Git 忽略的 `artifacts/` 中。
+
 StyleForge 是一个个人衣柜多 Agent 穿搭系统，默认配置 DeepSeek 语义链。用户输入自然语言需求，系统只从该用户显式衣柜白名单中选择可追溯商品 ID，并输出硬约束检查、评分、选择理由和执行轨迹。演示衣柜来自数据集抽样，不代表真实用户实际拥有这些商品。
 
 购物订单建立个人衣柜的流程见[订单衣柜导入与增量嵌入](docs/ORDER_WARDROBE_IMPORT.md)。订单先经过收货状态白名单；若导出文件含退款、退货或售后列，再执行对应硬过滤，最后由用户预览确认。当前完整订单表没有独立售后列，不能保证识别所有历史售后。有图使用图像嵌入，无图使用文字嵌入；该最新版增量已通过回归与一次性数据库验收，待真实提交和嵌入验收。
@@ -86,6 +88,7 @@ apps/api/styleforge/
 apps/web/                # 当前 Vue 3 Web 前端
 apps/miniprogram/        # 微信小程序前端
 artifacts/                # 本地模型、向量、索引和报告（不提交 Git）
+experiments/              # 已归档的必要实验结果、协议与校验清单
 knowledge/                # 本地风格知识与 Agent skills
 evals/                    # 当前评估 cases、runner 与报告构建
 ```

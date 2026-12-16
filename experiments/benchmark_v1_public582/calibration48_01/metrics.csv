@@ -1,0 +1,67 @@
+﻿key,split,lane,task,endpoint,mode,business,strict,quality,complete,route,tools,state,failed,low,mean_at_3,candidate_success_at_3,slate_success_at_3
+FORMAL-R001,calibration,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,65.5,True,True
+FORMAL-R004,calibration,shared,outfit_recommend,infeasible,allowed_non_output,True,True,False,True,True,True,pass,,infeasibility_justification,,,
+FORMAL-R007,calibration,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,57.67,True,False
+FORMAL-R010,calibration,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,71.33,True,True
+FORMAL-R013,calibration,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,72.17,True,True
+FORMAL-R016,calibration,shared,outfit_recommend,infeasible,allowed_non_output,True,True,False,True,True,True,pass,,infeasibility_justification,,,
+FORMAL-R019,calibration,shared,outfit_recommend,completed,explained_fallback,True,True,True,True,True,True,pass,,,18.0,False,False
+FORMAL-R022,calibration,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,64.0,True,True
+FORMAL-R025,calibration,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,63.17,True,False
+FORMAL-R028,calibration,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,64.83,True,True
+FORMAL-R031,calibration,shared,outfit_recommend,completed,,False,False,False,True,True,True,pass,satisfies_disclosed_constraints / drops_disclosed_constraint,scenario_fit / wearability / outfit_coordination / fallback_explanation,54.83,False,False
+FORMAL-R034,calibration,shared,outfit_recommend,failed,,False,False,False,True,True,True,pass,uses_owned_items / satisfies_disclosed_constraints,scenario_fit / wearability / outfit_coordination,0.0,False,False
+FORMAL-M003,calibration,shared,outfit_modify,needs_clarification,allowed_non_output,True,True,True,True,True,True,pass,,,,,
+FORMAL-M006,calibration,shared,outfit_modify,completed,explained_fallback,True,True,True,True,True,True,pass,,,,,
+FORMAL-M009,calibration,shared,outfit_modify,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-M012,calibration,shared,outfit_modify,completed,explained_fallback,True,True,True,True,True,True,pass,,,,,
+FORMAL-M015,calibration,shared,outfit_modify,needs_clarification,allowed_non_output,True,True,True,True,True,True,pass,,,,,
+FORMAL-M018,calibration,shared,outfit_modify,completed,explained_fallback,True,True,False,True,True,True,pass,,constraint_adherence / revised_outfit_quality,,,
+FORMAL-M021,calibration,shared,outfit_modify,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-M024,calibration,shared,outfit_modify,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-M027,calibration,shared,outfit_modify,completed,explained_fallback,True,True,False,True,True,True,pass,,revised_outfit_quality,,,
+FORMAL-M030,calibration,shared,outfit_modify,completed,explained_fallback,True,True,True,True,True,True,pass,,,,,
+FORMAL-S002,calibration,shared,style_advice,needs_clarification,allowed_non_output,True,True,True,True,True,True,pass,,,,,
+FORMAL-S005,calibration,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-S008,calibration,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-S011,calibration,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-S014,calibration,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-S017,calibration,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-S020,calibration,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-I001,calibration,shared,item_advice,needs_clarification,allowed_non_output,True,True,True,True,True,True,pass,,,,,
+FORMAL-I004,calibration,shared,item_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-I007,calibration,shared,item_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,50.0,False,False
+FORMAL-I010,calibration,shared,item_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-I013,calibration,shared,item_advice,needs_clarification,allowed_non_output,True,True,True,True,True,True,pass,,,,,
+FORMAL-I016,calibration,shared,item_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-I019,calibration,shared,item_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,69.0,True,True
+FORMAL-C003,calibration,shared,wardrobe_compatibility,completed,complete_delivery,True,True,False,True,True,True,pass,,scenario_fit,,,
+FORMAL-C006,calibration,shared,wardrobe_compatibility,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-C009,calibration,shared,wardrobe_compatibility,completed,complete_delivery,True,True,False,True,True,True,pass,,scenario_fit / redundancy_calibration,,,
+FORMAL-C012,calibration,shared,wardrobe_compatibility,needs_clarification,allowed_non_output,True,True,True,True,True,True,pass,,,,,
+FORMAL-C015,calibration,shared,wardrobe_compatibility,completed,complete_delivery,True,True,False,True,True,True,pass,,scenario_fit,,,
+FORMAL-C018,calibration,shared,wardrobe_compatibility,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-G002,calibration,shared,wardrobe_gap,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-G005,calibration,shared,wardrobe_gap,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-G008,calibration,shared,wardrobe_gap,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-G014,calibration,shared,wardrobe_gap,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-G017,calibration,shared,wardrobe_gap,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-G011,calibration,boundary,wardrobe_gap,needs_clarification,allowed_non_output,True,True,True,True,True,True,pass,,,,,
+FORMAL-R003,development,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,71.0,True,True
+FORMAL-R006,development,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,71.83,True,True
+FORMAL-R009,development,shared,outfit_recommend,completed,complete_delivery,True,True,True,True,True,True,pass,,,66.33,True,True
+FORMAL-M002,development,shared,outfit_modify,completed,explained_fallback,True,True,False,True,True,True,pass,,constraint_adherence / revised_outfit_quality,,,
+FORMAL-M005,development,shared,outfit_modify,completed,explained_fallback,True,True,True,True,True,True,pass,,,,,
+FORMAL-M008,development,shared,outfit_modify,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-S001,development,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-S004,development,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-S007,development,shared,style_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-I003,development,shared,item_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,53.67,False,False
+FORMAL-I006,development,shared,item_advice,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-I009,development,shared,item_advice,completed,,False,False,False,True,False,True,pass,detects_constraint_conflict / returns_valid_clarification_or_infeasible,scenario_diversity,69.67,True,True
+FORMAL-C002,development,shared,wardrobe_compatibility,completed,complete_delivery,True,True,False,True,True,True,pass,,scenario_fit,,,
+FORMAL-C005,development,shared,wardrobe_compatibility,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-C011,development,shared,wardrobe_compatibility,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,
+FORMAL-G004,development,shared,wardrobe_gap,completed,complete_delivery,True,True,False,True,True,True,pass,,gap_precision,,,
+FORMAL-G007,development,shared,wardrobe_gap,needs_clarification,allowed_non_output,True,True,True,True,True,True,pass,,,,,
+FORMAL-G001,development,boundary,wardrobe_gap,completed,complete_delivery,True,True,True,True,True,True,pass,,,,,

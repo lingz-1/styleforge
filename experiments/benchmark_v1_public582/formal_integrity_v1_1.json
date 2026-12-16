@@ -1,0 +1,221 @@
+{
+  "schema_version": "styleforge.benchmark-v1.integrity-audit.v2",
+  "manifest_sha256": "49eeff3340cf0b388cec382f3d23a9529c582a400eeddf34b02418242d3f3b3a",
+  "artifacts_sha256": "71781cc9d89e53a95be2e6af3359c0310b8577187da9cfd0b76b8c8ce25e039c",
+  "split_counts": {
+    "calibration_selection": 48,
+    "locked_test": 144,
+    "development": 48
+  },
+  "distinct_initial_messages": 209,
+  "opening_text_collisions": {
+    "groups": 12,
+    "locked_cases": [
+      "FORMAL-C021",
+      "FORMAL-C023",
+      "FORMAL-C028",
+      "FORMAL-C029",
+      "FORMAL-I002",
+      "FORMAL-I023",
+      "FORMAL-I026",
+      "FORMAL-I027",
+      "FORMAL-I030",
+      "FORMAL-I031",
+      "FORMAL-I035",
+      "FORMAL-M036",
+      "FORMAL-M042",
+      "FORMAL-M047",
+      "FORMAL-M050",
+      "FORMAL-S028",
+      "FORMAL-S034"
+    ],
+    "members": [
+      [
+        [
+          "FORMAL-M005",
+          "development"
+        ],
+        [
+          "FORMAL-M050",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-M017",
+          "development"
+        ],
+        [
+          "FORMAL-M047",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-M021",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-M036",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-M027",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-M042",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-S004",
+          "development"
+        ],
+        [
+          "FORMAL-S028",
+          "locked_test"
+        ],
+        [
+          "FORMAL-S034",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-I002",
+          "locked_test"
+        ],
+        [
+          "FORMAL-I016",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-I023",
+          "locked_test"
+        ],
+        [
+          "FORMAL-I030",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-I007",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-I015",
+          "development"
+        ],
+        [
+          "FORMAL-I027",
+          "locked_test"
+        ],
+        [
+          "FORMAL-I031",
+          "locked_test"
+        ],
+        [
+          "FORMAL-I035",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-I012",
+          "development"
+        ],
+        [
+          "FORMAL-I019",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-I026",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-C002",
+          "development"
+        ],
+        [
+          "FORMAL-C017",
+          "development"
+        ],
+        [
+          "FORMAL-C023",
+          "locked_test"
+        ],
+        [
+          "FORMAL-C029",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-C003",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-C009",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-C015",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-C021",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-C008",
+          "development"
+        ],
+        [
+          "FORMAL-C028",
+          "locked_test"
+        ]
+      ],
+      [
+        [
+          "FORMAL-G005",
+          "calibration_selection"
+        ],
+        [
+          "FORMAL-G013",
+          "development"
+        ]
+      ]
+    ]
+  },
+  "exact_first_turn_input_collisions": {
+    "groups": 0,
+    "locked_cases": [],
+    "members": []
+  },
+  "exact_full_trajectory_input_collisions": {
+    "groups": 0,
+    "locked_cases": [],
+    "members": []
+  },
+  "scenario_family_cross_split_collisions": {
+    "groups": 0,
+    "locked_cases": [],
+    "members": []
+  },
+  "contrast_pair_cross_split_collisions": {
+    "groups": 0,
+    "locked_cases": [],
+    "members": []
+  },
+  "decision": "No exact cross-split duplicate of the complete input was found. Shared opening templates and state variants are reported separately; they must not be described as 240 unique opening sentences.",
+  "audit_sha256": "edfa9eb60bda15fa51ef6faabd99a50d6acf2fb49e31d9491a10cdabd34f0574"
+}

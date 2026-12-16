@@ -1,0 +1,135 @@
+{
+  "development": {
+    "matches_original_version": true,
+    "records": 18,
+    "overall": 17,
+    "checks": 0,
+    "dimensions": 0,
+    "comments": 3
+  },
+  "special": {
+    "matches_original_version": true,
+    "records": 8,
+    "overall": 8,
+    "checks": 0,
+    "dimensions": 0,
+    "comments": 2
+  },
+  "opening": {
+    "groups": 12,
+    "locked_cases": 17,
+    "members": [
+      [
+        "FORMAL-M005",
+        "FORMAL-M050"
+      ],
+      [
+        "FORMAL-M017",
+        "FORMAL-M047"
+      ],
+      [
+        "FORMAL-M021",
+        "FORMAL-M036"
+      ],
+      [
+        "FORMAL-M027",
+        "FORMAL-M042"
+      ],
+      [
+        "FORMAL-S004",
+        "FORMAL-S028",
+        "FORMAL-S034"
+      ],
+      [
+        "FORMAL-I002",
+        "FORMAL-I016",
+        "FORMAL-I023",
+        "FORMAL-I030"
+      ],
+      [
+        "FORMAL-I007",
+        "FORMAL-I015",
+        "FORMAL-I027",
+        "FORMAL-I031",
+        "FORMAL-I035"
+      ],
+      [
+        "FORMAL-I012",
+        "FORMAL-I019",
+        "FORMAL-I026"
+      ],
+      [
+        "FORMAL-C002",
+        "FORMAL-C017",
+        "FORMAL-C023",
+        "FORMAL-C029"
+      ],
+      [
+        "FORMAL-C003",
+        "FORMAL-C009",
+        "FORMAL-C015",
+        "FORMAL-C021"
+      ],
+      [
+        "FORMAL-C008",
+        "FORMAL-C028"
+      ],
+      [
+        "FORMAL-G005",
+        "FORMAL-G013"
+      ]
+    ]
+  },
+  "conversation_and_items": {
+    "groups": 5,
+    "locked_cases": 4,
+    "members": [
+      [
+        "FORMAL-M005",
+        "FORMAL-M050"
+      ],
+      [
+        "FORMAL-M017",
+        "FORMAL-M047"
+      ],
+      [
+        "FORMAL-M027",
+        "FORMAL-M042"
+      ],
+      [
+        "FORMAL-I007",
+        "FORMAL-I035"
+      ],
+      [
+        "FORMAL-G005",
+        "FORMAL-G013"
+      ]
+    ]
+  },
+  "with_context": {
+    "groups": 5,
+    "locked_cases": 4,
+    "members": [
+      [
+        "FORMAL-M005",
+        "FORMAL-M050"
+      ],
+      [
+        "FORMAL-M017",
+        "FORMAL-M047"
+      ],
+      [
+        "FORMAL-M027",
+        "FORMAL-M042"
+      ],
+      [
+        "FORMAL-I007",
+        "FORMAL-I035"
+      ],
+      [
+        "FORMAL-G005",
+        "FORMAL-G013"
+      ]
+    ]
+  }
+}
