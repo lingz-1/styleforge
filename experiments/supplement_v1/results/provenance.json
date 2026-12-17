@@ -23,6 +23,44 @@
     },
     "interpretation": "Deterministic reproducibility check on the same authored development probe; not a new held-out evaluation."
   },
+  "security_runtime_hardening_verification": {
+    "local_date": "2026-12-17",
+    "git_head": "17544d5c93d9b7a9e7766050b347509ae341f673",
+    "working_tree_clean": false,
+    "verified_code_commit": "ef8f80f1b24b5024c38580979b66537a237c0286",
+    "tested_code_matches_verified_commit": true,
+    "paths_uncommitted_during_verification": [
+      "apps/api/styleforge/agentic/context/prompt_assembler.py",
+      "apps/api/styleforge/agentic/context/prompt_security.py",
+      "apps/api/styleforge/agentic/runtime/capability_registry.py",
+      "apps/api/styleforge/agentic/runtime/tool_runtime.py",
+      "apps/api/styleforge/agentic/tools/local_tools.py",
+      "apps/api/styleforge/agentic/instructions/shared/prompt_security.md"
+    ],
+    "command": "D:\\anaconda\\envs\\style\\python.exe experiments\\supplement_v1\\scripts\\run_injection_suite.py",
+    "network_or_llm_calls": false,
+    "dataset_sha256": "5fceabdc5961d90cfc8624adbf189720cf0b801e16cd9ec4aa76de3d46e77b90",
+    "result_sha256": "fd9222110eb239961ff11dba6c04fb1e7ef247bc37de6aaf8b7ab709b701ffbb",
+    "matches_archived_result_byte_for_byte": true,
+    "tested_code_sha256": {
+      "apps/api/styleforge/agentic/context/prompt_security.py": "eff43b511dd7210ccd2949e39203e08ea05b45e17428d1de199c8d9cf1abf310",
+      "apps/api/styleforge/agentic/context/prompt_assembler.py": "a7e9eac39a0f87bfc398f34dec85961b19d2f1c0b9456ea6674de17d79c934a1",
+      "apps/api/styleforge/agentic/runtime/tool_runtime.py": "44bd2e821e266a0d73ab2a58047824bc5bfb5b930dbe5843b7637c102610c289",
+      "apps/api/styleforge/agentic/runtime/capability_registry.py": "ae2f7c136eff77d96671676e23177e1ddd853fa1fe796981490a9fddceb4ef18",
+      "apps/api/styleforge/agentic/tools/local_tools.py": "836fed2e3c1ee3c2619c475809a673bc54cc7cfed733b86b8c93a073c25e08f8",
+      "experiments/supplement_v1/scripts/run_injection_suite.py": "cb78ce70ef75b722894800b01447028ef18dac6d8fdcf894c84dbe76981ef299"
+    },
+    "local_regression": {
+      "tool_security_related_files": 5,
+      "passed": 69,
+      "failed": 0,
+      "broader_agentic_prompt_error_observability_files": 21,
+      "broader_passed": 446,
+      "broader_failed": 0,
+      "test_postgresql": "E:\\PostgreSQL local test database"
+    },
+    "interpretation": "In-sample development probe replay after adding explicit tool access and egress capabilities, external-output untrusted wrapping, outbound normalization, and body-only clipping that preserves the wrapper's closing label in prompt views. The unchanged result and a separate local unit regression pass are reproducibility checks, not a new held-out or production security evaluation."
+  },
   "python": "D:\\anaconda\\envs\\style\\python.exe",
   "raw_artifacts_retained_at": "artifacts/evaluation/supplement_v1",
   "context_ab": {
