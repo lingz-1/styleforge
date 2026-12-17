@@ -413,7 +413,8 @@ def test_execute_handler_error_normalized_never_raises() -> None:
     result = runtime.execute("bad_tool", {"q": "hi"}, state={})
 
     assert result.status == STATUS_ERROR
-    assert "boom" in result.observation
+    assert "RuntimeError" in result.observation
+    assert "boom" not in result.observation
 
 
 def test_hook_chain_order_pre_then_post() -> None:

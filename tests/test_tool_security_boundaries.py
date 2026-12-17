@@ -51,6 +51,23 @@ def _observed_runtime(
     return ToolRuntime(registry, hooks), events, state if state is not None else {}
 
 
+def test_host_policy_denies_before_hook_and_redacts_audit(monkeypatch, caplog):
+    monkeypatch.setenv("STYLEFORGE_PUBLIC_DESTINATIONS", "{}")
+    runtime, events, state = _observed_runtime(
+        ToolCapability(
+            name="search_web", description="fixture", input_model=_TextInput,
+            handler=lambda *_: pytest.fail("unexpected egress"),
+            access=ToolAccess.EXTERNAL_READ, egress_fields=("query",),
+        )
+    )
+    with caplog.at_level("INFO"):
+        outcome = runtime.execute("search_web", {"query": "private wardrobe"}, state=state)
+    assert outcome.error_code == ErrorCode.PROMPT_INJECTION_BLOCKED.value
+    assert [key for key, _ in events] == [ON_TOOL_ERROR]
+    assert "security.tool_outcome" in caplog.text
+    assert "private wardrobe" not in caplog.text + str(events)
+
+
 def test_every_registered_tool_declares_narrow_access_and_egress_fields() -> None:
     registry = CapabilityRegistry()
     register_local_tools(registry, object())

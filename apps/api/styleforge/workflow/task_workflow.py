@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from copy import deepcopy
+from copy import copy, deepcopy
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from contextvars import ContextVar
 from dataclasses import replace as dataclass_replace
@@ -1171,6 +1171,20 @@ class MultiTaskWorkflow:
             )
 
     def execute(
+        self,
+        task_input: TaskExecutionInput,
+        *,
+        session_context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        workflow = self
+        if not task_input.allow_external_tools:
+            # The API caches this workflow. Never mutate providers shared by other requests.
+            workflow = copy(self)
+            workflow.web_search_provider = None
+            workflow.weather_provider = None
+        return workflow._execute_scoped(task_input, session_context=session_context)
+
+    def _execute_scoped(
         self,
         task_input: TaskExecutionInput,
         *,

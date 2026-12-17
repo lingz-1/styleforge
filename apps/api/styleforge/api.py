@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.encoders import jsonable_encoder
@@ -25,6 +25,8 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from styleforge.core.config import Settings
+from styleforge.agentic.context.prompt_security import redact_response
+from styleforge.security.principal import authenticate, check_resource, current
 from styleforge.common.errors import (
     ErrorCode,
     StyleForgeError,
@@ -380,6 +382,7 @@ async def _app_lifespan(_app: FastAPI):
 
 
 app = FastAPI(
+    dependencies=[Depends(check_resource)],
     title="StyleForge API",
     version="0.3.0",
     description="Local-first multi-agent personal wardrobe styling API.",
@@ -410,7 +413,7 @@ def _error_response(
         retryable=retryable,
         request_id=request_id,
         method=request.method,
-        path=request.url.path,
+        path=getattr(request.scope.get("route"), "path", "unmatched"),
         status_code=status_code,
     )
     return JSONResponse(
@@ -451,6 +454,21 @@ async def request_context_middleware(request: Request, call_next):
     )
     response.headers["X-Request-ID"] = request.state.request_id
     return response
+
+
+@app.middleware("http")
+async def authenticate_request(request: Request, call_next):
+    try:
+        principal = authenticate(request)
+    except HTTPException as error:
+        logging.getLogger(__name__).warning("security.deny status=%s", error.status_code)
+        return JSONResponse({"detail": error.detail}, status_code=error.status_code,
+                            headers=error.headers)
+    binding = current.set(principal)
+    try:
+        return await call_next(request)
+    finally:
+        current.reset(binding)
 
 
 @app.exception_handler(StyleForgeError)
@@ -509,7 +527,7 @@ async def request_validation_error_handler(
     return _error_response(
         request,
         status_code=422,
-        detail=error.errors(),
+        detail=[{"loc": e["loc"], "type": e["type"]} for e in error.errors()],
         code=ErrorCode.VALIDATION_ERROR,
         message="请求参数不合法",
         retryable=False,
@@ -1123,7 +1141,7 @@ def get_user_chat_session(
         if session is None:
             raise HTTPException(status_code=404, detail="Chat session not found")
         messages = list_messages(connection, session_id)
-    return {**session, "messages": messages}
+    return redact_response({**session, "messages": messages})
 
 
 @app.patch("/chat-sessions/{session_id}")
@@ -1164,6 +1182,7 @@ def delete_user_chat_session(
 @app.post("/tasks/route")
 def route_task(request: TaskRoutingRequest) -> dict[str, Any]:
     """Classify one request with the same LLM semantic router used in production."""
+    _check_body_owner(request.user_id)
     try:
         workflow = get_multi_task_workflow()
         router = workflow.semantic_router
@@ -1453,6 +1472,14 @@ def _record_task_event(request: TaskExecutionInput, payload: dict[str, Any]) -> 
 @app.post("/tasks/execute")
 def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
     """Route and execute one complete StyleForge task subgraph."""
+    _check_body_owner(request.user_id)
+    principal = current.get(None)
+    if principal and principal.owner:
+        ids = {*request.current_item_ids, request.item_id, request.selected_item_id} - {""}
+        if ids:
+            with database_session(settings.database_dsn) as connection:
+                for item_id in ids:
+                    _check_item_owner(connection, item_id, principal.owner)
     if request.idempotency_key:
         with database_session(settings.database_dsn) as connection:
             existing = find_task_run_by_idempotency(
@@ -1468,13 +1495,13 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
                     message="同一幂等键不能用于不同请求",
                 )
             if isinstance(existing.get("response"), dict):
-                return existing["response"]
+                return redact_response(existing["response"])
             if existing.get("status") in {
                 "completed",
                 "infeasible",
                 "needs_clarification",
             }:
-                return {
+                return redact_response({
                     "run_id": existing["run_id"],
                     "user_id": existing["user_id"],
                     "request": existing["request"],
@@ -1487,7 +1514,7 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
                     "recovered_from_task_run": True,
                     "session_id": request.session_id,
                     "message_id": "",
-                }
+                })
             raise StyleForgeError(
                 code=ErrorCode.CONFLICT,
                 status_code=409,
@@ -1508,7 +1535,7 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
             request, session_context=session_context
         )
     except LlmUnavailable as error:
-        message = f"Three-agent task execution unavailable: {error}"
+        message = "Three-agent task execution unavailable"
         _append_chat_failure(request, message)
         raise StyleForgeError(
             code=ErrorCode.LLM_UNAVAILABLE,
@@ -1526,12 +1553,8 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
             retryable=True,
         ) from error
     except ValueError as error:
-        logger.exception(
-            "task_validation_failed error_type=%s message=%r",
-            type(error).__name__,
-            str(error),
-        )
-        message = "任务语义或结果结构校验失败，请重试" if hasattr(error, "llm_usage") else str(error)
+        logger.warning("task_validation_failed error_type=%s", type(error).__name__)
+        message = "任务语义或结果结构校验失败，请检查输入后重试"
         _append_chat_failure(request, message)
         raise StyleForgeError(
             code=ErrorCode.VALIDATION_ERROR,
@@ -1552,6 +1575,7 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
             status_code=500,
             message=message,
         ) from error
+    payload = redact_response(jsonable_encoder(payload))
     message_id = _append_chat_success(request, payload)
     # H3a-3: a NEED_USER turn must carry its pending_field into the session
     # cache so the next bare reply is read as that field's answer.
@@ -1577,12 +1601,15 @@ def save_outfit_endpoint(request: SaveOutfitRequest) -> dict[str, Any]:
     its own row so it can be revisited later; the confirm event also feeds the
     preference-memory pipeline (``outfit_selected``).
     """
+    _check_body_owner(request.user_id)
     if not request.item_ids:
         raise HTTPException(
             status_code=422,
             detail="item_ids are required to materialise a saved outfit",
         )
     with database_session(settings.database_dsn) as connection:
+        for item_id in request.item_ids:
+            _check_item_owner(connection, item_id, request.user_id)
         save_outfit(
             connection,
             request.user_id,
@@ -1626,7 +1653,7 @@ def read_task_run(user_id: str, run_id: str) -> dict[str, Any]:
         payload = get_task_run(connection, user_id=user_id, run_id=run_id)
     if payload is None:
         raise HTTPException(status_code=404, detail="Task run not found")
-    return payload
+    return redact_response(payload)
 
 
 @app.get("/task-requests/{user_id}/{idempotency_key}")
@@ -1640,7 +1667,7 @@ def read_task_request(user_id: str, idempotency_key: str) -> dict[str, Any]:
         )
     if payload is None:
         raise HTTPException(status_code=404, detail="Task request not found")
-    return payload
+    return redact_response(payload)
 
 
 @app.get("/wardrobes/{user_id}")
@@ -2099,6 +2126,7 @@ def update_wardrobe_item(
 @app.post("/wardrobes/{user_id}/items", status_code=201)
 def add_wardrobe_item(user_id: str, request: WardrobeItemRequest) -> dict[str, Any]:
     with database_session(settings.database_dsn) as connection:
+        _check_item_owner(connection, request.item_id, user_id)
         row = connection.execute(
             "SELECT * FROM catalog_items WHERE item_id = %s",
             (request.item_id,),
@@ -2176,9 +2204,30 @@ def catalog_taxonomy() -> dict[str, Any]:
     return {"categories": build_taxonomy()}
 
 
+def _check_body_owner(user_id: str) -> None:
+    principal = current.get(None) or authenticate(None)
+    principal.require(user_id)
+
+
+def _check_item_owner(connection, item_id: str, owner: str | None = None) -> None:
+    if owner is None:
+        owner = (current.get(None) or authenticate(None)).owner
+    if owner is None:
+        return
+    item = connection.execute(
+        "SELECT c.source, p.user_id FROM catalog_items c "
+        "LEFT JOIN personal_wardrobe_items p ON p.item_id = c.item_id "
+        "WHERE c.item_id = %s", (item_id,),
+    ).fetchone()
+    if item and (item["user_id"] is not None or item["source"].lower().startswith("personal-")):
+        if item["user_id"] != owner:
+            raise HTTPException(404, "Catalog item not found")
+
+
 @app.get("/items/{item_id}")
 def get_item(item_id: str) -> dict[str, Any]:
     with database_session(settings.database_dsn) as connection:
+        _check_item_owner(connection, item_id)
         row = connection.execute(
             "SELECT * FROM catalog_items WHERE item_id = %s",
             (item_id,),
@@ -2210,10 +2259,12 @@ def _resolve_image_path(
     if image_root is not None:
         roots.append(image_root)
     if item_id is not None:
+        owner = (current.get(None) or authenticate(None)).owner
         user_row = connection.execute(
             "SELECT user_id FROM wardrobe_items "
-            "WHERE item_id = %s AND active = 1 LIMIT 1",
-            (item_id,),
+            "WHERE item_id = %s AND active = 1 "
+            "AND (%s::text IS NULL OR user_id = %s) LIMIT 1",
+            (item_id, owner, owner),
         ).fetchone()
         if user_row is not None:
             roots.append(personal_image_root(settings.artifact_root, user_row["user_id"]))
@@ -2248,6 +2299,7 @@ def _image_response(connection, row, *, item_id: str):
 @app.get("/items/{item_id}/image", response_class=FileResponse)
 def get_item_image(item_id: str):
     with database_session(settings.database_dsn) as connection:
+        _check_item_owner(connection, item_id)
         row = connection.execute(
             "SELECT source, relative_image_path, image_status "
             "FROM catalog_items WHERE item_id = %s",
@@ -2261,6 +2313,7 @@ def get_item_image(item_id: str):
 @app.get("/items/{item_id}/images")
 def list_item_images(item_id: str) -> dict[str, Any]:
     with database_session(settings.database_dsn) as connection:
+        _check_item_owner(connection, item_id)
         item = connection.execute(
             "SELECT source FROM catalog_items WHERE item_id = %s",
             (item_id,),
@@ -2290,6 +2343,7 @@ def list_item_images(item_id: str) -> dict[str, Any]:
 @app.get("/items/{item_id}/images/{position}", response_class=FileResponse)
 def get_item_image_by_position(item_id: str, position: int):
     with database_session(settings.database_dsn) as connection:
+        _check_item_owner(connection, item_id)
         row = connection.execute(
             "SELECT c.source, i.relative_image_path, i.image_status "
             "FROM catalog_item_images i "

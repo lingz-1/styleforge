@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
+security = ["prompt-shield-ai==0.10.1"]
 images = ["pillow>=10.0"]
 api = ["fastapi>=0.115", "uvicorn[standard]>=0.30"]
 agents = ["langgraph>=1.2,<2", "pydantic>=2.10,<3"]

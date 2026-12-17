@@ -18,14 +18,50 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import logging
+import os
+import re
 import secrets
 import threading
 import time
 from typing import Any, Callable, Mapping, Protocol
 
+from styleforge.security.principal import current
+
 
 class ExternalWriteApprovalError(ValueError):
     """A trusted caller attempted an invalid approval transition."""
+
+
+def approval_subject() -> str:
+    """Keep trusted local host calls separate from authenticated user requests."""
+    principal = current.get(None)
+    if principal and principal.owner:
+        return json.dumps([principal.mode, principal.owner], ensure_ascii=False)
+    if "STYLEFORGE_TOKEN_DIGESTS" in os.environ or "STYLEFORGE_LOCAL_OWNER" in os.environ:
+        raise ExternalWriteApprovalError("缺少审批主体")
+    if principal is not None:
+        raise ExternalWriteApprovalError("外部写入需要已绑定用户")
+    return "host"
+
+
+def audit_actor() -> str:
+    principal = current.get(None)
+    return (principal.owner or "unbound") if principal else "host"
+
+
+def audit_approval_denial(identifier: str, operation: str) -> None:
+    logging.getLogger(__name__).info(
+        "security.approval actor=%s tool=approval.%s resource=%s decision=denied reason=unknown_or_unowned",
+        json.dumps(audit_actor()), operation, denial_reference(identifier),
+    )
+
+
+def denial_reference(identifier: str) -> str:
+    """Never retain arbitrary text or credentials supplied as an invalid handle."""
+    if re.fullmatch(r"[a-zA-Z]{1,12}", identifier):
+        return identifier
+    return "sha256:" + hashlib.sha256(identifier.encode()).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +83,7 @@ class ExternalWriteApproval:
 
 @dataclass
 class _WriteApprovalRecord:
+    subject: str
     approval_id: str
     run_id: str
     tool_name: str
@@ -93,7 +130,7 @@ def write_arguments_digest(
 ) -> str:
     """Bind a request to its run, tool, and canonical argument payload."""
     material = json.dumps(
-        [run_id, tool_name, canonical_arguments],
+        [approval_subject(), run_id, tool_name, canonical_arguments],
         ensure_ascii=False,
         separators=(",", ":"),
     )
@@ -154,7 +191,8 @@ class ExternalWriteApprovalGate:
     def events(self) -> tuple[dict[str, Any], ...]:
         """Sanitized in-process audit trail, in event order."""
         with self._lock:
-            return tuple(dict(event) for event in self._events)
+            subject = approval_subject() if current.get(None) else None
+            return tuple(dict(e) for e in self._events if subject is None or e["subject"] == subject)
 
     def _audit(
         self,
@@ -173,10 +211,13 @@ class ExternalWriteApprovalGate:
             "status": record.status,
             "timestamp": self._clock(),
         }
-        if actor is not None:
-            entry["actor"] = actor
+        entry["actor"] = actor or audit_actor()
+        entry["subject"] = record.subject
         if reason is not None:
             entry["reason"] = reason
+        self._emit(entry)
+
+    def _emit(self, entry: dict[str, Any]) -> None:
         self._events.append(entry)
         if self._audit_sink is not None:
             self._audit_sink(dict(entry))
@@ -216,9 +257,12 @@ class ExternalWriteApprovalGate:
         except (TypeError, ValueError) as error:
             raise ExternalWriteApprovalError("外部写入参数无法规范化") from error
         digest = self._digest(scope, tool, canonical)
+        subject = approval_subject()
         with self._lock:
             now = self._clock()
             for existing in self._records.values():
+                if existing.subject != subject:
+                    continue
                 self._expire(existing, now)
                 if (
                     existing.status == "pending"
@@ -231,6 +275,7 @@ class ExternalWriteApprovalGate:
             if not approval_id or approval_id in self._records:
                 raise ExternalWriteApprovalError("无法生成唯一的外部写入确认编号")
             record = _WriteApprovalRecord(
+                subject=subject,
                 approval_id=approval_id,
                 run_id=scope,
                 tool_name=tool,
@@ -247,7 +292,8 @@ class ExternalWriteApprovalGate:
         """Return safe metadata and exact preview arguments for the host UI."""
         with self._lock:
             record = self._records.get(str(approval_id))
-            if record is None:
+            if record is None or record.subject != approval_subject():
+                audit_approval_denial(str(approval_id), "get")
                 return None
             self._expire(record, self._clock())
             return record.snapshot()
@@ -255,13 +301,16 @@ class ExternalWriteApprovalGate:
     def pending(self, *, run_id: str | None = None) -> list[ExternalWriteApproval]:
         """List requests for host confirmation; not exposed as a model tool."""
         with self._lock:
+            subject = approval_subject()
             now = self._clock()
             for record in self._records.values():
-                self._expire(record, now)
+                if record.subject == subject:
+                    self._expire(record, now)
             return [
                 record.snapshot()
                 for record in self._records.values()
-                if record.status == "pending" and (run_id is None or record.run_id == run_id)
+                if record.subject == subject and record.status == "pending"
+                and (run_id is None or record.run_id == run_id)
             ]
 
     def _decide(self, approval_id: str, *, approver: str, status: str) -> ExternalWriteApproval:
@@ -270,7 +319,8 @@ class ExternalWriteApprovalGate:
             raise ExternalWriteApprovalError("用户确认记录必须包含可信的确认来源")
         with self._lock:
             record = self._records.get(str(approval_id))
-            if record is None:
+            if record is None or record.subject != approval_subject():
+                audit_approval_denial(str(approval_id), status)
                 raise ExternalWriteApprovalError("未知的外部写入确认编号")
             now = self._clock()
             self._expire(record, now)
@@ -302,9 +352,21 @@ class ExternalWriteApprovalGate:
         arguments: Mapping[str, Any],
     ) -> str | None:
         """Atomically consume a grant; return ``None`` only for the bound write."""
+        try:
+            canonical = canonical_write_arguments(arguments)
+        except (TypeError, ValueError):
+            return "外部写入参数无法规范化"
         with self._lock:
             record = self._records.get(str(approval_id))
-            if record is None:
+            if record is None or record.subject != approval_subject():
+                self._emit({
+                    "event": "write_approval_binding_denied",
+                    "approval_id": denial_reference(str(approval_id)),
+                    "actor": audit_actor(), "subject": approval_subject(),
+                    "run_id": run_id, "tool": tool_name, "status": "denied",
+                    "reason": "unknown_or_unowned", "timestamp": self._clock(),
+                    "arguments_digest": self._digest(run_id, tool_name, canonical),
+                })
                 return "确认编号无效"
             now = self._clock()
             self._expire(record, now)
@@ -316,10 +378,6 @@ class ExternalWriteApprovalGate:
                 return "用户确认已过期"
             if record.status == "consumed":
                 return "确认编号已使用，不能重放"
-            try:
-                canonical = canonical_write_arguments(arguments)
-            except (TypeError, ValueError):
-                return "外部写入参数无法规范化"
             expected_scope = str(run_id or "").strip()
             expected_tool = str(tool_name or "").strip()
             expected_digest = self._digest(expected_scope, expected_tool, canonical)

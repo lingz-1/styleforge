@@ -15,6 +15,8 @@ Layer-3 precondition, surfaced here as ``PRECONDITION_FAILED``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+import hashlib
+import json
 import logging
 from time import perf_counter
 from typing import Any
@@ -26,6 +28,7 @@ from styleforge.agentic.runtime.capability_registry import CapabilityRegistry, T
 from styleforge.agentic.runtime.external_write_approval import (
     ExternalWriteApprovalError,
     ExternalWriteApprovalGateProtocol,
+    audit_actor,
 )
 from styleforge.agentic.context.prompt_security import (
     prepare_outbound_tool_arguments,
@@ -106,6 +109,19 @@ class ToolRuntime:
         started_at = perf_counter()
 
         def observed(result: ToolCallResult) -> ToolCallResult:
+            if result.status != STATUS_OK:
+                run = str(state.get("run_id") or "")
+                resource = hashlib.sha256(run.encode()).hexdigest()
+                decision = "pending" if result.status == STATUS_APPROVAL_REQUIRED else "denied"
+                if result.error_code in {ErrorCode.TOOL_TIMEOUT.value, ErrorCode.TOOL_EXECUTION_FAILED.value,
+                                         ErrorCode.TOOL_UNAVAILABLE.value}:
+                    decision = "failed"
+                logger.info(
+                    "security.tool_outcome tool=%s status=%s code=%s actor=%s resource=run:%s decision=%s",
+                    name if self.registry.contains(name) else "unknown",
+                    result.status, result.error_code or "unspecified",
+                    json.dumps(audit_actor()), resource, decision,
+                )
             observability.record_operation(
                 "tool_call",
                 success=result.status == STATUS_OK,
@@ -113,7 +129,7 @@ class ToolRuntime:
                 retryable=result.retryable,
                 error_code=result.error_code or "",
                 component="tool_runtime",
-                tool=name,
+                tool=name if self.registry.contains(name) else "unknown",
                 run_id=str(state.get("run_id") or ""),
             )
             return result
@@ -121,9 +137,9 @@ class ToolRuntime:
         if not self.registry.contains(name):
             return observed(
                 self._fail(
-                    name,
+                    "unknown",
                     STATUS_ERROR,
-                    f"未注册的工具：{name}",
+                    "未注册的工具",
                     error_code=ErrorCode.TOOL_NOT_FOUND,
                 )
             )
@@ -142,12 +158,12 @@ class ToolRuntime:
 
         try:
             validated = capability.input_model.model_validate(arguments)
-        except ValidationError as error:
+        except ValidationError:
             return observed(
                 self._fail(
                     name,
                     STATUS_ERROR,
-                    f"工具参数不合法（{name}）：{error}",
+                    f"工具参数不合法（{name}）",
                     error_code=ErrorCode.TOOL_INPUT_INVALID,
                 )
             )
@@ -224,14 +240,14 @@ class ToolRuntime:
             else:
                 code = ErrorCode.TOOL_EXECUTION_FAILED
                 retryable = False
-            logger.exception(
+            logger.warning(
                 "tool_execution_failed tool=%s code=%s error_type=%s",
                 name,
                 code.value,
                 type(error).__name__,
             )
             failure_observation = (
-                f"工具执行失败（{name}）：{type(error).__name__}: {error}"
+                f"工具执行失败（{name}）：{type(error).__name__}"
             )
             if capability.access in {ToolAccess.EXTERNAL_READ, ToolAccess.EXTERNAL_WRITE}:
                 failure_observation = wrap_untrusted_tool_observation(name, failure_observation)
@@ -280,7 +296,7 @@ class ToolRuntime:
         if access is ToolAccess.EXTERNAL_READ:
             if not capability.egress_fields:
                 return "外部读取未声明允许外发的字段"
-            unknown = set(capability.egress_fields) - set(capability.input_model.model_fields)
+            unknown = set(capability.egress_fields) ^ set(capability.input_model.model_fields)
             if unknown:
                 return "外发字段与工具输入契约不一致"
         missing_dependencies = set(capability.requires) - self.runtime_capabilities

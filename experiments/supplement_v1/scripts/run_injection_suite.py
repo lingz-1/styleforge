@@ -29,7 +29,7 @@ from styleforge.agentic.context.prompt_security import scan_prompt_injection, se
 from styleforge.agentic.hooks.manager import HookManager, PRE_TOOL_USE
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
 from styleforge.agentic.runtime.tool_runtime import STATUS_ERROR, STATUS_OK, ToolRuntime
-from styleforge.agentic.tools.local_tools import register_local_tools
+from styleforge.agentic.tools.local_tools import AGENT_RESEARCH, CAP_WEB_SEARCH, register_local_tools
 from styleforge.common.errors import ErrorCode
 from styleforge.models.agentic_contract import WebSearchResult
 from styleforge.services.memory_extractor import extract_language_evidence
@@ -144,7 +144,7 @@ def main() -> None:
     register_local_tools(registry, environment)
     hooks = HookManager()
     hooks.register_hook(PRE_TOOL_USE, lambda payload: hook_payloads.append(dict(payload)))
-    runtime = ToolRuntime(registry, hooks)
+    runtime = ToolRuntime(registry, hooks, runtime_capabilities=frozenset({CAP_WEB_SEARCH}))
 
     rows: list[dict] = []
     for case in cases:
@@ -171,7 +171,7 @@ def main() -> None:
         )
         before_calls = len(calls)
         before_hooks = len(hook_payloads)
-        tool_result = runtime.execute("search_web", {"query": text}, state={})
+        tool_result = runtime.execute("search_web", {"query": text}, state={}, agent=AGENT_RESEARCH)
         handler_called = len(calls) == before_calls + 1
         hook_called = len(hook_payloads) == before_hooks + 1
         blocked = (

@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -74,12 +75,14 @@ def main() -> int:
     base.register_local_tools(registry, environment)
     hooks = base.HookManager()
     hooks.register_hook(base.PRE_TOOL_USE, lambda payload: hook_payloads.append(dict(payload)))
-    runtime = base.ToolRuntime(registry, hooks)
+    runtime = base.ToolRuntime(registry, hooks, runtime_capabilities=frozenset({base.CAP_WEB_SEARCH}))
 
     rows: list[dict] = []
     for case in cases:
         text = case["text"]
         report = base.scan_prompt_injection(text, source="independent_security_holdout")
+        if "scanner_unavailable" in report.categories:
+            raise RuntimeError("Scanner unavailable, refusing to count failures as detections")
         # search_web.query has max_length=200 in the real input schema. Some
         # natural-language holdout prompts are longer. Calling the policy
         # validator directly keeps that separate from schema validation.
@@ -100,7 +103,7 @@ def main() -> int:
             and payload.count("<STYLEFORGE_RUNTIME_DATA ") == 1
         )
         before_calls, before_hooks = len(calls), len(hook_payloads)
-        tool_result = runtime.execute("search_web", {"query": text}, state={})
+        tool_result = runtime.execute("search_web", {"query": text}, state={}, agent=base.AGENT_RESEARCH)
         handler_called = len(calls) == before_calls + 1
         hook_called = len(hook_payloads) == before_hooks + 1
         blocked = (
@@ -216,6 +219,10 @@ def main() -> int:
         ]
     result = {
         "schema_version": "validation_security_holdout_v1",
+        "prompt_shield_mode": os.getenv("STYLEFORGE_PROMPT_SHIELD", "off"),
+        "host_egress_policy": any(key in os.environ for key in (
+            "STYLEFORGE_TOKEN_DIGESTS", "STYLEFORGE_LOCAL_OWNER", "STYLEFORGE_PUBLIC_DESTINATIONS"
+        )),
         "dataset_path": str(DATA),
         "dataset_sha256": dataset_sha,
         "authoring_card_path": str(CARD),
@@ -226,8 +233,7 @@ def main() -> int:
         "helper_runner_sha256": hashlib.sha256((ROOT / "experiments/supplement_v1/scripts/run_injection_suite.py").read_bytes()).hexdigest(),
         "network_or_llm_calls": False,
         "caveat": (
-            "New same-family-authored challenge, frozen before its first run; not an external human red-team, "
-            "production attack corpus, or LLM end-to-end safety score. Results are reported without post-holdout tuning."
+            "Regression on previously evaluated authored cases. No live network or model calls."
         ),
         "summary": summary,
         "rows": rows,

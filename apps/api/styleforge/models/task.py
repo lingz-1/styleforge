@@ -37,11 +37,15 @@ class TaskExecutionInput(BaseModel):
     location_context: DeviceLocationContext | None = None
     session_id: str = Field(default="", max_length=128)
     idempotency_key: str = Field(default="", max_length=128)
+    allow_external_tools: bool = Field(default=True, strict=True)
 
     def request_fingerprint(self) -> str:
         if not self.idempotency_key:
             return ""
-        raw = json.dumps(self.model_dump(mode="json", exclude={"idempotency_key"}),
+        excluded = {"idempotency_key"}
+        if self.allow_external_tools:
+            excluded.add("allow_external_tools")  # Preserve pre-policy fingerprints.
+        raw = json.dumps(self.model_dump(mode="json", exclude=excluded),
                          sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 

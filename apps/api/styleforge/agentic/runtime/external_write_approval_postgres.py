@@ -21,10 +21,15 @@ from typing import Any, Callable, Mapping, TypeVar
 from styleforge.agentic.runtime.external_write_approval import (
     ExternalWriteApproval,
     ExternalWriteApprovalError,
+    approval_subject,
+    audit_actor,
+    audit_approval_denial,
+    denial_reference,
     canonical_write_arguments,
     write_arguments_digest,
 )
 from styleforge.repositories.database import database_session
+from styleforge.security.principal import current
 
 
 logger = logging.getLogger(__name__)
@@ -102,11 +107,12 @@ class PostgresExternalWriteApprovalGate:
         connection: Any,
         *,
         event_type: str,
-        approval_id: str,
+        approval_id: str | None,
         run_id: str,
         tool_name: str,
         arguments_digest: str,
-        status: str,
+        status: str | None,
+        denied_reference: str | None = None,
         actor: str = "",
         reason: str = "",
     ) -> None:
@@ -114,9 +120,9 @@ class PostgresExternalWriteApprovalGate:
             f"""
             INSERT INTO {_EVENTS}(
                 approval_id, run_id, tool_name, arguments_digest,
-                event_type, status, actor, reason
+                event_type, status, actor, reason, subject, denied_reference
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 approval_id,
@@ -125,8 +131,10 @@ class PostgresExternalWriteApprovalGate:
                 arguments_digest,
                 event_type,
                 status,
-                actor,
+                actor or audit_actor(),
                 reason,
+                approval_subject(),
+                denied_reference,
             ),
         )
 
@@ -168,11 +176,11 @@ class PostgresExternalWriteApprovalGate:
             f"""
             UPDATE {_APPROVALS}
             SET status = 'expired', arguments_json = NULL
-            WHERE run_id = %s AND tool_name = %s AND arguments_digest = %s
+            WHERE run_id = %s AND tool_name = %s AND arguments_digest = %s AND subject = %s
               AND status IN ('pending', 'approved') AND expires_at <= NOW()
             RETURNING *
             """,
-            (run_id, tool_name, arguments_digest),
+            (run_id, tool_name, arguments_digest, approval_subject()),
         ).fetchall()
         for row in rows:
             self._audit_row(
@@ -184,11 +192,11 @@ class PostgresExternalWriteApprovalGate:
             f"""
             UPDATE {_APPROVALS}
             SET status = 'expired', arguments_json = NULL
-            WHERE approval_id = %s
+            WHERE approval_id = %s AND subject = %s
               AND status IN ('pending', 'approved') AND expires_at <= NOW()
             RETURNING *
             """,
-            (approval_id,),
+            (approval_id, approval_subject()),
         ).fetchall()
         for row in rows:
             self._audit_row(
@@ -252,25 +260,25 @@ class PostgresExternalWriteApprovalGate:
                 f"""
                 SELECT * FROM {_APPROVALS}
                 WHERE run_id = %s AND tool_name = %s
-                  AND arguments_digest = %s AND status = 'pending'
+                  AND arguments_digest = %s AND subject = %s AND status = 'pending'
                 """,
-                (scope, tool, digest),
+                (scope, tool, digest, approval_subject()),
             ).fetchone()
             if existing is not None:
                 return self._snapshot(existing)
             inserted = connection.execute(
                 f"""
                 INSERT INTO {_APPROVALS}(
-                    approval_id, run_id, tool_name, arguments_digest,
+                    approval_id, subject, run_id, tool_name, arguments_digest,
                     arguments_json, status, created_at, expires_at
                 )
                 VALUES (
-                    %s, %s, %s, %s, %s, 'pending', NOW(),
+                    %s, %s, %s, %s, %s, %s, 'pending', NOW(),
                     NOW() + make_interval(secs => %s)
                 )
                 RETURNING *
                 """,
-                (approval_id, scope, tool, digest, canonical, self.ttl_seconds),
+                (approval_id, approval_subject(), scope, tool, digest, canonical, self.ttl_seconds),
             ).fetchone()
             self._audit_row(connection, inserted, "write_approval_requested")
             return self._snapshot(inserted)
@@ -283,10 +291,13 @@ class PostgresExternalWriteApprovalGate:
         def operation(connection: Any) -> ExternalWriteApproval | None:
             self._expire_one(connection, identifier)
             row = connection.execute(
-                f"SELECT * FROM {_APPROVALS} WHERE approval_id = %s",
-                (identifier,),
+                f"SELECT * FROM {_APPROVALS} WHERE approval_id = %s AND subject = %s",
+                (identifier, approval_subject()),
             ).fetchone()
-            return self._snapshot(row) if row is not None else None
+            if row is None:
+                audit_approval_denial(identifier, "get")
+                return None
+            return self._snapshot(row)
 
         return self._run(operation)
 
@@ -297,20 +308,20 @@ class PostgresExternalWriteApprovalGate:
                     f"""
                     UPDATE {_APPROVALS}
                     SET status = 'expired', arguments_json = NULL
-                    WHERE status IN ('pending', 'approved') AND expires_at <= NOW()
+                    WHERE subject = %s AND status IN ('pending', 'approved') AND expires_at <= NOW()
                     RETURNING *
-                    """
+                    """, (approval_subject(),)
                 ).fetchall()
             else:
                 due = connection.execute(
                     f"""
                     UPDATE {_APPROVALS}
                     SET status = 'expired', arguments_json = NULL
-                    WHERE run_id = %s
+                    WHERE run_id = %s AND subject = %s
                       AND status IN ('pending', 'approved') AND expires_at <= NOW()
                     RETURNING *
                     """,
-                    (run_id,),
+                    (run_id, approval_subject()),
                 ).fetchall()
             for row in due:
                 self._audit_row(
@@ -320,17 +331,17 @@ class PostgresExternalWriteApprovalGate:
                 rows = connection.execute(
                     f"""
                     SELECT * FROM {_APPROVALS}
-                    WHERE status = 'pending' ORDER BY created_at, approval_id
-                    """
+                    WHERE subject = %s AND status = 'pending' ORDER BY created_at, approval_id
+                    """, (approval_subject(),)
                 ).fetchall()
             else:
                 rows = connection.execute(
                     f"""
                     SELECT * FROM {_APPROVALS}
-                    WHERE status = 'pending' AND run_id = %s
+                    WHERE status = 'pending' AND run_id = %s AND subject = %s
                     ORDER BY created_at, approval_id
                     """,
-                    (run_id,),
+                    (run_id, approval_subject()),
                 ).fetchall()
             return [self._snapshot(row) for row in rows]
 
@@ -352,8 +363,8 @@ class PostgresExternalWriteApprovalGate:
             connection: Any,
         ) -> tuple[ExternalWriteApproval | None, str | None]:
             row = connection.execute(
-                f"SELECT * FROM {_APPROVALS} WHERE approval_id = %s FOR UPDATE",
-                (identifier,),
+                f"SELECT * FROM {_APPROVALS} WHERE approval_id = %s AND subject = %s FOR UPDATE",
+                (identifier, approval_subject()),
             ).fetchone()
             if row is None:
                 return None, "unknown"
@@ -387,6 +398,7 @@ class PostgresExternalWriteApprovalGate:
 
         decided, error = self._run(operation)
         if error == "unknown":
+            audit_approval_denial(identifier, status)
             raise ExternalWriteApprovalError("未知的外部写入确认编号")
         if error is not None:
             raise ExternalWriteApprovalError(
@@ -422,10 +434,16 @@ class PostgresExternalWriteApprovalGate:
 
         def operation(connection: Any) -> str | None:
             row = connection.execute(
-                f"SELECT * FROM {_APPROVALS} WHERE approval_id = %s FOR UPDATE",
-                (identifier,),
+                f"SELECT * FROM {_APPROVALS} WHERE approval_id = %s AND subject = %s FOR UPDATE",
+                (identifier, approval_subject()),
             ).fetchone()
             if row is None:
+                self._audit(
+                    connection, event_type="write_approval_binding_denied",
+                    approval_id=None, denied_reference=denial_reference(identifier),
+                    run_id=expected_scope, tool_name=expected_tool, arguments_digest=expected_digest,
+                    status=None, reason="unknown_or_unowned",
+                )
                 return "确认编号无效"
             row = self._expire_locked(connection, row)
             status = row["status"]
@@ -483,9 +501,12 @@ class PostgresExternalWriteApprovalGate:
         bounded = max(1, min(int(limit), 5000))
         clauses: list[str] = []
         parameters: list[Any] = []
+        if current.get(None):
+            clauses.append("subject = %s")
+            parameters.append(approval_subject())
         if approval_id is not None:
-            clauses.append("approval_id = %s")
-            parameters.append(str(approval_id))
+            clauses.append("(approval_id = %s OR denied_reference = %s)")
+            parameters.extend([str(approval_id), denial_reference(str(approval_id))])
         if run_id is not None:
             clauses.append("run_id = %s")
             parameters.append(str(run_id))
@@ -504,11 +525,12 @@ class PostgresExternalWriteApprovalGate:
             for row in reversed(rows):
                 entry: dict[str, Any] = {
                     "event": row["event_type"],
-                    "approval_id": row["approval_id"],
+                    "approval_id": row["approval_id"] or row["denied_reference"],
+                    "subject": row["subject"],
                     "run_id": row["run_id"],
                     "tool": row["tool_name"],
                     "arguments_digest": row["arguments_digest"],
-                    "status": row["status"],
+                    "status": row["status"] or "denied",
                     "timestamp": row["occurred_at"].timestamp(),
                 }
                 if row["actor"]:

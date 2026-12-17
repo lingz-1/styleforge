@@ -153,7 +153,7 @@ def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
             db_dsn, "personal_item_embeddings"
         )
 
-    assert SCHEMA_VERSION == 17
+    assert SCHEMA_VERSION == 18
     assert {"chat_sessions", "chat_messages"}.issubset(tables)
     # The retired user_memories table is gone, replaced by the evidence + model pair.
     assert "user_memories" not in tables
@@ -204,7 +204,7 @@ def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
     assert "input_fingerprint" in personal_embedding_columns
 
 
-def test_schema_v17_contains_durable_external_write_approval_tables(
+def test_schema_v18_contains_durable_external_write_approval_tables(
     db_dsn: str,
 ) -> None:
     initialize_database(db_dsn)
@@ -214,6 +214,7 @@ def test_schema_v17_contains_durable_external_write_approval_tables(
     )
     assert {
         "approval_id",
+        "subject",
         "run_id",
         "tool_name",
         "arguments_digest",
@@ -227,6 +228,8 @@ def test_schema_v17_contains_durable_external_write_approval_tables(
     }.issubset(_column_names(db_dsn, "external_write_approvals"))
     assert {
         "event_id",
+        "subject",
+        "denied_reference",
         "approval_id",
         "arguments_digest",
         "event_type",
@@ -248,6 +251,35 @@ def test_schema_v17_contains_durable_external_write_approval_tables(
         "idx_external_write_approval_events_approval",
         "idx_external_write_approval_events_run",
     }.issubset(indexes)
+
+
+def test_v17_unbound_approvals_expire_once_without_retaining_arguments(db_dsn):
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as connection:
+        connection.execute("""
+            ALTER TABLE external_write_approval_events
+                DROP CONSTRAINT approval_event_binding, DROP COLUMN subject,
+                DROP COLUMN denied_reference, ALTER COLUMN approval_id SET NOT NULL,
+                ALTER COLUMN status SET NOT NULL;
+            ALTER TABLE external_write_approvals DROP COLUMN subject;
+            UPDATE schema_meta SET value = '17' WHERE key = 'schema_version';
+            INSERT INTO external_write_approvals
+                (approval_id, run_id, tool_name, arguments_digest, arguments_json,
+                 status, created_at, expires_at)
+            SELECT state, 'legacy-run', 'fixture', repeat('a', 64), '{}', state,
+                   now(), now() + interval '1 hour'
+            FROM unnest(ARRAY['pending', 'approved']) AS state;
+        """)
+    initialize_database(db_dsn)
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM external_write_approvals WHERE subject = 'legacy' "
+            "AND status = 'expired' AND arguments_json IS NULL"
+        ).fetchone()[0] == 2
+        assert connection.execute(
+            "SELECT count(*) FROM external_write_approval_events WHERE reason = 'unbound_legacy'"
+        ).fetchone()[0] == 2
 
 
 def test_v16_database_is_upgraded_without_losing_existing_rows(db_dsn: str) -> None:

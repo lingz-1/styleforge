@@ -12,7 +12,9 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from styleforge.core.categories import infer_slot
+from styleforge.agentic.context.prompt_security import redact_response
 from styleforge.core.config import Settings
+from styleforge.security.principal import Principal, authenticate, current
 from styleforge.models.task import CandidateItem, TaskExecutionInput
 from styleforge.orchestration.task_router import TaskType
 from styleforge.repositories.database import database_session
@@ -96,6 +98,7 @@ class ExecuteTaskInput(_StrictInput):
     candidate_item: CandidateItem | None = None
     session_id: str = Field(default="", max_length=128)
     idempotency_key: str = Field(default="", max_length=128)
+    allow_external_tools: bool = Field(default=True, strict=True)
 
     def to_domain(self) -> TaskExecutionInput:
         return TaskExecutionInput(
@@ -111,6 +114,7 @@ class ExecuteTaskInput(_StrictInput):
             candidate_item=self.candidate_item,
             session_id=self.session_id,
             idempotency_key=self.idempotency_key,
+            allow_external_tools=self.allow_external_tools,
         )
 
 
@@ -209,6 +213,16 @@ def build_styleforge_mcp() -> FastMCP:
         json_response=True,
     )
 
+    def authorize(user_id: str | None = None) -> Principal:
+        try:
+            request = mcp.get_context().request_context.request
+        except (LookupError, ValueError):
+            request = None
+        principal = authenticate(request)
+        if user_id is not None:
+            principal.require(user_id)
+        return principal
+
     @mcp.tool(
         name="styleforge_get_system_status",
         title="Get StyleForge System Status",
@@ -221,6 +235,7 @@ def build_styleforge_mcp() -> FastMCP:
         This is read-only and excludes database credentials, API keys, user
         prompts and external-tool arguments.
         """
+        authorize()
         from styleforge.api import health
 
         return health()
@@ -246,6 +261,7 @@ def build_styleforge_mcp() -> FastMCP:
         Returns total item count plus slot, item-type and color distributions.
         It never returns another user's items and does not modify data.
         """
+        authorize(user_id)
         params = WardrobeUserInput(user_id=user_id)
         settings = _settings()
         with database_session(settings.database_dsn) as connection:
@@ -295,6 +311,7 @@ def build_styleforge_mcp() -> FastMCP:
         are unavailable the tool explicitly reports keyword fallback. Results
         are capped at 20 and contain grounded catalog identifiers only.
         """
+        authorize(user_id)
         params = WardrobeSearchInput(
             user_id=user_id,
             query=query,
@@ -341,6 +358,7 @@ def build_styleforge_mcp() -> FastMCP:
         candidate_item: CandidateItem | None = None,
         session_id: Annotated[str, Field(max_length=128)] = "",
         idempotency_key: Annotated[str, Field(max_length=128)] = "",
+        allow_external_tools: bool = True,
     ) -> dict[str, Any]:
         """Execute one of StyleForge's six routed multi-Agent styling tasks.
 
@@ -350,6 +368,7 @@ def build_styleforge_mcp() -> FastMCP:
         ``task_type`` only when the caller intentionally overrides LLM routing;
         otherwise the production semantic router chooses it.
         """
+        principal = authorize(user_id)
         params = ExecuteTaskInput(
             user_id=user_id,
             request=request,
@@ -363,6 +382,7 @@ def build_styleforge_mcp() -> FastMCP:
             candidate_item=candidate_item,
             session_id=session_id,
             idempotency_key=idempotency_key,
+            allow_external_tools=allow_external_tools,
         )
         from styleforge.api import execute_task as execute_api_task
 
@@ -370,7 +390,11 @@ def build_styleforge_mcp() -> FastMCP:
             # Reuse the complete HTTP business path: session ownership/context,
             # chat persistence, thread views, interaction events and uniform
             # task journaling must not diverge between MCP and Web callers.
-            return execute_api_task(params.to_domain())
+            binding = current.set(principal)
+            try:
+                return execute_api_task(params.to_domain())
+            finally:
+                current.reset(binding)
         except Exception as error:
             raise ValueError(
                 f"StyleForge task failed ({type(error).__name__}); inspect API health and retry."
@@ -392,6 +416,7 @@ def build_styleforge_mcp() -> FastMCP:
         traces when external tools participated. A mismatched user is reported
         exactly like a missing run to preserve tenant isolation.
         """
+        authorize(user_id)
         params = TaskResultInput(user_id=user_id, run_id=run_id)
         settings = _settings()
         with database_session(settings.database_dsn) as connection:
@@ -402,7 +427,7 @@ def build_styleforge_mcp() -> FastMCP:
             )
         if payload is None:
             raise ValueError("Task run not found for this user_id.")
-        return payload
+        return redact_response(payload)
 
     @mcp.resource(
         "styleforge://capabilities",
@@ -412,6 +437,7 @@ def build_styleforge_mcp() -> FastMCP:
         mime_type="application/json",
     )
     def capabilities() -> str:
+        authorize()
         return json.dumps(
             {
                 "server": "styleforge_mcp",
@@ -436,6 +462,7 @@ def build_styleforge_mcp() -> FastMCP:
         description="Guide an MCP client through a grounded StyleForge recommendation.",
     )
     def plan_outfit(user_id: str, request: str) -> str:
+        authorize(user_id)
         return (
             f"为用户 {user_id} 处理请求：{request}\n"
             "先调用 styleforge_get_wardrobe_summary 确认衣柜，再按需调用 "

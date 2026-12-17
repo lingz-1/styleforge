@@ -27,9 +27,49 @@ from styleforge.agentic.runtime.tool_runtime import STATUS_APPROVAL_REQUIRED, To
 from styleforge.agentic.tools.local_tools import register_local_tools
 from styleforge.common.errors import ErrorCode
 from styleforge.repositories.database import connect, initialize_database
+from styleforge.security.principal import Principal, current
 
 
 _INSTRUCTIONS = Path(__file__).resolve().parent.parent / "apps/api/styleforge/agentic/instructions"
+
+
+@pytest.mark.parametrize("backend", ["memory", "postgres"])
+def test_approval_owner_isolation_across_all_operations(backend, request, caplog):
+    if backend == "postgres":
+        dsn = request.getfixturevalue("db_dsn")
+        initialize_database(dsn)
+        gate = PostgresExternalWriteApprovalGate(dsn)
+    else:
+        gate = ExternalWriteApprovalGate()
+    args = dict(run_id="shared-run", tool_name="publish", arguments={"query": "private-data"})
+    binding = current.set(Principal("alice", "bearer"))
+    try:
+        first = gate.request(**args)
+        assert gate.request(**args).approval_id == first.approval_id
+        if backend == "postgres":
+            gate = PostgresExternalWriteApprovalGate(dsn)
+        current.set(Principal("bob", "bearer"))
+        with caplog.at_level("INFO"):
+            assert gate.get(first.approval_id) is None
+            assert not gate.pending() and not gate.events
+            for decision in (gate.confirm, gate.reject):
+                with pytest.raises(ExternalWriteApprovalError):
+                    decision(first.approval_id, approver="alice")
+        assert "unknown_or_unowned" in caplog.text
+        assert "private-data" not in caplog.text and first.approval_id not in caplog.text
+        second = gate.request(**args)
+        assert second.approval_id != first.approval_id
+        assert second.arguments_digest != first.arguments_digest
+        assert gate.pending(run_id="shared-run") == [second]
+        current.set(Principal("alice", "local"))
+        assert not gate.pending() and gate.get(first.approval_id) is None
+        current.set(Principal("alice", "bearer"))
+        assert gate.pending() == [first]
+        gate.confirm(first.approval_id, approver="alice")
+        assert gate.consume(first.approval_id, **args) is None
+        assert all(e["approval_id"] == first.approval_id for e in gate.events)
+    finally:
+        current.reset(binding)
 
 
 class _PublishInput(BaseModel):
@@ -229,6 +269,7 @@ def test_pending_write_is_idempotent_then_host_approval_is_bound_and_single_use(
     event_names = [event["event"] for event in gate.events]
     assert event_names == [
         "write_approval_requested",
+        "write_approval_binding_denied",
         "write_approval_granted",
         "write_approval_consumed",
     ]

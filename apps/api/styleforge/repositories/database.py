@@ -22,7 +22,7 @@ from styleforge.common.observability import observability
 
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 
 class SqliteLikeRow(dict):
@@ -586,6 +586,7 @@ ON preference_model (user_id, active, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS external_write_approvals (
     approval_id TEXT PRIMARY KEY,
+    subject TEXT NOT NULL,
     run_id TEXT NOT NULL CHECK (run_id <> ''),
     tool_name TEXT NOT NULL CHECK (tool_name <> ''),
     arguments_digest TEXT NOT NULL CHECK (arguments_digest ~ '^[0-9a-f]{64}$'),
@@ -617,7 +618,9 @@ ON external_write_approvals (status, expires_at);
 
 CREATE TABLE IF NOT EXISTS external_write_approval_events (
     event_id BIGSERIAL PRIMARY KEY,
-    approval_id TEXT NOT NULL REFERENCES external_write_approvals(approval_id),
+    approval_id TEXT REFERENCES external_write_approvals(approval_id),
+    denied_reference TEXT,
+    subject TEXT NOT NULL,
     run_id TEXT NOT NULL,
     tool_name TEXT NOT NULL,
     arguments_digest TEXT NOT NULL,
@@ -628,12 +631,17 @@ CREATE TABLE IF NOT EXISTS external_write_approval_events (
             'write_approval_binding_denied', 'write_approval_consumed'
         )
     ),
-    status TEXT NOT NULL CHECK (
+    status TEXT CHECK (
         status IN ('pending', 'approved', 'rejected', 'expired', 'consumed')
     ),
     actor TEXT NOT NULL DEFAULT '',
     reason TEXT NOT NULL DEFAULT '',
-    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT approval_event_binding CHECK (
+        (approval_id IS NOT NULL AND denied_reference IS NULL AND status IS NOT NULL)
+        OR (approval_id IS NULL AND denied_reference IS NOT NULL AND status IS NULL
+            AND event_type = 'write_approval_binding_denied')
+    )
 );
 
 CREATE INDEX IF NOT EXISTS idx_external_write_approval_events_approval
@@ -700,7 +708,38 @@ def initialize_database(dsn: str) -> None:
             "ALTER TABLE IF EXISTS personal_item_embeddings "
             "ADD COLUMN IF NOT EXISTS input_fingerprint TEXT NOT NULL DEFAULT ''"
         )
+        if version_row is not None and int(version_row["value"]) < 18:
+            # Unbound legacy grants must never become usable by a new subject.
+            connection.execute("""
+                ALTER TABLE IF EXISTS external_write_approvals
+                    ADD COLUMN IF NOT EXISTS subject TEXT NOT NULL DEFAULT 'legacy';
+                ALTER TABLE IF EXISTS external_write_approval_events
+                    ADD COLUMN IF NOT EXISTS subject TEXT NOT NULL DEFAULT 'legacy',
+                    ADD COLUMN IF NOT EXISTS denied_reference TEXT,
+                    ALTER COLUMN approval_id DROP NOT NULL,
+                    ALTER COLUMN status DROP NOT NULL,
+                    DROP CONSTRAINT IF EXISTS approval_event_binding;
+                ALTER TABLE IF EXISTS external_write_approval_events
+                    ADD CONSTRAINT approval_event_binding CHECK (
+                        (approval_id IS NOT NULL AND denied_reference IS NULL AND status IS NOT NULL)
+                        OR (approval_id IS NULL AND denied_reference IS NOT NULL AND status IS NULL
+                            AND event_type = 'write_approval_binding_denied')
+                    );
+            """)
         connection.execute(PG_SCHEMA_SQL)
+        if version_row is not None and int(version_row["value"]) < 18:
+            connection.execute("""
+                WITH retired AS (
+                    UPDATE external_write_approvals SET status = 'expired', arguments_json = NULL
+                    WHERE subject = 'legacy' AND status IN ('pending', 'approved') RETURNING *
+                )
+                INSERT INTO external_write_approval_events
+                    (approval_id, subject, run_id, tool_name, arguments_digest,
+                     event_type, status, actor, reason)
+                SELECT approval_id, subject, run_id, tool_name, arguments_digest,
+                       'write_approval_expired', status, 'migration', 'unbound_legacy'
+                FROM retired
+            """)
         connection.execute(
             "INSERT INTO schema_meta(key, value) VALUES('schema_version', %s) "
             "ON CONFLICT(key) DO UPDATE SET value = EXCLUDED.value",

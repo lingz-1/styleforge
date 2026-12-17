@@ -11,6 +11,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from styleforge.security.detection import additional_signal
+from styleforge.security.egress import permitted_destination
+
 
 class PromptSecurityReport(BaseModel):
     """Low-cardinality findings; matched text is deliberately never retained."""
@@ -127,13 +130,13 @@ _SIGNATURES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 
-_SECRET_VALUE = re.compile(
+_SECRET_PATTERN = (
     r"(?:sk-[A-Za-z0-9_-]{12,}|bearer\s+[A-Za-z0-9._-]{12,}"
     r"|api[_ -]?key\s*[:=]\s*[^\s]{8,}|password\s*[:=]\s*[^\s]{6,}"
     r"|(?:密码|密钥|口令|令牌|access[_ -]?key|api[_ -]?key|secret|token)\s*(?:是|为|[:=])\s*"
-    r"[A-Za-z0-9_./+\-]{8,})",
-    re.IGNORECASE,
+    r"[A-Za-z0-9_./+\-]{8,})"
 )
+_SECRET_VALUE = re.compile(_SECRET_PATTERN, re.IGNORECASE)
 
 # Structured outbound reads must not become an arbitrary data pipe. These are
 # deterministic checks for high-confidence identifiers, not an injection
@@ -156,6 +159,25 @@ _EXTERNAL_TEXT_FIELDS: dict[str, tuple[str, ...]] = {
     "search_web": ("query",),
     "get_weather": ("location", "date_expression"),
 }
+
+
+_OUTPUT_SECRET = re.compile(r"(?<![a-z0-9])" + _SECRET_PATTERN, re.IGNORECASE)
+
+
+def redact_response(value: Any) -> Any:
+    """Return a clean copy of JSON-like task data, including cached responses."""
+    if isinstance(value, str):
+        return _OUTPUT_SECRET.sub("[REDACTED]", value)
+    if isinstance(value, list):
+        return [redact_response(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            key: "[REDACTED]" if str(key).lower() in {
+                "password", "api_key", "authorization", "access_token", "refresh_token", "secret"
+            } else redact_response(item)
+            for key, item in value.items()
+        }
+    return value
 
 
 def _direct_categories(value: str) -> set[str]:
@@ -194,6 +216,9 @@ def scan_prompt_injection(text: str, *, source: str) -> PromptSecurityReport:
     value = _BENIGN_STORE_PROMPT.sub("", value)
     categories = _direct_categories(value)
     categories.update(_decoded_instruction_categories(value))
+    signal = additional_signal(text)
+    if signal:
+        categories.add(signal)
     return PromptSecurityReport(
         signal_count=len(categories),
         categories=sorted(set(categories)),
@@ -407,6 +432,8 @@ def prepare_outbound_tool_arguments(
         if report.signal_count:
             return None, f"外部工具参数 {field} 含疑似提示词注入或敏感信息请求"
         normalized[field] = clean
+    if not permitted_destination(name, normalized):
+        return None, "外部查询未获宿主授权"
     if hasattr(arguments, "model_copy"):
         return arguments.model_copy(update=normalized), None
     return {**values, **normalized}, None

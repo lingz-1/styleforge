@@ -1,5 +1,7 @@
 # Prompt 注入防护
 
+身份绑定、任务权限、出站白名单和可选扫描器的配置见[安全部署与回归验证](SECURITY_DEPLOYMENT.md)。
+
 ## 1. 适用范围
 
 本项目把 Prompt 注入视为“不可信数据试图改变 Agent 控制面”。不可信数据包括用户输入、网页与
@@ -55,16 +57,18 @@ ContextVisibilityPolicy
   不执行 handler、不进入工具 Hook；相同 Run/工具/规范化参数的重复请求复用同一编号。只有应用层
   可信代码能取得 `pending()` 并调用 `confirm(...)` 或 `reject(...)`，该能力不注册为模型工具。
   `approval_id` 是 `AgentRuntime.execute_tool` 的受信宿主关键字参数，不读自模型工具参数或
-  Graph state。授权绑定 Run、工具和规范化参数摘要，默认 TTL 600 秒；匹配的授权在 handler 之前
+  Graph state。授权绑定可信上下文中的认证方式与用户、Run、工具和规范化参数摘要，默认 TTL 600 秒。匹配的授权在 handler 之前
   原子标记为已消费，不得用于改参数、换 Run、换工具或重放，尝试失败也不会自动退回可用状态。
   handler 返回和异常均按不可信外部结果标注并转义边界。
 - 审批记录包含编号、Run、工具、参数摘要、状态、时间和确认来源，不把原始写入参数复制进审计
   事件。`ExternalWriteApprovalGate` 是默认的内存测试闸门，也可通过 `audit_sink` 转发事件；它不跨
   重启或多 Worker 共享。需要持久化的宿主应显式注入
-  `PostgresExternalWriteApprovalGate`（Schema v17：`external_write_approvals` 与
+  `PostgresExternalWriteApprovalGate`（Schema v18 的 `external_write_approvals` 与
   `external_write_approval_events`）。该闸门用数据库行锁串行化确认和消费、用事务提交保证一次性
   授权先落库再运行 handler；待确认/已批准记录暂存规范化参数供可信宿主展示，终态时清空原始参数。
   过期检查在实际访问时惰性执行，数据库不可用或提交失败时整个调用 fail-closed，不回退到内存。
+- v18 迁移会使旧版缺少主体的待确认及已批准记录过期，清空参数并写入迁移事件。无效或不属于当前主体的编号仅记录拒绝引用，正常事件仍由审批外键约束。
+- 未配置身份认证时，无请求上下文的可信宿主调用使用独立的 host 身份。未绑定用户的请求不能申请外部写入。已配置身份认证时，审批操作必须携带可信主体。
 - 持久化闸门只保存审批状态和参与者/状态转换审计，不含外部服务是否实际写入成功的结果审计；
   当前仍没有生产 `EXTERNAL_WRITE` 连接器、宿主确认界面或 API 自动注入路径。接入真实写入时，
   宿主必须显式使用持久化闸门并实现受信的查看/确认/拒绝入口，不能把确认能力暴露为模型工具。

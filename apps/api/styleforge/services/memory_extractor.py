@@ -81,6 +81,11 @@ def extract_language_evidence(
         value = _normalize(item.value)
         if not attribute or not value:
             continue
+        fields = [attribute, value, item.scope.formality, *item.scope.occasions]
+        if any(len(field) > 128 for field in fields) or scan_prompt_injection(
+            " ".join(fields), source="memory_output"
+        ).signal_count:
+            continue
         key = (item.dimension, attribute, value)
         if key in seen:
             continue
