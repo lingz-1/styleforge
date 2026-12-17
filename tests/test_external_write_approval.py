@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import threading
 
 import pytest
 from pydantic import BaseModel
@@ -18,9 +20,13 @@ from styleforge.agentic.runtime.external_write_approval import (
     ExternalWriteApprovalError,
     ExternalWriteApprovalGate,
 )
+from styleforge.agentic.runtime.external_write_approval_postgres import (
+    PostgresExternalWriteApprovalGate,
+)
 from styleforge.agentic.runtime.tool_runtime import STATUS_APPROVAL_REQUIRED, ToolRuntime
 from styleforge.agentic.tools.local_tools import register_local_tools
 from styleforge.common.errors import ErrorCode
+from styleforge.repositories.database import connect, initialize_database
 
 
 _INSTRUCTIONS = Path(__file__).resolve().parent.parent / "apps/api/styleforge/agentic/instructions"
@@ -51,7 +57,7 @@ def _publish_capability(calls: list[dict]) -> ToolCapability:
 def _runtime(
     *,
     calls: list[dict],
-    gate: ExternalWriteApprovalGate | None,
+    gate: ExternalWriteApprovalGate | PostgresExternalWriteApprovalGate | None,
     capabilities: frozenset[str] = frozenset({"publish_service"}),
 ) -> tuple[ToolRuntime, list[tuple[str, dict]]]:
     registry = CapabilityRegistry()
@@ -361,3 +367,295 @@ def test_agent_runtime_forwards_the_executing_agent_and_host_only_approval_id() 
     assert accepted.status == "ok" and calls == [{"query": "hello", "visibility": "private"}]
     assert runtime.tool_call_trace[-2]["status"] == STATUS_APPROVAL_REQUIRED
     assert runtime.tool_call_trace[-1]["status"] == "ok"
+
+
+def test_postgres_gate_survives_restart_and_consumes_once(db_dsn: str) -> None:
+    initialize_database(db_dsn)
+    calls: list[dict] = []
+    gate_before_restart = PostgresExternalWriteApprovalGate(db_dsn, ttl_seconds=60)
+    runtime_before_restart, _ = _runtime(calls=calls, gate=gate_before_restart)
+    state = {"run_id": "run-durable-1"}
+    arguments = {"query": "private phone 13800138000", "visibility": "public"}
+
+    pending = runtime_before_restart.execute(
+        "publish_post", arguments, state=state, agent="stylist"
+    )
+    assert pending.status == STATUS_APPROVAL_REQUIRED
+    assert calls == []
+
+    # A new object models a restarted process or another worker: there is no
+    # shared Python state between these two gates.
+    gate_after_restart = PostgresExternalWriteApprovalGate(db_dsn, ttl_seconds=60)
+    queued = gate_after_restart.pending(run_id=state["run_id"])
+    assert len(queued) == 1
+    assert queued[0].arguments == arguments
+    approval_id = queued[0].approval_id
+    assert approval_id in pending.observation
+    gate_after_restart.confirm(
+        approval_id, approver="trusted-host:operator-7"
+    )
+
+    runtime_after_restart, _ = _runtime(calls=calls, gate=gate_before_restart)
+    accepted = runtime_after_restart.execute(
+        "publish_post",
+        arguments,
+        state=state,
+        agent="stylist",
+        approval_id=approval_id,
+    )
+    assert accepted.status == "ok"
+    assert calls == [arguments]
+
+    replay = runtime_after_restart.execute(
+        "publish_post",
+        arguments,
+        state=state,
+        agent="stylist",
+        approval_id=approval_id,
+    )
+    assert replay.error_code == ErrorCode.TOOL_NOT_AUTHORIZED.value
+    assert "不能重放" in replay.observation
+    assert calls == [arguments]
+    consumed = gate_after_restart.get(approval_id)
+    assert consumed is not None and consumed.status == "consumed"
+    assert consumed.arguments == {}
+    events = gate_after_restart.audit_events(approval_id=approval_id)
+    assert [event["event"] for event in events] == [
+        "write_approval_requested",
+        "write_approval_granted",
+        "write_approval_consumed",
+    ]
+    assert events[1]["actor"] == "trusted-host:operator-7"
+    assert all(len(event["arguments_digest"]) == 64 for event in events)
+    assert "13800138000" not in str(events)
+    with connect(db_dsn) as connection:
+        row = connection.execute(
+            "SELECT arguments_json FROM external_write_approvals WHERE approval_id = %s",
+            (approval_id,),
+        ).fetchone()
+        assert row is not None and row["arguments_json"] is None
+
+
+def test_postgres_pending_request_is_idempotent_across_workers(db_dsn: str) -> None:
+    initialize_database(db_dsn)
+    gate_a = PostgresExternalWriteApprovalGate(db_dsn)
+    gate_b = PostgresExternalWriteApprovalGate(db_dsn)
+    arguments = {"query": "hello", "visibility": "public"}
+
+    first = gate_a.request(
+        run_id="run-idem", tool_name="publish_post", arguments=arguments
+    )
+    repeated = gate_b.request(
+        run_id="run-idem",
+        tool_name="publish_post",
+        arguments={"visibility": "public", "query": "hello"},
+    )
+    changed = gate_b.request(
+        run_id="run-idem",
+        tool_name="publish_post",
+        arguments={**arguments, "visibility": "private"},
+    )
+    other_run = gate_b.request(
+        run_id="run-other", tool_name="publish_post", arguments=arguments
+    )
+
+    assert repeated.approval_id == first.approval_id
+    assert changed.approval_id != first.approval_id
+    assert other_run.approval_id != first.approval_id
+    assert len(gate_a.pending(run_id="run-idem")) == 2
+    assert len(gate_b.pending()) == 3
+    assert len(gate_b.audit_events(run_id="run-idem")) == 2
+
+
+def test_postgres_binding_denial_is_audited_and_does_not_consume_grant(
+    db_dsn: str,
+) -> None:
+    initialize_database(db_dsn)
+    gate = PostgresExternalWriteApprovalGate(db_dsn)
+    arguments = {"query": "original", "visibility": "public"}
+    request = gate.request(
+        run_id="run-bind", tool_name="publish_post", arguments=arguments
+    )
+    gate.confirm(request.approval_id, approver="trusted-host:operator-1")
+
+    wrong_arguments = gate.consume(
+        request.approval_id,
+        run_id="run-bind",
+        tool_name="publish_post",
+        arguments={**arguments, "query": "changed"},
+    )
+    wrong_tool = gate.consume(
+        request.approval_id,
+        run_id="run-bind",
+        tool_name="another_tool",
+        arguments=arguments,
+    )
+    wrong_run = gate.consume(
+        request.approval_id,
+        run_id="run-other",
+        tool_name="publish_post",
+        arguments=arguments,
+    )
+    assert wrong_arguments == wrong_tool == wrong_run == "确认内容与本次写入不匹配"
+    still_granted = gate.get(request.approval_id)
+    assert still_granted is not None and still_granted.status == "approved"
+
+    accepted = gate.consume(
+        request.approval_id,
+        run_id="run-bind",
+        tool_name="publish_post",
+        arguments=arguments,
+    )
+    assert accepted is None
+    events = gate.audit_events(approval_id=request.approval_id)
+    assert [event["event"] for event in events] == [
+        "write_approval_requested",
+        "write_approval_granted",
+        "write_approval_binding_denied",
+        "write_approval_binding_denied",
+        "write_approval_binding_denied",
+        "write_approval_consumed",
+    ]
+    assert all(
+        event.get("reason") == "scope_tool_or_arguments"
+        for event in events[2:5]
+    )
+
+
+def test_postgres_reject_and_expiry_close_the_request_and_clear_arguments(
+    db_dsn: str,
+) -> None:
+    initialize_database(db_dsn)
+    gate = PostgresExternalWriteApprovalGate(db_dsn)
+    rejected_request = gate.request(
+        run_id="run-reject",
+        tool_name="publish_post",
+        arguments={"query": "do not send me", "visibility": "public"},
+    )
+    gate.reject(
+        rejected_request.approval_id, approver="trusted-host:operator-2"
+    )
+    denied = gate.consume(
+        rejected_request.approval_id,
+        run_id="run-reject",
+        tool_name="publish_post",
+        arguments={"query": "do not send me", "visibility": "public"},
+    )
+    assert denied == "用户已拒绝该写入"
+    rejected = gate.get(rejected_request.approval_id)
+    assert rejected is not None
+    assert rejected.status == "rejected" and rejected.arguments == {}
+    with pytest.raises(ExternalWriteApprovalError, match="rejected"):
+        gate.confirm(
+            rejected_request.approval_id, approver="trusted-host:operator-2"
+        )
+
+    expired_request = gate.request(
+        run_id="run-expired",
+        tool_name="publish_post",
+        arguments={"query": "too late", "visibility": "private"},
+    )
+    gate.confirm(expired_request.approval_id, approver="trusted-host:operator-3")
+    with connect(db_dsn) as connection:
+        connection.execute(
+            """
+            UPDATE external_write_approvals
+            SET created_at = NOW() - INTERVAL '2 minutes',
+                expires_at = NOW() - INTERVAL '1 minute'
+            WHERE approval_id = %s
+            """,
+            (expired_request.approval_id,),
+        )
+        connection.commit()
+    expired_result = gate.consume(
+        expired_request.approval_id,
+        run_id="run-expired",
+        tool_name="publish_post",
+        arguments={"query": "too late", "visibility": "private"},
+    )
+    assert expired_result == "用户确认已过期"
+    assert gate.pending(run_id="run-expired") == []
+    expired = gate.get(expired_request.approval_id)
+    assert expired is not None
+    assert expired.status == "expired" and expired.arguments == {}
+    with pytest.raises(ExternalWriteApprovalError, match="expired"):
+        gate.confirm(
+            expired_request.approval_id, approver="trusted-host:operator-3"
+        )
+    events = gate.audit_events(approval_id=expired_request.approval_id)
+    assert [event["event"] for event in events] == [
+        "write_approval_requested",
+        "write_approval_granted",
+        "write_approval_expired",
+    ]
+
+
+def test_postgres_concurrent_workers_cannot_both_consume_the_grant(
+    db_dsn: str,
+) -> None:
+    initialize_database(db_dsn)
+    calls: list[dict] = []
+    gate_one = PostgresExternalWriteApprovalGate(db_dsn)
+    gate_two = PostgresExternalWriteApprovalGate(db_dsn)
+    runtime_one, _ = _runtime(calls=calls, gate=gate_one)
+    runtime_two, _ = _runtime(calls=calls, gate=gate_two)
+    state = {"run_id": "run-race"}
+    arguments = {"query": "send exactly once", "visibility": "public"}
+    first = runtime_one.execute(
+        "publish_post", arguments, state=state, agent="stylist"
+    )
+    assert first.status == STATUS_APPROVAL_REQUIRED
+    approval_id = gate_one.pending(run_id=state["run_id"])[0].approval_id
+    gate_two.confirm(approval_id, approver="trusted-host:operator-9")
+    barrier = threading.Barrier(2)
+
+    def worker(runtime: ToolRuntime):
+        barrier.wait(timeout=5)
+        return runtime.execute(
+            "publish_post",
+            arguments,
+            state=state,
+            agent="stylist",
+            approval_id=approval_id,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(worker, (runtime_one, runtime_two)))
+
+    assert sorted(result.status for result in results) == ["error", "ok"]
+    denied = next(result for result in results if result.status == "error")
+    assert denied.error_code == ErrorCode.TOOL_NOT_AUTHORIZED.value
+    assert "不能重放" in denied.observation
+    assert calls == [arguments]
+    consumed_events = [
+        event
+        for event in gate_one.audit_events(approval_id=approval_id)
+        if event["event"] == "write_approval_consumed"
+    ]
+    assert len(consumed_events) == 1
+
+
+def test_postgres_gate_fails_closed_before_handler_when_store_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from styleforge.agentic.runtime import external_write_approval_postgres as module
+
+    def unavailable(_dsn: str):
+        raise RuntimeError("private database connection details")
+
+    monkeypatch.setattr(module, "database_session", unavailable)
+    gate = PostgresExternalWriteApprovalGate("postgresql://hidden.invalid/styleforge")
+    calls: list[dict] = []
+    runtime, events = _runtime(calls=calls, gate=gate)
+    result = runtime.execute(
+        "publish_post",
+        {"query": "must not send", "visibility": "public"},
+        state={"run_id": "run-db-down"},
+        agent="stylist",
+    )
+    assert result.status == "error"
+    assert result.error_code == ErrorCode.TOOL_NOT_AUTHORIZED.value
+    assert "审批存储暂不可用" in result.observation
+    assert "private database connection details" not in result.observation
+    assert calls == []
+    assert not any(kind == PRE_TOOL_USE for kind, _ in events)

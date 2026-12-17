@@ -25,7 +25,7 @@ from styleforge.agentic.hooks.manager import HookManager, ON_TOOL_ERROR, POST_TO
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry, ToolAccess
 from styleforge.agentic.runtime.external_write_approval import (
     ExternalWriteApprovalError,
-    ExternalWriteApprovalGate,
+    ExternalWriteApprovalGateProtocol,
 )
 from styleforge.agentic.context.prompt_security import (
     prepare_outbound_tool_arguments,
@@ -82,7 +82,7 @@ class ToolRuntime:
         hooks: HookManager | None = None,
         *,
         runtime_capabilities: frozenset[str] = frozenset(),
-        approval_gate: ExternalWriteApprovalGate | None = None,
+        approval_gate: ExternalWriteApprovalGateProtocol | None = None,
     ) -> None:
         self.registry = registry
         self.hooks = hooks or HookManager()

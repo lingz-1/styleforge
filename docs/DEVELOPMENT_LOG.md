@@ -847,3 +847,14 @@ LLM 证据（`llm/memory_schema.py` / `memory_prompts.py` / `services/memory_ext
 - 本轮编码/复用 13,055 张真实图片，新增编码约 7.95~8.00 ms/张；抽样结果明确不冒充完整公开 Benchmark，也不与 Type-Aware 学习模型横向比较。
 
 验证：新增专项 **12 passed**；最终全量 Pytest **797 passed in 154.78s**；Ruff 与 compileall 通过。首次全量运行因 PostgreSQL 未启动导致 fixture 连接超时，使用现有 `E:\PostgreSQL` 启动后同命令复跑全绿。方法、完整表格和复现命令见 [Polyvore 官方离线基线](POLYVORE_BASELINES.md)。
+
+---
+
+## 28. 外部写入审批的 PostgreSQL 持久化（2026-12-17）
+
+在默认拒绝、Agent/部署能力复核和一次性确认的基础上，把外部写入确认从单进程内存扩展到可注入的数据库闸门：
+
+- Schema v17 新增 `external_write_approvals` 与 `external_write_approval_events`。`PostgresExternalWriteApprovalGate` 使用同一套确认/拒绝/消费契约，数据库行锁串行化审批和一次性消费，事务提交后才允许进入连接器 handler；不同 Worker 不会各自执行一次已确认的写入。
+- 待确认/已批准记录暂存规范化参数供受信宿主预览；拒绝、过期和消费终态清空原始参数，审计只保留摘要、状态、确认来源与拒绝/绑定失败原因。过期在实际访问时惰性关闭，数据库不可用或提交失败即 fail-closed，不回退到内存。
+- 验证：隔离 PostgreSQL schema 覆盖新闸门实例接管审批、跨实例幂等、绑定失败不消耗授权、拒绝/过期关闭、双 Worker 并发仅一方消费以及存储故障时 handler/Hook 均不执行；相关安全、Schema、能力与 Agent 回归 **128 passed**，全量 Pytest **1826 passed in 322.65s**，Ruff、compileall 与 `git diff --check` 通过。
+- 边界：持久化闸门目前尚无生产 `EXTERNAL_WRITE` 连接器、宿主确认 HTTP 入口或 API 自动注入路径，审计也不包含真实外部服务是否写入成功的结果；接入真实写入时须显式注入持久化闸门并提供受信确认入口。

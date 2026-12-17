@@ -153,7 +153,7 @@ def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
             db_dsn, "personal_item_embeddings"
         )
 
-    assert SCHEMA_VERSION == 16
+    assert SCHEMA_VERSION == 17
     assert {"chat_sessions", "chat_messages"}.issubset(tables)
     # The retired user_memories table is gone, replaced by the evidence + model pair.
     assert "user_memories" not in tables
@@ -202,6 +202,88 @@ def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
         "idx_catalog_vision_status",
     }.issubset(indexes)
     assert "input_fingerprint" in personal_embedding_columns
+
+
+def test_schema_v17_contains_durable_external_write_approval_tables(
+    db_dsn: str,
+) -> None:
+    initialize_database(db_dsn)
+    tables = _table_names(db_dsn)
+    assert {"external_write_approvals", "external_write_approval_events"}.issubset(
+        tables
+    )
+    assert {
+        "approval_id",
+        "run_id",
+        "tool_name",
+        "arguments_digest",
+        "arguments_json",
+        "status",
+        "created_at",
+        "expires_at",
+        "approver",
+        "decided_at",
+        "consumed_at",
+    }.issubset(_column_names(db_dsn, "external_write_approvals"))
+    assert {
+        "event_id",
+        "approval_id",
+        "arguments_digest",
+        "event_type",
+        "status",
+        "actor",
+        "reason",
+        "occurred_at",
+    }.issubset(_column_names(db_dsn, "external_write_approval_events"))
+    with connect(db_dsn) as connection:
+        indexes = {
+            row["indexname"]
+            for row in connection.execute(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
+            )
+        }
+    assert {
+        "idx_external_write_approvals_pending_scope",
+        "idx_external_write_approvals_expiry",
+        "idx_external_write_approval_events_approval",
+        "idx_external_write_approval_events_run",
+    }.issubset(indexes)
+
+
+def test_v16_database_is_upgraded_without_losing_existing_rows(db_dsn: str) -> None:
+    initialize_database(db_dsn)
+    with connect(db_dsn) as connection:
+        connection.execute(
+            "DROP TABLE external_write_approval_events, external_write_approvals"
+        )
+        connection.execute(
+            "UPDATE schema_meta SET value = '16' WHERE key = 'schema_version'"
+        )
+        connection.execute(
+            """
+            INSERT INTO user_preferences(user_id, preference_json, updated_at)
+            VALUES ('existing-user', '{"style":"minimal"}', '2026-12-17T00:00:00Z')
+            """
+        )
+        connection.commit()
+    before = _table_names(db_dsn)
+    assert "external_write_approvals" not in before
+
+    initialize_database(db_dsn)
+
+    after = _table_names(db_dsn)
+    assert _schema_version(db_dsn) == str(SCHEMA_VERSION)
+    assert {
+        "external_write_approvals",
+        "external_write_approval_events",
+        "user_preferences",
+    }.issubset(after)
+    with connect(db_dsn) as connection:
+        preserved = connection.execute(
+            "SELECT preference_json FROM user_preferences WHERE user_id = 'existing-user'"
+        ).fetchone()
+    assert preserved is not None
+    assert preserved["preference_json"] == '{"style":"minimal"}'
 
 
 def test_task_run_round_trips_diagnostics(db_dsn: str) -> None:

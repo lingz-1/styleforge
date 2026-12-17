@@ -22,7 +22,7 @@ from styleforge.common.observability import observability
 
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 
 class SqliteLikeRow(dict):
@@ -583,6 +583,64 @@ CREATE TABLE IF NOT EXISTS preference_model (
 
 CREATE INDEX IF NOT EXISTS idx_preference_model_user_active
 ON preference_model (user_id, active, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS external_write_approvals (
+    approval_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL CHECK (run_id <> ''),
+    tool_name TEXT NOT NULL CHECK (tool_name <> ''),
+    arguments_digest TEXT NOT NULL CHECK (arguments_digest ~ '^[0-9a-f]{64}$'),
+    arguments_json TEXT,
+    status TEXT NOT NULL CHECK (
+        status IN ('pending', 'approved', 'rejected', 'expired', 'consumed')
+    ),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    approver TEXT NOT NULL DEFAULT '',
+    decided_at TIMESTAMPTZ,
+    consumed_at TIMESTAMPTZ,
+    CHECK (
+        (status IN ('pending', 'approved') AND arguments_json IS NOT NULL)
+        OR (
+            status IN ('rejected', 'expired', 'consumed')
+            AND arguments_json IS NULL
+        )
+    ),
+    CHECK (expires_at > created_at)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_external_write_approvals_pending_scope
+ON external_write_approvals (run_id, tool_name, arguments_digest)
+WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_external_write_approvals_expiry
+ON external_write_approvals (status, expires_at);
+
+CREATE TABLE IF NOT EXISTS external_write_approval_events (
+    event_id BIGSERIAL PRIMARY KEY,
+    approval_id TEXT NOT NULL REFERENCES external_write_approvals(approval_id),
+    run_id TEXT NOT NULL,
+    tool_name TEXT NOT NULL,
+    arguments_digest TEXT NOT NULL,
+    event_type TEXT NOT NULL CHECK (
+        event_type IN (
+            'write_approval_requested', 'write_approval_granted',
+            'write_approval_rejected', 'write_approval_expired',
+            'write_approval_binding_denied', 'write_approval_consumed'
+        )
+    ),
+    status TEXT NOT NULL CHECK (
+        status IN ('pending', 'approved', 'rejected', 'expired', 'consumed')
+    ),
+    actor TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_external_write_approval_events_approval
+ON external_write_approval_events (approval_id, event_id);
+
+CREATE INDEX IF NOT EXISTS idx_external_write_approval_events_run
+ON external_write_approval_events (run_id, event_id);
 """
 
 

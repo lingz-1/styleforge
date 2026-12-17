@@ -38,7 +38,7 @@ from styleforge.agentic.context.prompt_assembler import PromptAssembler, PromptB
 from styleforge.agentic.context.visibility import ContextVisibilityPolicy
 from styleforge.agentic.hooks.manager import HookManager
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
-from styleforge.agentic.runtime.external_write_approval import ExternalWriteApprovalGate
+from styleforge.agentic.runtime.external_write_approval import ExternalWriteApprovalGateProtocol
 from styleforge.agentic.runtime.tool_runtime import ToolRuntime
 from styleforge.common.errors import ErrorCode
 from styleforge.common.observability import observability
@@ -182,7 +182,7 @@ class AgentRuntime:
         registry: CapabilityRegistry,
         instructions_root: Any,
         runtime_capabilities: frozenset[str] = frozenset(),
-        approval_gate: ExternalWriteApprovalGate | None = None,
+        approval_gate: ExternalWriteApprovalGateProtocol | None = None,
         hooks: HookManager | None = None,
         visibility: ContextVisibilityPolicy | None = None,
         guard: ContextGuard | None = None,

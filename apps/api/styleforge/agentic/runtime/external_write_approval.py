@@ -21,7 +21,7 @@ import json
 import secrets
 import threading
 import time
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Protocol
 
 
 class ExternalWriteApprovalError(ValueError):
@@ -86,6 +86,49 @@ def canonical_write_arguments(arguments: Mapping[str, Any]) -> str:
     )
 
 
+def write_arguments_digest(
+    run_id: str,
+    tool_name: str,
+    canonical_arguments: str,
+) -> str:
+    """Bind a request to its run, tool, and canonical argument payload."""
+    material = json.dumps(
+        [run_id, tool_name, canonical_arguments],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+class ExternalWriteApprovalGateProtocol(Protocol):
+    """Structural contract for in-memory and durable host approval gates."""
+
+    def request(
+        self,
+        *,
+        run_id: str,
+        tool_name: str,
+        arguments: Mapping[str, Any],
+    ) -> ExternalWriteApproval: ...
+
+    def get(self, approval_id: str) -> ExternalWriteApproval | None: ...
+
+    def pending(self, *, run_id: str | None = None) -> list[ExternalWriteApproval]: ...
+
+    def confirm(self, approval_id: str, *, approver: str) -> ExternalWriteApproval: ...
+
+    def reject(self, approval_id: str, *, approver: str) -> ExternalWriteApproval: ...
+
+    def consume(
+        self,
+        approval_id: str,
+        *,
+        run_id: str,
+        tool_name: str,
+        arguments: Mapping[str, Any],
+    ) -> str | None: ...
+
+
 class ExternalWriteApprovalGate:
     """Hold server-side write requests until a trusted host confirms them."""
 
@@ -140,12 +183,7 @@ class ExternalWriteApprovalGate:
 
     @staticmethod
     def _digest(run_id: str, tool_name: str, canonical_arguments: str) -> str:
-        material = json.dumps(
-            [run_id, tool_name, canonical_arguments],
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
-        return hashlib.sha256(material.encode("utf-8")).hexdigest()
+        return write_arguments_digest(run_id, tool_name, canonical_arguments)
 
     def _expire(self, record: _WriteApprovalRecord, now: float) -> bool:
         if record.status in {"pending", "approved"} and now >= record.expires_at:
@@ -173,7 +211,10 @@ class ExternalWriteApprovalGate:
             raise ExternalWriteApprovalError("外部写入缺少可绑定的 run_id 或工具名")
         if not isinstance(arguments, Mapping):
             raise ExternalWriteApprovalError("外部写入参数必须是键值对象")
-        canonical = canonical_write_arguments(arguments)
+        try:
+            canonical = canonical_write_arguments(arguments)
+        except (TypeError, ValueError) as error:
+            raise ExternalWriteApprovalError("外部写入参数无法规范化") from error
         digest = self._digest(scope, tool, canonical)
         with self._lock:
             now = self._clock()
