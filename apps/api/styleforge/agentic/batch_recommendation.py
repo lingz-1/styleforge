@@ -562,6 +562,7 @@ class BatchRecommendationRunner:
                     tool_use.name,
                     tool_use.arguments,
                     state=round_state,
+                    agent=AGENT_STYLIST_BATCH,
                 )
                 if result.status != "ok":
                     tool_failures.append(result.observation)
@@ -1367,7 +1368,12 @@ class BatchRecommendationRunner:
             return [], diagnostic
         diagnostic["tool_call_count"] = len(call.tool_uses)
         for tool_use in call.tool_uses[:len(targets)]:
-            result = self.runtime.execute_tool(tool_use.name, tool_use.arguments, state=repair_state)
+            result = self.runtime.execute_tool(
+                tool_use.name,
+                tool_use.arguments,
+                state=repair_state,
+                agent=AGENT_STYLIST_BATCH,
+            )
             if result.status != "ok":
                 diagnostic["tool_failures"].append(result.observation)
                 continue

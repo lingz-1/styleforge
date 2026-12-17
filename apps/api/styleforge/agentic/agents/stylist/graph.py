@@ -302,6 +302,7 @@ def build_stylist_subgraph(runtime: AgentRuntime):
             pending["name"],
             pending["arguments"],
             state=dict(state),
+            agent="stylist",
         )
         updates: dict[str, Any] = {
             "tool_observations": state.get("tool_observations", [])

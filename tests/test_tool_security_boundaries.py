@@ -4,17 +4,20 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+import json
 
 import pytest
 from pydantic import BaseModel
 
 from styleforge.agentic.context.prompt_security import (
+    bounded_tool_observations_json,
     clip_tool_observation_for_prompt,
     prepare_outbound_tool_arguments,
     secure_prompt_payload,
     validate_outbound_tool_arguments,
     wrap_untrusted_tool_observation,
 )
+from styleforge.agentic.agents.extension.graph import _closing_prompt_bundle
 from styleforge.agentic.context.assembler import ContextAssembler
 from styleforge.agentic.context.prompt_assembler import PromptAssembler, _format_raw_evidence
 from styleforge.agentic.hooks.manager import HookManager, ON_TOOL_ERROR, POST_TOOL_USE, PRE_TOOL_USE
@@ -271,3 +274,58 @@ def test_clipping_plain_observation_does_not_mutate_short_wrapped_content() -> N
     wrapped = wrap_untrusted_tool_observation("web/search", "普通结果")
     assert clip_tool_observation_for_prompt(wrapped, 4000) == wrapped
     assert clip_tool_observation_for_prompt("本地" * 100, 10) == "本地" * 5
+
+
+def test_closing_observations_are_bounded_json_with_intact_boundaries() -> None:
+    secret_tail = "不应进入综合提示词的尾部"
+    wrapped = wrap_untrusted_tool_observation(
+        "web/search", "商品说明。" * 800 + secret_tail
+    )
+    rendered = bounded_tool_observations_json(
+        [
+            {
+                "tool": "search_web",
+                "observation": wrapped,
+                "error_code": None,
+                "retryable": False,
+            },
+            {"tool": "get_weather", "observation": "上海：晴"},
+        ],
+        max_chars=900,
+    )
+    assert len(rendered) <= 900
+    rows = json.loads(rendered)
+    assert [row["tool"] for row in rows] == ["search_web", "get_weather"]
+    assert rows[0]["truncated"] is True
+    clipped = rows[0]["observation"]
+    assert clipped.startswith('<STYLEFORGE_TOOL_RESULT trust="untrusted" source="websearch">\n')
+    assert clipped.endswith("\n</STYLEFORGE_TOOL_RESULT>")
+    assert clipped.count("</STYLEFORGE_TOOL_RESULT>") == 1
+    assert "…" in clipped
+    assert secret_tail not in rendered
+    assert rows[1]["observation"] == "上海：晴"
+    assert "truncated" not in rows[1]
+
+
+def test_extension_closing_prompt_does_not_slice_the_json_or_close_tag() -> None:
+    tail = "UNTRUSTED_TAIL_MUST_NOT_APPEAR"
+    wrapped = wrap_untrusted_tool_observation("web/search", "长工具结果" * 1200 + tail)
+    state = {
+        "request": "检查这个场合需要带什么",
+        "tool_observations": [
+            {"tool": "search_web", "observation": wrapped, "error_code": None, "retryable": False}
+        ],
+    }
+    bundle = _closing_prompt_bundle(
+        state,
+        {"task_type": "wardrobe_gap", "intent_summary": "测试"},
+        {},
+    )
+    marker = "【最近工具观察】\n"
+    serialized = bundle.runtime_context.split(marker, 1)[1].split("\n\n", 1)[0]
+    rows = json.loads(serialized)
+    assert len(rows) == 1 and rows[0]["truncated"] is True
+    assert rows[0]["observation"].endswith("\n</STYLEFORGE_TOOL_RESULT>")
+    assert tail not in bundle.secured_user_message
+    assert "＜/STYLEFORGE_TOOL_RESULT>" in bundle.secured_user_message
+    assert "</STYLEFORGE_TOOL_RESULT>" not in bundle.secured_user_message

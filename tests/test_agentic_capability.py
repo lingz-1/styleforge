@@ -172,11 +172,32 @@ def _environment() -> Environment:
     return Environment(connection=None, wardrobe_items=items, facts=EnvironmentFacts())
 
 
+class _StylistToolRuntime(ToolRuntime):
+    """Direct runtime tests act as the restricted Stylist caller."""
+
+    def execute(
+        self,
+        name: str,
+        arguments: dict,
+        *,
+        state: dict,
+        agent: str | None = AGENT_STYLIST,
+        approval_id: str | None = None,
+    ):
+        return super().execute(
+            name,
+            arguments,
+            state=state,
+            agent=agent,
+            approval_id=approval_id,
+        )
+
+
 def _setup() -> tuple[ToolRuntime, HookManager, CapabilityRegistry]:
     registry = CapabilityRegistry()
     register_local_tools(registry, _environment())
     hooks = HookManager()
-    return ToolRuntime(registry, hooks), hooks, registry
+    return _StylistToolRuntime(registry, hooks), hooks, registry
 
 
 def test_execute_stateless_tool_normalizes_observation() -> None:

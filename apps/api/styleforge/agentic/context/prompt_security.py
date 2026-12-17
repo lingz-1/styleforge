@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import re
 import unicodedata
 from typing import Any
@@ -251,6 +252,88 @@ def clip_tool_observation_for_prompt(observation: str, max_chars: int) -> str:
             clipped = body[:available] if available == 0 else body[: available - 1] + "…"
             return prefix + clipped + closing
     return text[:max_chars]
+
+
+def bounded_tool_observations_json(
+    observations: list[Any],
+    *,
+    max_chars: int = 3200,
+) -> str:
+    """Render recent observations as valid, bounded JSON without cutting fields.
+
+    Closing prompts replay tool output as a JSON list. Slicing that serialized
+    text can end halfway through an escaping sequence, a field name, or an
+    untrusted-result wrapper. Keep the JSON structure and only shorten each
+    observation value with the boundary-preserving clipper above; a compact
+    ``truncated`` fact tells the model that the value is incomplete.
+    """
+    if max_chars < 2:
+        return ""
+    rows: list[dict[str, Any]] = []
+    for item in observations[-2:]:
+        if isinstance(item, dict):
+            row: dict[str, Any] = {
+                "tool": str(item.get("tool") or "")[:80],
+                "observation": (
+                    "" if item.get("observation") is None else str(item.get("observation"))
+                ),
+            }
+            if "error_code" in item:
+                row["error_code"] = str(item.get("error_code") or "")[:64] or None
+            if "retryable" in item:
+                row["retryable"] = bool(item.get("retryable"))
+            rows.append(row)
+        else:
+            rows.append({
+                "tool": "",
+                "observation": "" if item is None else str(item),
+            })
+    if not rows:
+        return "[]"
+
+    def render(budgets: list[int]) -> str:
+        rendered: list[dict[str, Any]] = []
+        for row, budget in zip(rows, budgets):
+            raw = row["observation"]
+            shown = clip_tool_observation_for_prompt(raw, budget)
+            entry = {key: value for key, value in row.items() if key != "observation"}
+            entry["observation"] = shown
+            if len(shown) < len(raw):
+                entry["truncated"] = True
+            rendered.append(entry)
+        return json.dumps(rendered, ensure_ascii=False, separators=(",", ":"))
+
+    # A remote observation arrives already wrapped. Reserve enough of its
+    # budget for the whole opening and closing tag, even when only a few body
+    # characters can be shown. Local observations only need one character.
+    opening = '<STYLEFORGE_TOOL_RESULT '
+    closing = "\n</STYLEFORGE_TOOL_RESULT>"
+    minimums: list[int] = []
+    for row in rows:
+        raw = row["observation"]
+        opening_end = raw.find(">\n", len(opening))
+        wrapped = raw.startswith(opening) and opening_end != -1 and raw.endswith(closing)
+        minimums.append((opening_end + 2 + len(closing)) if wrapped else 1)
+
+    while rows and sum(minimums) + 2 > max_chars:
+        # Prefer the newest observation if there is not enough room for both.
+        rows.pop(0)
+        minimums.pop(0)
+    if not rows:
+        return "[]"
+
+    budgets = [max(minimum, max_chars // len(rows)) for minimum in minimums]
+    serialized = render(budgets)
+    while len(serialized) > max_chars:
+        shrinkable = [index for index, budget in enumerate(budgets) if budget > minimums[index]]
+        if not shrinkable:
+            return "[]"
+        excess = len(serialized) - max_chars
+        step = max(1, (excess + len(shrinkable) - 1) // len(shrinkable))
+        for index in shrinkable:
+            budgets[index] = max(minimums[index], budgets[index] - step)
+        serialized = render(budgets)
+    return serialized
 
 
 def secure_prompt_payload(

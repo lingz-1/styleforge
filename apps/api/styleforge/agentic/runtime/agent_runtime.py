@@ -38,6 +38,7 @@ from styleforge.agentic.context.prompt_assembler import PromptAssembler, PromptB
 from styleforge.agentic.context.visibility import ContextVisibilityPolicy
 from styleforge.agentic.hooks.manager import HookManager
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
+from styleforge.agentic.runtime.external_write_approval import ExternalWriteApprovalGate
 from styleforge.agentic.runtime.tool_runtime import ToolRuntime
 from styleforge.common.errors import ErrorCode
 from styleforge.common.observability import observability
@@ -181,6 +182,7 @@ class AgentRuntime:
         registry: CapabilityRegistry,
         instructions_root: Any,
         runtime_capabilities: frozenset[str] = frozenset(),
+        approval_gate: ExternalWriteApprovalGate | None = None,
         hooks: HookManager | None = None,
         visibility: ContextVisibilityPolicy | None = None,
         guard: ContextGuard | None = None,
@@ -244,7 +246,12 @@ class AgentRuntime:
             agent_instruction_versions=agent_instruction_versions,
         )
         self.guard = guard or ContextGuard()
-        self.tool_runtime = ToolRuntime(registry, hooks)
+        self.tool_runtime = ToolRuntime(
+            registry,
+            hooks,
+            runtime_capabilities=self.runtime_capabilities,
+            approval_gate=approval_gate,
+        )
 
     def _begin_model_call(self, method: str, agent: str) -> None:
         elapsed_seconds = perf_counter() - self.started_at
@@ -627,10 +634,28 @@ class AgentRuntime:
             tools = self.registry.runtime_available(agent, self.runtime_capabilities)
         return self.prompt_assembler.build(agent, context, tools, output_schema=output_schema)
 
-    def execute_tool(self, name: str, arguments: dict[str, Any], *, state: dict[str, Any]):
-        """Execute one tool through the ToolRuntime gate chain."""
+    def execute_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        *,
+        state: dict[str, Any],
+        agent: str,
+        approval_id: str | None = None,
+    ):
+        """Execute through the runtime using the calling agent and its capability set.
+
+        ``approval_id`` is a trusted host argument, never populated from model
+        tool arguments or graph state.
+        """
         started_at = perf_counter()
-        result = self.tool_runtime.execute(name, arguments, state=state)
+        result = self.tool_runtime.execute(
+            name,
+            arguments,
+            state=state,
+            agent=agent,
+            approval_id=approval_id,
+        )
         self.tool_calls += 1
         self.tool_calls_by_name[name] = self.tool_calls_by_name.get(name, 0) + 1
         if result.status == "ok":

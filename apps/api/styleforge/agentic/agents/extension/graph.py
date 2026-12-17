@@ -35,7 +35,10 @@ from styleforge.agentic.context.prompt_assembler import (
     _format_extension_facts,
     _format_memories,
 )
-from styleforge.agentic.context.prompt_security import secure_prompt_payload
+from styleforge.agentic.context.prompt_security import (
+    bounded_tool_observations_json,
+    secure_prompt_payload,
+)
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime, ContextLimitError
 from styleforge.agentic.task_spec import intent_update as canonical_intent_update
 from styleforge.core.categories import infer_slot
@@ -254,6 +257,7 @@ def build_extension_subgraph(runtime: AgentRuntime):
             pending["name"],
             pending["arguments"],
             state=dict(state),
+            agent="extension",
         )
         updates: dict[str, Any] = {
             "tool_observations": state.get("tool_observations", [])
@@ -809,7 +813,7 @@ def _closing_prompt_bundle(
     if observations:
         runtime_sections.append(
             "【最近工具观察】\n"
-            + json.dumps(observations, ensure_ascii=False, separators=(",", ":"))[:3200]
+            + bounded_tool_observations_json(observations, max_chars=3200)
         )
     runtime_context = "\n\n".join(section for section in runtime_sections if section)
     user_message = f"用户消息：{state.get('request') or ''}"

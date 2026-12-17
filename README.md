@@ -25,7 +25,7 @@ StyleForge 是一个个人衣柜多 Agent 穿搭系统，默认配置 DeepSeek �
 - Vue 3 Web：提供智能造型、多轮会话、衣柜管理、批量识别、订单导入、偏好记忆和系统健康页面。
 - 订单导入：Excel 脱敏预览、收货状态硬门槛、可选售后字段过滤、文件级幂等、人工确认和个人增量嵌入（回归与一次性数据库验收已通过，待真实提交）。
 - Mytheresa：62,457 件多受众商品、328,754 个图片引用全部存在，类别映射遗漏为 0；尚未导入主库。
-- 当前执行链：生产 API 使用结构化 LLM 语义解析选择六类任务；校验失败时最多重新解析一次，仍失败则明确报错，不切换到其他路由器。之后由 Master 运行 Research、Stylist、Critic 或 Extension；工具调用受能力目录和 Agent 可见性控制，所有候选继续通过确定性衣柜边界及环境门控。
+- 当前执行链：生产 API 使用结构化 LLM 语义解析选择六类任务；校验失败时最多重新解析一次，仍失败则明确报错，不切换到其他路由器。之后由 Master 运行 Research、Stylist、Critic 或 Extension；工具调用同时受 Agent 可见目录和执行层能力复核，外部写工具默认拒绝且尚无生产连接器，所有候选继续通过确定性衣柜边界及环境门控。
 - v3.3 六任务执行链（已实现并定向验证）：语义路由器在 Agent 子图之前将请求路由为穿搭推荐、局部修改、风格知识、单品知识、衣橱兼容性或衣橱缺口；`POST /tasks/execute` 执行对应子图，统一使用 Context Pack，并把结果、证据和轨迹持久化到 `task_runs`。输入输出见[扩展任务业务与 API](docs/EXTENDED_TASKS.md)。
 - MCP 双向集成：StyleForge 作为 Client 通过官方 Time/Fetch MCP 获取时区与 Open-Meteo 天气事实（严格 HTTPS 主机白名单，失败回退现有直连 Provider），同时作为 Server 在 `/mcp/` 暴露五个用户隔离工具、一个能力资源和一个穿搭规划 Prompt；调用会写入去敏任务诊断和健康面板。详见[MCP 集成](docs/MCP_INTEGRATION.md)。
 - P5 天气上下文：Agent 1 按请求决定是否需要天气，Context Router 通过 typed Weather Tool 获取事实，再把同一事实交给三个主 Agent；Weather Tool 不生成穿搭建议，Provider 主路径现为 Time/Fetch MCP。契约见[天气上下文工具](docs/WEATHER_CONTEXT.md)。

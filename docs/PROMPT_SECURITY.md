@@ -19,8 +19,9 @@ ContextVisibilityPolicy
   -> ContextGuard（按真实包装后长度计预算）
   -> LLM（仅收到当前 Agent 的工具目录）
   -> AgentRuntime（再次校验工具是否在当前目录）
-  -> ToolRuntime（访问能力门禁 -> Schema -> 出站字段最小化 -> Hook -> 前置条件
-                 -> Handler -> 外部读取结果标注 -> PostToolUse）
+  -> ToolRuntime（访问能力/执行 Agent/依赖门禁 -> Schema -> 出站字段最小化
+                 -> 外部写入宿主确认闸门 -> Hook -> 前置条件 -> Handler
+                 -> 外部结果标注 -> PostToolUse）
 ```
 
 ## 3. 已实现的控制
@@ -37,10 +38,30 @@ ContextVisibilityPolicy
   形态。诊断只保存信号数、类别和来源类型，不保存命中文本。
 - AgentRuntime 对模型返回的每一个工具名做当前可见目录复核；隐藏或其他 Agent 的工具返回
   `TOOL_NOT_AUTHORIZED`，不会执行。
+- 执行层不再只依赖“模型没看到”：`ToolRuntime` 还会复核注册时声明的 `agents` 与
+  `requires`，`AgentRuntime.execute_tool` 必须传入本次实际调用的 Agent，并转发自身部署能力集。
+  未传入 Agent、其他 Agent 的工具或依赖能力未部署时均不进入 Hook 或 handler。可见目录仍按
+  Agent 稳定生成，不会因请求文本临时增删。这是按 Agent 声明集合的最小权限复核，不是额外的按
+  任务动态缩窄授权。
 - 工具注册必须显式声明 `ToolAccess`：本地读取、本地状态写入、外部读取、外部写入。分类由可信
   代码在注册时提供，不从模型输出或网页文本推断。**未分类工具默认拒绝**，返回
-  `TOOL_NOT_AUTHORIZED`；外部写入目前没有人工确认边界，也默认拒绝。`modify_outfit` 只写本地
-  草稿并受前置条件约束，不因此获得任意网络或系统写入权限。
+  `TOOL_NOT_AUTHORIZED`。`modify_outfit` 只写本地草稿并受前置条件约束，不因此获得任意网络
+  或系统写入权限。
+- **外部写入默认 fail-closed。** 当前七项生产工具中没有任何 `EXTERNAL_WRITE` 注册项。未来连接器
+  必须同时声明非空 `egress_fields` 且恰好覆盖输入 Schema 的全部字段，拒绝额外参数；`ToolRuntime`
+  必须注入可信宿主的 `ExternalWriteApprovalGate`，否则在 Hook/handler 前拒绝。仅写一个
+  `requires_approval` 标记、提示词或模型自己提供的 `approval_id` 都不构成授权。
+- 外部写入首次调用只登记待确认请求并返回 `approval_required` / `TOOL_APPROVAL_REQUIRED`，
+  不执行 handler、不进入工具 Hook；相同 Run/工具/规范化参数的重复请求复用同一编号。只有应用层
+  可信代码能取得 `pending()` 并调用 `confirm(...)` 或 `reject(...)`，该能力不注册为模型工具。
+  `approval_id` 是 `AgentRuntime.execute_tool` 的受信宿主关键字参数，不读自模型工具参数或
+  Graph state。授权绑定 Run、工具和规范化参数摘要，默认 TTL 600 秒；匹配的授权在 handler 之前
+  原子标记为已消费，不得用于改参数、换 Run、换工具或重放，尝试失败也不会自动退回可用状态。
+  handler 返回和异常均按不可信外部结果标注并转义边界。
+- 审批记录包含编号、Run、工具、参数摘要、状态、时间和确认来源，不把原始写入参数复制进审计
+  事件；可通过 `audit_sink` 接入持久化。默认闸门和事件仅保存在当前进程内存，不跨重启或多 Worker
+  共享，也没有生产写入连接器或宿主确认界面；接入真实写入前必须提供持久的确认存储/消费事务或
+  等价的原子宿主服务。当前落地的是可验证的执行层合同与测试夹具。
 - 外部读取必须声明允许离开进程的字段，且字段必须属于输入 Schema。`search_web` 只外发 `query`，
   `get_weather` 只外发 `location`、`date_expression`。出站前统一去零宽/规范化、把换行和多余空白
   归一化为空格、限制长度，再按字段校验：搜索查询不得含 URL、疑似凭据/联系方式，天气地点与日期
@@ -66,13 +87,19 @@ ContextVisibilityPolicy
 `tests/test_tool_security_boundaries.py` 覆盖全部注册工具的访问元数据、未分类/外部写入/缺字段
 契约默认拒绝且 handler 与 PreToolUse 不执行、外部读取结果及异常的不可信标注、伪造边界转义、
 天气与搜索字段约束、联系方式/凭据/URL 拒绝、出站规范化和 Hook 看到同一份净化参数；也验证
-超长远端观察进入普通 Prompt 与原始证据视图后仍保留成对标注、只截断正文。
+超长远端观察进入普通 Prompt 与原始证据视图后仍保留成对标注、只截断正文，扩展关节点使用结构化
+JSON 裁剪而不是直接切断对象/闭合标签。
+`tests/test_external_write_approval.py` 覆盖默认无外部写入注册、Agent/部署能力执行层拒绝、
+字段声明完整性、待确认幂等、伪造编号、宿主批准/拒绝、参数/Run 绑定、TTL、一次性消费、
+结果不可信标注、无参数明文审计以及 `AgentRuntime` 的 Agent/宿主授权传递。
 既有 Prompt、记忆、RAG、Research、Stylist、Critic 和端到端测试同时断言动态业务事实仍可用，
 但不再进入 system role。
 
 小型手写注入探针的通过率不是生产安全率，也不能外推到新的改写或独立红队。剩余风险主要是未见
 过的间接注入、模型把合法工具用于错误目的、对合法开放文本（如搜索主题）的隐私判断有限、
-外部写入审批与按任务最小工具集尚未实现，以及第三方模型自身缺陷。新增工具时必须同时定义：
+默认确认闸门的内存/单进程限制与真实外部写入连接尚未接入，以及第三方模型自身缺陷。新增工具时
+必须同时定义：
 最小参数 Schema、`ToolAccess`、`egress_fields`、前置条件、安全 observation 和对抗测试；
 未分类或能力契约不完整的工具不能执行。高风险写入必须先在执行层加入可审计的人工确认，
-不能仅靠提示词或一个 `requires_approval` 标记宣称已经支持。
+且确认存储/消费必须满足实际部署的持久化与并发模型；不能仅靠提示词或一个
+`requires_approval` 标记宣称已经支持。

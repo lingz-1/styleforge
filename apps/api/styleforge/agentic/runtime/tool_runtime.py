@@ -23,6 +23,10 @@ from pydantic import ValidationError
 
 from styleforge.agentic.hooks.manager import HookManager, ON_TOOL_ERROR, POST_TOOL_USE, PRE_TOOL_USE
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry, ToolAccess
+from styleforge.agentic.runtime.external_write_approval import (
+    ExternalWriteApprovalError,
+    ExternalWriteApprovalGate,
+)
 from styleforge.agentic.context.prompt_security import (
     prepare_outbound_tool_arguments,
     wrap_untrusted_tool_observation,
@@ -36,6 +40,7 @@ logger = logging.getLogger(__name__)
 # ToolCallResult.status values — a fact the Agent observes, never a crash.
 STATUS_OK = "ok"
 STATUS_PRECONDITION_FAILED = "precondition_failed"
+STATUS_APPROVAL_REQUIRED = "approval_required"
 STATUS_ERROR = "error"
 
 
@@ -75,9 +80,14 @@ class ToolRuntime:
         self,
         registry: CapabilityRegistry,
         hooks: HookManager | None = None,
+        *,
+        runtime_capabilities: frozenset[str] = frozenset(),
+        approval_gate: ExternalWriteApprovalGate | None = None,
     ) -> None:
         self.registry = registry
         self.hooks = hooks or HookManager()
+        self.runtime_capabilities = frozenset(runtime_capabilities)
+        self.approval_gate = approval_gate
 
     def check_precondition(self, name: str, state: dict[str, Any]) -> str | None:
         """Layer 3: ``None`` means runnable, a string is the failure reason."""
@@ -89,6 +99,8 @@ class ToolRuntime:
         arguments: dict[str, Any],
         *,
         state: dict[str, Any],
+        agent: str | None = None,
+        approval_id: str | None = None,
     ) -> ToolCallResult:
         """Run one tool call and normalize the result for the Agent loop."""
         started_at = perf_counter()
@@ -117,7 +129,7 @@ class ToolRuntime:
             )
 
         capability = self.registry.capability(name)
-        access_denial = self._access_denial(capability)
+        access_denial = self._access_denial(capability, agent)
         if access_denial is not None:
             return observed(
                 self._fail(
@@ -139,6 +151,27 @@ class ToolRuntime:
                     error_code=ErrorCode.TOOL_INPUT_INVALID,
                 )
             )
+
+        if capability.access is ToolAccess.EXTERNAL_WRITE:
+            undeclared = (
+                set(arguments) - set(capability.egress_fields)
+                if isinstance(arguments, dict)
+                else set()
+            )
+            if undeclared:
+                return observed(
+                    self._fail(
+                        name,
+                        STATUS_ERROR,
+                        f"外部写入参数包含未授权字段（{name}）",
+                        error_code=ErrorCode.TOOL_INPUT_INVALID,
+                    )
+                )
+            authorization = self._authorize_external_write(
+                capability, validated, state=state, approval_id=approval_id
+            )
+            if authorization is not None:
+                return observed(authorization)
 
         prepared = validated
         if capability.access is ToolAccess.EXTERNAL_READ:
@@ -200,7 +233,7 @@ class ToolRuntime:
             failure_observation = (
                 f"工具执行失败（{name}）：{type(error).__name__}: {error}"
             )
-            if capability.access is ToolAccess.EXTERNAL_READ:
+            if capability.access in {ToolAccess.EXTERNAL_READ, ToolAccess.EXTERNAL_WRITE}:
                 failure_observation = wrap_untrusted_tool_observation(name, failure_observation)
             failure = self._fail(
                 name,
@@ -227,28 +260,102 @@ class ToolRuntime:
         )
         return observed(outcome)
 
-    @staticmethod
-    def _access_denial(capability: Any) -> str | None:
+    def _access_denial(self, capability: Any, agent: str | None) -> str | None:
         access = capability.access
         if not isinstance(access, ToolAccess):
             return "访问能力必须由 ToolAccess 显式声明"
         if access is ToolAccess.UNCLASSIFIED:
             return "工具未声明访问能力"
         if access is ToolAccess.EXTERNAL_WRITE:
-            return "外部写入尚无人工确认边界，默认禁止"
+            if not capability.egress_fields:
+                return "外部写入未声明允许外发的字段"
+            schema_fields = set(capability.input_model.model_fields)
+            unknown = set(capability.egress_fields) - schema_fields
+            if unknown:
+                return "外发字段与工具输入契约不一致"
+            if set(capability.egress_fields) != schema_fields:
+                return "外部写入必须显式声明全部输入字段"
+            if self.approval_gate is None:
+                return "外部写入未接入人工确认通道，默认禁止"
         if access is ToolAccess.EXTERNAL_READ:
             if not capability.egress_fields:
                 return "外部读取未声明允许外发的字段"
             unknown = set(capability.egress_fields) - set(capability.input_model.model_fields)
             if unknown:
                 return "外发字段与工具输入契约不一致"
+        missing_dependencies = set(capability.requires) - self.runtime_capabilities
+        if missing_dependencies:
+            return "工具依赖能力未部署"
+        if capability.agents and agent not in capability.agents:
+            return "当前 Agent 无权使用该工具"
+        return None
+
+    def _authorize_external_write(
+        self,
+        capability: Any,
+        validated: Any,
+        *,
+        state: dict[str, Any],
+        approval_id: str | None,
+    ) -> ToolCallResult | None:
+        """Require a host-issued, single-use confirmation bound to these bytes."""
+        gate = self.approval_gate
+        if gate is None:
+            return self._fail(
+                capability.name,
+                STATUS_ERROR,
+                f"工具调用未被授权：{capability.name}（外部写入未接入人工确认通道）",
+                error_code=ErrorCode.TOOL_NOT_AUTHORIZED,
+            )
+        payload = validated.model_dump(mode="json")
+        run_id = str(state.get("run_id") or "")
+        if approval_id is None:
+            try:
+                pending = gate.request(
+                    run_id=run_id,
+                    tool_name=capability.name,
+                    arguments=payload,
+                )
+            except ExternalWriteApprovalError as error:
+                return self._fail(
+                    capability.name,
+                    STATUS_ERROR,
+                    f"工具调用未执行：{error}",
+                    error_code=ErrorCode.TOOL_NOT_AUTHORIZED,
+                )
+            return ToolCallResult(
+                observation=(
+                    "外部写入需要用户确认，尚未执行。"
+                    f"确认编号：{pending.approval_id}。"
+                    "请由应用层展示待确认内容，只有受信宿主确认后才可重新提交写入。"
+                ),
+                status=STATUS_APPROVAL_REQUIRED,
+                error_code=ErrorCode.TOOL_APPROVAL_REQUIRED.value,
+                retryable=False,
+            )
+        try:
+            denial = gate.consume(
+                str(approval_id),
+                run_id=run_id,
+                tool_name=capability.name,
+                arguments=payload,
+            )
+        except ExternalWriteApprovalError as error:
+            denial = str(error)
+        if denial is not None:
+            return self._fail(
+                capability.name,
+                STATUS_ERROR,
+                f"工具调用未被授权：{capability.name}（{denial}）",
+                error_code=ErrorCode.TOOL_NOT_AUTHORIZED,
+            )
         return None
 
     @staticmethod
     def _protect_remote_outcome(
         access: ToolAccess, name: str, outcome: ToolCallResult
     ) -> ToolCallResult:
-        if access is not ToolAccess.EXTERNAL_READ or not outcome.observation:
+        if access not in {ToolAccess.EXTERNAL_READ, ToolAccess.EXTERNAL_WRITE} or not outcome.observation:
             return outcome
         return replace(
             outcome,

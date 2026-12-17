@@ -29,6 +29,7 @@ from styleforge.agentic.master_orchestrator import (
 )
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
+from styleforge.agentic.runtime.external_write_approval import ExternalWriteApprovalGate
 from styleforge.agentic.tools.local_tools import register_local_tools
 from styleforge.agentic.task_spec import task_spec_state
 
@@ -47,6 +48,7 @@ class StyleForgeHarness:
         environment: Any,
         instructions_root: Path | str = DEFAULT_INSTRUCTIONS_ROOT,
         runtime_capabilities: frozenset[str] = frozenset(),
+        approval_gate: ExternalWriteApprovalGate | None = None,
         hooks: HookManager | None = None,
         guard: ContextGuard | None = None,
         visibility: ContextVisibilityPolicy | None = None,
@@ -68,6 +70,7 @@ class StyleForgeHarness:
             registry=self.registry,
             instructions_root=instructions_root,
             runtime_capabilities=runtime_capabilities,
+            approval_gate=approval_gate,
             hooks=hooks,
             visibility=visibility,
             guard=guard,

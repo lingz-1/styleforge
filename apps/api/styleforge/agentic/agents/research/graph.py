@@ -260,6 +260,7 @@ def build_research_subgraph(runtime: AgentRuntime):
             pending["name"],
             pending["arguments"],
             state=dict(state),
+            agent="research",
         )
         observation = tool_result.observation
         updates: dict[str, Any] = {

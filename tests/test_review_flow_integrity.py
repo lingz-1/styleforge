@@ -62,7 +62,12 @@ def test_later_revision_keeps_its_target_when_first_tool_fails():
 ])
 def test_rejected_modify_is_not_reported_as_success(arguments):
     harness = StyleForgeHarness(llm=FakeLlm([]), environment=_environment(), instructions_root=_INSTRUCTIONS)
-    result = harness.runtime.execute_tool("modify_outfit", arguments, state=_state())
+    result = harness.runtime.execute_tool(
+        "modify_outfit",
+        arguments,
+        state=_state(),
+        agent="stylist",
+    )
     assert result.status == "error"
     assert result.error_code == "TOOL_INPUT_INVALID"
     assert not result.state_updates
