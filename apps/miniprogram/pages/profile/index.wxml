@@ -3,7 +3,11 @@
     <view class="row">
       <text class="label">当前用户</text>
       <input value="{{userId}}" bindinput="onUserIdInput" placeholder="用户 ID" class="input" />
-      <view class="save-user" bindtap="onSaveUser">切换</view>
+      <view class="save-user" bindtap="onSaveUser">应用</view>
+    </view>
+    <view class="row">
+      <input password bindinput="onTokenInput" placeholder="Bearer 令牌（仅本次运行）" class="input" />
+      <view class="save-user" bindtap="clearToken">清除令牌</view>
     </view>
   </view>
 

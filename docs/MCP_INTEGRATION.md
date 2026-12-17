@@ -100,8 +100,14 @@ MCP 是工具协议边界，不取代任务路由、LangGraph、多 Agent、RAG 
 - Streamable HTTP：`http://127.0.0.1:<API_PORT>/mcp/`
 - 运行状态：`GET /mcp/status`
 
-所有工具使用扁平、强约束 JSON Schema；字段长度和结果数量有上限；不存在任意 SQL、任意文件读取、
-任意 URL 请求或跨用户衣柜访问工具。
+工具参数由 Schema 校验。涉及用户数据的工具先执行 `authorize(user_id)`，再按用户查询。默认本机模式没有固定主体，调用者可切换用户。请勿依赖客户端提交的 `user_id` 进行多用户隔离。
+
+### 身份与任务选项
+
+- 挂载的 `/mcp/` 受 HTTP 认证中间件保护。独立服务在工具、资源和提示词处理函数中检查身份。启用 Bearer 时，stdio 无法提供 HTTP 令牌。单用户 stdio 可设置 `STYLEFORGE_LOCAL_OWNER`。
+- `styleforge_execute_task` 将 `task_type` 映射到 HTTP 模型的 `requested_task_type`，复用执行函数。MCP 的 `max_results` 取 1–5，HTTP 取 1–10。两者均默认为 3。
+- `allow_external_tools` 默认开启，传 `false` 会移除本次执行的搜索和天气能力。模型、视觉服务不受该字段控制。
+- [服务端](../apps/api/styleforge/mcp_server.py) 使用无状态 HTTP。专项检查中，不支持的协议版本被拒绝，但初始化前或传入未知会话编号仍可列出工具。详见 [HCP I8](HCP_VERIFICATION.md)。
 
 ## 6. 启动和连接
 

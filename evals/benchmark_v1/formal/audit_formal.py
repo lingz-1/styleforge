@@ -20,7 +20,7 @@ from evals.benchmark_v1._canonical import content_sha256  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 SPECS = HERE.parent / "specs"
-REPORT = HERE / "validation_audit.json"
+REPORT = ROOT / "artifacts/evaluation/formal/validation_audit.json"
 
 FILES = {
     "manifest": HERE / "formal_manifest.json",
@@ -65,7 +65,15 @@ def _hash_valid(payload: Mapping[str, Any]) -> bool:
 
 
 def audit() -> dict[str, Any]:
-    data = {name: _load(path) for name, path in FILES.items()}
+    from evals.benchmark_v1.formal.build_formal import build
+
+    # Audit the checked-in inputs against freshly computed capacity and review data.
+    generated = build()
+    data = {
+        name: _load(path) if name in {"manifest", "artifacts", "blueprints"}
+        else json.loads(generated[path])
+        for name, path in FILES.items()
+    }
     manifest = data["manifest"]
     artifacts = data["artifacts"]
     cases = list(manifest.get("cases") or ())
@@ -218,6 +226,7 @@ def main() -> int:
     parser.add_argument("--fail-on-error", action="store_true")
     args = parser.parse_args()
     report = audit()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "status": report["status"],

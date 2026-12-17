@@ -71,12 +71,12 @@
                 <section
                   v-if="index === store.messages.length - 1 && hasTrace(message.payload)"
                   class="agent-rail block"
-                  aria-label="三 Agent 执行轨迹"
+                  aria-label="执行记录"
                 >
-                  <div v-for="(agent, i) in agentRail(message.payload)" :key="agent.node" class="agent-step">
+                  <div v-for="(agent, i) in agentRail(message.payload)" :key="i" class="agent-step">
                     <span class="step-index">0{{ i + 1 }}</span>
                     <div><strong>{{ agent.name }}</strong><small>{{ agent.detail }}</small></div>
-                    <span class="step-status">{{ agent.done ? '完成' : '未执行' }}</span>
+                    <span class="step-status">{{ agent.status }}</span>
                   </div>
                 </section>
                 <TaskResultView
@@ -162,6 +162,7 @@
 </template>
 
 <script setup>
+import ElImage from '../components/ApiImage.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -174,11 +175,7 @@ import { useRecommendationStore } from '../stores/recommendation'
 import { getUserId, setUserId } from '../services/user'
 
 const EXAMPLES = ['黑色马甲怎么搭？', '帮我换一件外套，其他保持不变。', '更正式一点。']
-const AGENTS = [
-  { node: 'semantic_retriever_agent', aliases: ['semantic_retriever'], name: 'Agent 1 · 语义检索', detail: '理解意图，读取衣橱与知识事实' },
-  { node: 'composer_agent', aliases: ['composer'], name: 'Agent 2 · 方案生成', detail: '基于候选范围完成业务结果' },
-  { node: 'critic_agent', aliases: ['critic'], name: 'Agent 3 · 审校决策', detail: '检查依据、边界与最终可用性' },
-]
+
 
 const userId = ref(getUserId())
 const request = ref('黑色马甲怎么搭？')
@@ -306,10 +303,14 @@ function hasTrace(payload) {
 }
 
 function agentRail(payload) {
-  const trace = payload?.trace || []
-  const nested = payload?.result?.trace || []
-  const nodes = new Set([...trace, ...nested].map((item) => item.node))
-  return AGENTS.map((agent) => ({ ...agent, done: nodes.has(agent.node) || agent.aliases.some((name) => nodes.has(name)) }))
+  const labels = { master_plan: '任务规划', research_evidence: '研究依据', handoff: '任务交接', outcome: '任务结果' }
+  const states = { recorded: '已有记录', completed: '完成', needs_clarification: '待补充', infeasible: '不可行' }
+  const trace = payload.trace?.length ? payload.trace : payload.result?.trace || []
+  return trace.map(row => ({
+    name: labels[row.node] || row.node,
+    detail: row.group ? '任务组 ' + row.group : '历史记录',
+    status: states[row.status] || row.status || '已记录',
+  }))
 }
 
 async function run({ itemId = '', label = '' } = {}) {

@@ -1,7 +1,7 @@
 # 小程序衣柜管理接口文档
 
-> 版本：v0.1（微信小程序前端 + StyleForge FastAPI 后端）
-> 更新：2026-08-06
+> 项目版本：v1.0.0（微信小程序前端 + StyleForge FastAPI 后端）
+> 源码核对日期为 2026-12-17，依据 [API 路由](../apps/api/styleforge/api.py) 与[个人衣物服务](../apps/api/styleforge/services/wardrobe_item_service.py)。
 > 范围：衣柜管理（分类展示 / 拍照上传创建 / 修改 / 删除 / 订单导入 / 实拍图）
 
 ## 1. 总览
@@ -11,23 +11,24 @@
 | 阶段 | Base URL | 说明 |
 |---|---|---|
 | 本地开发 | `http://127.0.0.1:8000` | 微信开发者工具需勾选「不校验合法域名」 |
-| 真机预览 | `http://<电脑局域网IP>:8000` | 手机与电脑同一局域网；工具开启调试模式 |
+| 真机预览 | 受保护的 HTTPS 测试入口 | 默认回环模式不接受局域网直接访问。应先配置认证和受控转发 |
 | 正式发布 | `https://<备案域名>` | 需 HTTPS + ICP 备案（后续） |
 
 ### 1.2 通用约定
 
 - 请求/响应均 `application/json`（图片以 base64 字符串传输）。
-- 错误统一为：`{"detail": "<错误信息>"}`。
-- 开发阶段无鉴权；正式部署前需补充（见 5 前端建议）。
+- 业务错误通常返回 `detail` 与 `error`。`error` 包含 `code`、`message`、`request_id`、`retryable`。认证中间件可仅返回 `detail`，字段校验错误的 `detail` 可以是数组。
+- 小程序在“我的”中输入对应用户 ID 和原始令牌后点“应用”。令牌仅保存在应用内存，重启后需要重新配置。真机请在 `app.js` 配置已核准的 HTTPS 源地址，无尾部斜杠。
+- 本机兼容模式允许切换演示用户。固定用户或 Bearer 模式要求路径中的用户 ID 与认证主体一致。图片请求也要带凭据，切勿把令牌拼进图片 URL。详见[安全部署](SECURITY_DEPLOYMENT.md)。
 
 ### 1.3 数据来源说明
 
-衣柜商品分两类来源：
+衣柜商品有三种常见来源。个人来源标识使用用户 ID 的 SHA-256 摘要前 16 位，不能据此区分订单与拍照。
 
 | 来源 | 场景 | source 字段 |
 |---|---|---|
-| 订单导入 | 用户导入购物订单 Excel，缺图用户再补 | `personal-*`（带订单哈希） |
-| 手动拍照 | 无订单信息的衣物，用户拍照上传并填写基本信息 | `personal-*`（不带订单哈希） |
+| 订单导入 | 从购物订单导入，缺图时可补图 | `personal-*` |
+| 手动拍照 | 用户拍照上传并填写基本信息 | `personal-*` |
 | 目录添加 | 从数据集目录挑选（可选能力） | `polyvore` / `mytheresa` |
 
 ## 2. 核心数据结构
@@ -49,7 +50,8 @@
 | image_status | string | `available`/`missing`/`unbound` |
 | embedding_status | string | `pending`/`ready`/`failed`（嵌入是否就绪） |
 | image_url | string | 商品图相对路径（拼接 Base URL 使用） |
-| personal | object | 个人商品附加信息（订单号哈希、购买时间等，订单导入才有） |
+| attributes | object | 衣物属性。衣柜列表不返回订单号哈希或购买时间 |
+| features / feature_sources | array / object | 可用特征列表，以及按特征记录的证据来源列表 |
 
 ## 3. 接口列表
 
@@ -70,7 +72,7 @@
 ```json
 {
   "user_id": "demo-user",
-  "count": 315,
+  "count": 1,
   "items": [
     {
       "item_id": "139692178_2",
@@ -93,9 +95,9 @@
 
 ### 3.2 拍照上传创建衣物（无订单信息）
 
-**需新增** · `POST /wardrobes/{user_id}/items/photo`
+`POST /wardrobes/{user_id}/items/photo`
 
-用户拍照/选图上传一件新衣物，可选填基本信息，后端创建个人商品 → 加入衣柜 → 自动生成嵌入。
+用户拍照或选图后提交图片和品类，服务端保存个人衣物、加入衣柜并尝试生成嵌入。
 
 请求体：
 
@@ -103,14 +105,14 @@
 |---|---|---|---|
 | filename | string | 是 | 文件名（如 `photo.jpg`），限 255 |
 | content_base64 | string | 是 | 图片 base64，≤20MB（上限约 30M 字符） |
-| name | string | 否 | 衣物名称（默认用文件名） |
-| item_type | string | 否 | 品类（top/pants/shoes/…）；为空则自动识别或前端必填 |
+| name | string | 否 | 最长 128 字符，空名称使用“未命名衣物” |
+| item_type | string | 是 | 非空，最长 64 字符，必须为服务端支持的品类 |
 | subtype | string | 否 | 子类（如 shirt/jeans） |
 | color | string | 否 | 颜色 |
 | gender | string | 否 | 目标人群（默认 women） |
 | size | string | 否 | 尺码 |
 
-> 说明：`item_type` 建议前端必填（下拉选择），避免自动识别误判；后端对 `item_type` 做校验（非法值返回 422）。
+可先调用 `POST /wardrobes/{user_id}/items/analyze` 预填，再由用户确认品类。创建和修改都可传入可选的 `attributes` 对象。
 
 响应 `201`：
 
@@ -130,7 +132,9 @@
   },
   "embedding": {
     "status": "completed",
-    "embedding_kind": "image"
+    "embedded_items": 1,
+    "image_embeddings": 1,
+    "text_embeddings": 0
   }
 }
 ```
@@ -141,13 +145,14 @@
 |---|---|
 | 413 | 图片超过 20MB |
 | 422 | base64 非法 / item_type 非法 / 缺必要字段 |
-| 500 | 嵌入生成失败（衣物已创建，可稍后补嵌） |
+
+衣物保存后如果嵌入生成异常，接口仍可返回 201。检查 `embedding.status` 和 `embedding.retryable`，需要补嵌时调用 `POST /wardrobes/{user_id}/embeddings/retry`，避免重复创建衣物。
 
 ### 3.3 修改衣物信息
 
-**需新增** · `PUT /wardrobes/{user_id}/items/{item_id}`
+`PUT /wardrobes/{user_id}/items/{item_id}`
 
-更新某件衣物的基本信息。仅更新提供的字段；若 `name`/`item_type`/`color` 变化会触发**文字嵌入重新生成**。
+修改个人衣物时仅更新提供的字段。保存后旧向量失效，服务会尝试重新生成向量。
 
 请求体（全部可选，至少一个）：
 
@@ -162,7 +167,7 @@
 }
 ```
 
-响应 `200`：同 3.2 的 `{item_id, item, embedding}`（embedding 为重新嵌入结果或 `{"status":"unchanged"}`）。
+响应 200 包含 `item_id`、`item` 和 `embedding`。元数据保存成功后，嵌入仍可能返回 `failed`，可单独重试。
 
 错误：
 
@@ -212,7 +217,7 @@
 
 **已存在** · `POST /wardrobes/{user_id}/items/{item_id}/image`
 
-给订单导入的衣物补实拍图；图片保存后嵌入自动切换为图像嵌入。
+补图成功后服务会尝试重新生成嵌入。图片已保存但向量生成失败时，返回 200 和 `embedding.status=failed`，可按 `retryable` 选择补嵌。
 
 请求体：`{filename, content_base64}`（≤20MB）。
 
@@ -222,7 +227,7 @@
 {
   "item_id": "personal:...",
   "image_status": "available",
-  "embedding": { "status": "completed", "embedding_kind": "image" }
+  "embedding": { "status": "completed", "embedded_items": 1, "image_embeddings": 1 }
 }
 ```
 
@@ -235,12 +240,15 @@
 | `GET /items/{item_id}` | 商品详情（同 Item 结构） |
 | `GET /items/{item_id}/image` | 主图（返回图片字节流） |
 | `GET /items/{item_id}/images` | 多图列表（Mytheresa 等一衣多图） |
+| `GET /items/{item_id}/images/{position}` | 按位置读取图片字节流 |
 
 ## 4. 错误码约定
 
 | 状态码 | 含义 | 前端处理建议 |
 |---|---|---|
-| 400 | 请求体解析失败 | 提示"请求格式错误" |
+| 400 | 请求不符合接口约束 | 核对输入 |
+| 401 | 缺少有效的 Bearer 令牌 | 重新获取凭据 |
+| 403 | 来源或用户身份不符合访问策略 | 核对访问入口和当前用户 |
 | 404 | 资源不存在 | 提示并刷新列表 |
 | 409 | 状态冲突（如图片不可用） | 提示具体原因 |
 | 413 | 上传过大 | 提示压缩图片 |
@@ -250,8 +258,8 @@
 ## 5. 前端实现建议
 
 - **衣柜页**：`GET /wardrobes/{user_id}` → 按 `item_type` 分组（`Map<item_type, Item[]>`）渲染九宫格；无图商品显示占位"暂无实拍图"。
-- **拍照/上传**：`wx.chooseMedia({sourceType: ['camera','album']})` → `wx.compressImage` → `FileReader` 转 base64 → `POST /items/photo`（个人新增）或 `POST /items/{id}/image`（补图）。
-- **修改/删除**：衣物卡片长按弹操作菜单 → `PUT /items/{id}` / `DELETE /items/{id}`。
-- **订单导入**：`wx.chooseMessageFile` 选 Excel → base64 → `POST /imports` → 列表多选 → `POST /imports/{batch}/commit`。
+- **拍照上传** 使用 `wx.chooseMedia` 选择图片，压缩并编码为 base64，再提交到 `POST /wardrobes/{user_id}/items/photo`。补图使用 `POST /wardrobes/{user_id}/items/{item_id}/image`。
+- **修改与删除** 对 `/wardrobes/{user_id}/items/{item_id}` 分别使用 `PUT` 和 `DELETE`。
+- **订单导入** 将工作簿提交到 `POST /wardrobes/{user_id}/imports`，用户选择预览行后调用 `POST /wardrobes/{user_id}/imports/{batch_id}/commit`。
 - **图片加载**：`image_url` 拼接 Base URL；`image_status != available` 时显示占位。
-- **新增后端接口依赖**：3.2（photo 创建）、3.3（PUT 修改）需后端实现后联调。
+- **批量识别** 使用 `POST /wardrobes/{user_id}/items/batch-recognize`，每次 1–30 张，返回 202。通过 `GET /wardrobes/{user_id}/recognition-batches/{batch_id}` 查询进度。

@@ -1,0 +1,10 @@
+services:
+  prometheus:
+    volumes:
+      - ./prometheus/prometheus.auth.yml:/etc/prometheus/prometheus.yml:ro
+      - type: bind
+        source: ${STYLEFORGE_MONITOR_TOKEN_FILE:?Set the absolute token file path}
+        target: /run/secrets/styleforge_token
+        read_only: true
+        bind:
+          create_host_path: false

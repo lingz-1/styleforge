@@ -46,3 +46,4 @@ download-hf.py
 /evals/benchmark_v1/pilot_v1_1/build_pilot_v1_1.py
 /evals/benchmark_v1/formal_natural_v2/build_execution_states.py
 /evals/benchmark_v1/formal_natural_v2/build_natural_pilot.py
+apps/miniprogram/project.private.config.json

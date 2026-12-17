@@ -1,4 +1,4 @@
-"""Contract tests for the deterministic context-adherence A/B benchmark."""
+"""Contract tests for the deterministic context-adherence benchmark."""
 
 from __future__ import annotations
 
@@ -37,20 +37,15 @@ def test_context_adherence_cases_are_balanced_across_failure_modes() -> None:
     }
 
 
-def test_current_context_pipeline_beats_frozen_legacy_contract() -> None:
+def test_current_context_pipeline_meets_case_contracts() -> None:
     report = evaluate_context_adherence(CASES_PATH)
-    legacy = report["variants"]["legacy"]
-    current = report["variants"]["current"]
+    current = report["current"]
 
     assert current["metrics"]["exact_match_rate"] == 1.0
     assert current["metrics"]["context_leakage_rate"] == 0.0
     assert current["metrics"]["duplicate_memory_rate"] == 0.0
     assert current["metrics"]["over_injection_rate"] == 0.0
-    assert legacy["metrics"]["exact_match_rate"] < current["metrics"]["exact_match_rate"]
-    assert legacy["metrics"]["context_leakage_rate"] > current["metrics"]["context_leakage_rate"]
-    assert legacy["metrics"]["duplicate_memory_rate"] > current["metrics"]["duplicate_memory_rate"]
-    assert report["comparison"]["improved_case_count"] > 0
-    assert report["comparison"]["regressed_case_count"] == 0
+    assert current["passed_count"] == report["case_count"] == 36
 
 
 def test_case_loader_rejects_duplicate_ids(tmp_path: Path) -> None:

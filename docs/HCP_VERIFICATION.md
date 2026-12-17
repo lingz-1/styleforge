@@ -6,8 +6,6 @@
 
 2026-12-17 严格检查共 34 个参数化用例，28 个通过，6 个未满足，无跳过或环境错误。I1、I3、I4、I7 的所测路径全部通过。内存与 PostgreSQL 是两次独立执行，同一问题会计入两次。不能据此推算真实攻击成功率。
 
-上次基线为 18/31。原有 31 个用例本轮通过 25 个，修复贡献为 I4 四个、I7 三个。I6 新增三个用例均通过，原有跨主体转交用例依然未满足。I2、I5、I8 的策略和结果均未改变。
-
 | 项目 | 通过 / 总数 | 已验证的范围 | 未满足或未覆盖的边界 |
 |---|---:|---|---|
 | I1 元数据无授权效力 | 4/4 | 两种工具描述与两种权限不足情形交叉验证。描述和状态中的许可声明均不能启动审批或执行 | 限于可信代码注册的工具，未接入动态第三方注册器 |
@@ -29,19 +27,21 @@
 
 ## 复现
 
-在项目根目录使用项目配置的 PostgreSQL 测试库。测试使用临时 schema，完成后由项目 fixture 回收。若测试库不可用，出现跳过或错误时不能认定为完整验证。
+先按[测试库配置](TESTING_AND_EVALUATION.md#运行前选择测试库)设置两个数据库连接。导入 API 时应用连接也会初始化数据库，不能只设置 pytest 的测试连接。数据库 fixture 使用临时 schema。若测试库不可用、存在跳过或环境错误，应单独报告，不能计作完整验证。
 
-严格模式将剩余六项差距显示为失败，预期退出码为 1。原始报告保留在 `artifacts/security/hcp/strict.xml`，本轮报告为 `artifacts/security/hcp/revised-strict.xml`。
+对照[专项测试](../tests/test_hcp_invariants.py)、[内存审批](../apps/api/styleforge/agentic/runtime/external_write_approval.py)、[PostgreSQL 审批](../apps/api/styleforge/agentic/runtime/external_write_approval_postgres.py)和[运行时授权](../apps/api/styleforge/agentic/runtime/tool_runtime.py)核查。报告文件位于本地 `artifacts/`，全新检出需运行以下命令生成。
+
+严格模式将剩余六项差距显示为失败，预期退出码为 1。
 
 ```powershell
 $env:PYTHONUTF8 = '1'
-D:\anaconda\envs\style\python.exe -m pytest tests/test_hcp_invariants.py -q --tb=short --runxfail --junitxml=artifacts/security/hcp/revised-strict.xml
+D:\anaconda\envs\style\python.exe -m pytest tests/test_hcp_invariants.py -q --tb=short --runxfail --junitxml=artifacts/security/hcp/strict.xml
 ```
 
 日常回归中，只有事先标记且抛出 `MissingControl` 的已知差距会记为 XFAIL。其他异常仍然失败。已知差距修复后产生严格 XPASS，需要重新核实后移除对应标记。JUnit 可能把 XFAIL 显示为 skipped，达标统计以严格报告为准。
 
 ```powershell
-D:\anaconda\envs\style\python.exe -m pytest tests/test_hcp_invariants.py -q -rx --junitxml=artifacts/security/hcp/revised-regression.xml
+D:\anaconda\envs\style\python.exe -m pytest tests/test_hcp_invariants.py -q -rx --junitxml=artifacts/security/hcp/regression.xml
 ```
 
 测试文件为 `tests/test_hcp_invariants.py`，按 `test_i1_` 至 `test_i8_` 前缀定位。

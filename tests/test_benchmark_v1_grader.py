@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from evals.benchmark_v1.pilot.frozen_inputs import load_inputs
+from tests.benchmark_fixtures import load_inputs
 from evals.benchmark_v1.pilot.oracle_grader import (
     GradeContext,
     _task_quality,

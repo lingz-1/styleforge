@@ -1,5 +1,7 @@
 # StyleForge 36条人工校准说明
 
+在仓库根目录运行 `D:\anaconda\envs\style\python.exe -m evals.benchmark_v1.formal.build_formal` 会重建输入文件，并将标注表和容量报告写入 `artifacts/evaluation/formal/`。标注前请确认输入版本并另存个人工作副本。
+
 ## 文件用途
 
 - `human_calibration_36.json`：主标注者的36条分层样本，每类任务6条；开发集和校准集各18条。

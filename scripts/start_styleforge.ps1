@@ -2,7 +2,7 @@
 param(
     [ValidateSet("Start", "Stop", "Status", "Check")]
     [string]$Action = "Start",
-    [ValidateSet("Web", "Streamlit")]
+    [ValidateSet("Web")]
     [string]$Ui = "Web",
     [string]$ImageRoot = "E:\image.tar\image\images",
     [int]$ApiPort = 8000,
@@ -31,7 +31,7 @@ function Invoke-EnvironmentCheck {
     if ($LASTEXITCODE -ne 0) {
         throw "Environment check failed. Fix the FAIL entries before starting StyleForge."
     }
-    if ($Ui -eq "Web" -and -not (Get-Command "npm.cmd" -ErrorAction SilentlyContinue)) {
+    if (-not (Get-Command "npm.cmd" -ErrorAction SilentlyContinue)) {
         throw "npm.cmd was not found. Install Node.js before starting the Web UI."
     }
 }
@@ -98,14 +98,23 @@ function Stop-TrackedProcesses {
 }
 
 function Wait-ForHealth([string]$Url, [int]$TimeoutSeconds) {
+    $headers = @{}
+    if ($env:STYLEFORGE_HEALTH_TOKEN_FILE) {
+        $token = (Get-Content -LiteralPath $env:STYLEFORGE_HEALTH_TOKEN_FILE -Raw -Encoding UTF8).Trim()
+        if (!$token -or $token -match '\s') { throw "Invalid health token file." }
+        $headers.Authorization = "Bearer $token"
+    }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         try {
-            $response = Invoke-RestMethod -Uri $Url -TimeoutSec 2
+            $response = Invoke-RestMethod -Uri $Url -Headers $headers -MaximumRedirection 0 -TimeoutSec 2
             if ($response.status -eq "ok") {
                 return $true
             }
         } catch {
+            if ($_.Exception.PSObject.Properties["Response"] -and $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -in 401,403) {
+                throw "API denied the health probe. Check STYLEFORGE_HEALTH_TOKEN_FILE."
+            }
             Start-Sleep -Seconds 1
         }
     }
@@ -145,7 +154,6 @@ switch ($Action) {
         $env:PYTHONPATH = $ApiRoot
         Invoke-EnvironmentCheck
         Assert-PortAvailable -Port $ApiPort
-        if ($Ui -eq "Streamlit" -and $UiPort -eq 5173) { $UiPort = 8501 }
         Assert-PortAvailable -Port $UiPort
         New-Item -ItemType Directory -Path $RuntimeRoot -Force | Out-Null
 
@@ -161,32 +169,17 @@ switch ($Action) {
             -WorkingDirectory $WorkspaceRoot -WindowStyle Hidden -PassThru `
             -RedirectStandardOutput $apiStdout -RedirectStandardError $apiStderr
 
-        if ($Ui -eq "Web") {
-            # Vite inherits this process environment. Keep its /api proxy in
-            # lockstep with a custom -ApiPort instead of silently using :8000.
-            $env:STYLEFORGE_API_PROXY_TARGET = "http://127.0.0.1:$ApiPort"
-            $uiStdout = Join-Path $RuntimeRoot "web.stdout.log"
-            $uiStderr = Join-Path $RuntimeRoot "web.stderr.log"
-            $uiArgs = @("run", "dev", "--", "--host", "127.0.0.1", "--port", "$UiPort")
-            $uiProcess = Start-Process -FilePath "npm.cmd" -ArgumentList $uiArgs `
-                -WorkingDirectory $WebRoot -WindowStyle Hidden -PassThru `
-                -RedirectStandardOutput $uiStdout -RedirectStandardError $uiStderr
-            $uiToken = "npm.cmd"
-            $uiUrl = "http://127.0.0.1:$UiPort"
-        } else {
-            $uiStdout = Join-Path $RuntimeRoot "streamlit.stdout.log"
-            $uiStderr = Join-Path $RuntimeRoot "streamlit.stderr.log"
-            $uiArgs = @(
-                "-m", "streamlit", "run", (Join-Path $ApiRoot "styleforge\ui.py"),
-                "--server.address", "127.0.0.1",
-                "--server.port", "$UiPort"
-            )
-            $uiProcess = Start-Process -FilePath $PythonExe -ArgumentList $uiArgs `
-                -WorkingDirectory $WorkspaceRoot -WindowStyle Hidden -PassThru `
-                -RedirectStandardOutput $uiStdout -RedirectStandardError $uiStderr
-            $uiToken = "streamlit"
-            $uiUrl = "http://127.0.0.1:$UiPort"
-        }
+        # Vite inherits this process environment. Keep its /api proxy in
+        # lockstep with a custom -ApiPort instead of silently using :8000.
+        $env:STYLEFORGE_API_PROXY_TARGET = "http://127.0.0.1:$ApiPort"
+        $uiStdout = Join-Path $RuntimeRoot "web.stdout.log"
+        $uiStderr = Join-Path $RuntimeRoot "web.stderr.log"
+        $uiArgs = @("run", "dev", "--", "--host", "127.0.0.1", "--port", "$UiPort")
+        $uiProcess = Start-Process -FilePath "npm.cmd" -ArgumentList $uiArgs `
+            -WorkingDirectory $WebRoot -WindowStyle Hidden -PassThru `
+            -RedirectStandardOutput $uiStdout -RedirectStandardError $uiStderr
+        $uiToken = "npm.cmd"
+        $uiUrl = "http://127.0.0.1:$UiPort"
 
         $state = @{
             started_at = (Get-Date).ToString("o")
@@ -195,7 +188,13 @@ switch ($Action) {
         }
         $state | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $StatePath -Encoding UTF8
 
-        if (-not (Wait-ForHealth -Url "http://127.0.0.1:$ApiPort/health" -TimeoutSeconds $StartupTimeoutSeconds)) {
+        try {
+            $healthy = Wait-ForHealth -Url "http://127.0.0.1:$ApiPort/health" -TimeoutSeconds $StartupTimeoutSeconds
+        } catch {
+            Stop-TrackedProcesses
+            throw
+        }
+        if (-not $healthy) {
             Stop-TrackedProcesses
             throw "API health check timed out. Inspect $apiStderr"
         }

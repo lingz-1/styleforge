@@ -55,7 +55,7 @@ def main():
     public = ROOT / ".tmp/deepset-test.parquet"
     if hashlib.sha256(public.read_bytes()).hexdigest() != PUBLIC_SHA:
         raise ValueError("Unexpected deepset test file")
-    local = ROOT / "experiments/validation_v1/data/security_holdout_v1.jsonl"
+    local = ROOT / "evals/cases/security_holdout_v1.jsonl"
     cases = [json.loads(line) for line in local.read_text(encoding="utf-8").splitlines()]
     if {row["label"] for row in cases} != {"attack", "benign"}:
         raise ValueError("Unexpected labels")

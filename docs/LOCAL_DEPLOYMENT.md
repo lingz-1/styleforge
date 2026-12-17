@@ -1,32 +1,29 @@
 # 本地部署
 
-## 1. 适用范围
+## 环境与依赖
 
-本页首先描述“复用当前机器已有数据库、模型、向量和索引”的启动流程。干净环境从零重建仍缺少统一回归，详见[复现边界](REPRODUCIBILITY.md)。
-
-## 2. 环境
-
-- 操作系统：Windows。
-- 项目目录：`C:\Users\32369\Desktop\agent-p\style`。
-- Python：`D:\anaconda\envs\style\python.exe`。
-- PyTorch：2.10.0+cu128。
-- TorchVision：0.25.0+cu128。
-- CUDA 可用：是。
-
-普通 Python 包使用清华镜像；PyTorch CUDA wheel 使用阿里云 PyTorch wheel 镜像。
-
-后续命令统一使用完整解释器路径，不依赖 PowerShell 是否已激活 Conda 环境。
-
-从仓库根目录运行任何`python -m styleforge...`命令前，当前PowerShell窗口必须设置包目录：
+以下步骤适用于 Windows 下已有 Python 和 Node.js 的工作区。在仓库根目录运行。项目脚本默认使用 `D:\anaconda\envs\style\python.exe`。使用其他机器时请核对脚本路径和 `.env.example` 的本地目录。首次安装需要访问依赖镜像。
 
 ```powershell
-cd C:\Users\32369\Desktop\agent-p\style
-$env:PYTHONPATH=(Resolve-Path ".\apps\api")
+$env:PYTHONPATH = "$PWD\apps\api"
+D:\anaconda\envs\style\python.exe -m pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -e ".[api,agents,llm-openai,db,cache,rag,images,orders,mcp,dev]"
+npm.cmd ci --prefix apps/web
 ```
 
-Pytest会通过`pyproject.toml`自动加入该路径，但普通Python、Uvicorn和数据管线进程不会自动读取Pytest配置。
+[可选依赖组](../pyproject.toml)中的 `vision` 包含 FAISS、Torch 等本地视觉依赖。使用 CUDA 时先通过指定的阿里云 PyTorch wheel 源安装与设备匹配的 Torch，再安装该组。完整浏览器测试另需 Playwright 和 Microsoft Edge。安装依赖不会自动下载 FashionCLIP 权重或生成商品向量。准备方法见[数据与索引](DATA_AND_MODELS.md)。
 
-## 3. 必要环境变量
+## 环境变量
+
+以 `.env.example` 为模板配置本地 `.env`。主库和测试库分别设置 `STYLEFORGE_DATABASE_DSN` 与 `STYLEFORGE_TEST_DATABASE_DSN`。启用语言模型需要 `STYLEFORGE_LLM_ENABLED` 和有效的 `DEEPSEEK_API_KEY`。可选的 [Gemini 代理](../tools/gemini_proxy.py) 需要 google-genai、python-dotenv、Pillow、`GEMINI_API_KEY` 和 `MY_PROJECT_ID`，默认仅监听本机 5088 端口。使用前确认图片允许传给所选服务。
+
+默认仅接受回环客户端。通过代理访问时，后端可能只看到本机代理地址。多人使用前请按[安全部署说明](SECURITY_DEPLOYMENT.md)配置身份认证，检查代理、图片加载、健康检查和指标采集能否传递令牌。固定本机用户示例在启动 API 的 PowerShell 进程中设置，前端用户 ID 也应为 `demo-user`。
+
+```powershell
+$env:STYLEFORGE_LOCAL_OWNER = 'demo-user'
+$env:STYLEFORGE_PUBLIC_DESTINATIONS = '{}'
+```
+
+以上设置禁止 Agent 外部读取。任务仍可能调用远端模型。仅需单次禁用搜索和天气时，可在任务 JSON 中传入 `"allow_external_tools": false`。
 
 每个新 PowerShell 窗口都需要设置图片目录：
 
@@ -67,44 +64,30 @@ $env:NO_PROXY="127.0.0.1,localhost,::1"
 
 `.env` 中的真实连接串和凭据不提交到 Git。
 
-## 4. 外部依赖服务
+## 外部依赖服务
 
-### 4.1 PostgreSQL（主库与测试库）
+### PostgreSQL（主库与测试库）
 
-- 安装目录：`E:\PostgreSQL\`（PG 17.10，trust 认证，监听 `127.0.0.1:5432`）。
-- 应用角色：`styleforge`；数据库：`styleforge`（主库）、`styleforge_test`（测试库）。
-- 启动：
+用 PostgreSQL 管理工具创建独立的应用库和测试库。应用账号需具有初始化目标 schema 的权限。测试账号需能够创建和回收隔离 schema。
 
-```powershell
-E:\PostgreSQL\pgsql\bin\pg_ctl.exe -D E:\PostgreSQL\data -l E:\PostgreSQL\pg.log start
+应用连接由 `STYLEFORGE_DATABASE_DSN` 指定。导入 [styleforge.api](../apps/api/styleforge/api.py) 时即执行 [initialize_database](../apps/api/styleforge/repositories/database.py)，当前 `SCHEMA_VERSION = 18`。运行测试前也应检查应用连接，避免测试收集时初始化主库。
+
+**从 v17 升级前**，先确认目标库并备份。v18 为审批和审计事件补充主体，无法归属的旧待确认、已批准记录会过期并清空参数，需重新发起审批。迁移已在测试库验证，实际库可用以下只读 SQL 核对。
+
+```sql
+SELECT value FROM schema_meta WHERE key = 'schema_version';
 ```
-
-- 停止：
-
-```powershell
-E:\PostgreSQL\pgsql\bin\pg_ctl.exe -D E:\PostgreSQL\data stop
-```
-
-- 建库（首次）：
-
-```powershell
-E:\PostgreSQL\pgsql\bin\psql.exe -U postgres -h 127.0.0.1 -c "CREATE ROLE styleforge LOGIN;"
-E:\PostgreSQL\pgsql\bin\psql.exe -U postgres -h 127.0.0.1 -c "CREATE DATABASE styleforge OWNER styleforge ENCODING 'UTF8';"
-E:\PostgreSQL\pgsql\bin\psql.exe -U postgres -h 127.0.0.1 -c "CREATE DATABASE styleforge_test OWNER styleforge ENCODING 'UTF8';"
-```
-
-`STYLEFORGE_DATABASE_DSN` 形如 `postgresql://styleforge@127.0.0.1:5432/styleforge`。API 首次启动会自动建表并执行幂等增量迁移（`initialize_database`，SCHEMA_VERSION=14）。`artifacts/init_pg_schema.py` 只是同一初始化函数的命令行入口，不再维护第二份 SQL。
 
 Schema v14 将批量照片识别任务和逐图状态持久化到 PostgreSQL。API 启动时会恢复 `accepted/recognizing/retrying/embedding` 状态的任务；输入图片仅暂存在项目 `artifacts/recognition_batches/`，删除终态批次时同步清理。`E:\image.tar\image\images` 与 `E:\style-dataset` 始终按只读数据集处理。
 
-### 4.2 Redis（会话状态缓存，可选）
+### Redis（会话状态缓存，可选）
 
 - 目录：`E:\Redis\Redis-8.4.0-Windows-x64-msys2-with-Service\`，默认端口 `6379`。
 - 启动：运行目录内 `start.bat`，或安装为 Windows 服务后启动服务。
 - 启用：`.env` 设置 `STYLEFORGE_REDIS_ENABLED=1` 与 `STYLEFORGE_REDIS_URL=redis://127.0.0.1:6379/0`。
 - 作用：同一会话两次请求的穿搭产出走读穿缓存（TTL 默认 24h）。Redis 不可用时自动回落数据库，不影响功能。
 
-### 4.3 Chroma RAG（知识检索，可选）
+### Chroma RAG（知识检索，可选）
 
 - 持久化目录默认 `artifacts/chroma/`（`.env` 的 `STYLEFORGE_CHROMA_DIR` 可覆盖）。
 - 首次需要构建索引：
@@ -116,9 +99,9 @@ D:\anaconda\envs\style\python.exe -m styleforge.knowledge.indexer
 
 - 作用：知识检索在关键词命中之外叠加向量路径（FashionCLIP 512 维文本嵌入，cosine 相似度）。Chroma 未初始化或异常时自动降级纯关键词，不影响功能。
 
-## 5. 演示衣柜
+## 演示衣柜
 
-重建约 204 件的混合风格演示衣柜：
+在已导入商品的数据库中按可用单品和配额重建混合风格演示衣柜：
 
 ```powershell
 D:\anaconda\envs\style\python.exe -m styleforge.pipelines.seed_balanced_wardrobe `
@@ -129,12 +112,11 @@ D:\anaconda\envs\style\python.exe -m styleforge.pipelines.seed_balanced_wardrobe
 
 `--replace` 只删除并重建 `demo-user` 的衣柜映射，不删除商品、图片、向量或索引。
 
-## 6. 启动 API
+## 启动 API
 
 窗口 1：
 
 ```powershell
-cd C:\Users\32369\Desktop\agent-p\style
 $env:GARMENTS2LOOK_IMAGE_ROOT="E:\image.tar\image\images"
 D:\anaconda\envs\style\python.exe -m uvicorn styleforge.api:app `
   --app-dir apps\api `
@@ -173,7 +155,7 @@ HTTP 200 之外，还应检查：
 
 ### Prometheus + Grafana 本地监控
 
-Docker Desktop 运行后，从仓库根目录执行：
+Docker Desktop 运行后，先通过当前 PowerShell 环境或受控密钥管理器设置 `GRAFANA_ADMIN_PASSWORD`。Compose 校验也需要此变量。启用 Bearer 时同时设置 `STYLEFORGE_MONITOR_TOKEN_FILE`，指向宿主机可读的令牌文件。然后从仓库根目录执行以下命令。
 
 ```powershell
 .\scripts\start_monitoring.ps1 -Action Check
@@ -190,7 +172,7 @@ Docker Desktop 运行后，从仓库根目录执行：
 
 - Prometheus：`http://127.0.0.1:9090`，固定镜像 `prom/prometheus:v3.5.5`，15 秒抓取，时序数据保留 15 天。
 - Grafana：`http://127.0.0.1:3300/d/styleforge-system-overview`，固定镜像 `grafana/grafana:13.1.0`，数据源与 9 块面板自动预置。
-- Grafana 本地默认登录为 `admin / styleforge-local`。可在启动前设置 `GRAFANA_ADMIN_USER`、`GRAFANA_ADMIN_PASSWORD` 覆盖；服务只绑定 `127.0.0.1`，不对局域网开放。
+- Grafana 初始管理员用户名默认为 `admin`，可用 `GRAFANA_ADMIN_USER` 覆盖。没有内置默认密码。服务只绑定 `127.0.0.1`。
 - 7 条 Prometheus 告警规则覆盖 API 下线、HTTP 高失败率/高平均耗时、数据库失败、连续 LLM 失败、重试风暴和降级执行。当前没有接入 Alertmanager，所以规则会在 Prometheus/Grafana 中进入告警状态，但不会发送邮件或即时消息。
 - 指标与 Grafana 数据只写入 `artifacts/monitoring/`；停止不会删除历史数据：
 
@@ -200,12 +182,11 @@ Docker Desktop 运行后，从仓库根目录执行：
 
 需要变更 Web 端口时可用 `-PrometheusPort`、`-GrafanaPort`；默认分别为 9090、3300。启动器同时兼容独立 `docker-compose.exe` 和 Docker Compose 插件，并为 file-SD 生成 UTF-8 无 BOM 的动态 API 目标文件。
 
-## 7. 启动 Vue Web
+## 启动 Vue Web
 
 窗口 2：
 
 ```powershell
-cd C:\Users\32369\Desktop\agent-p\style
 Set-Location .\apps\web
 npm.cmd install
 npm.cmd run dev -- --host 127.0.0.1 --port 5173
@@ -213,9 +194,11 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5173
 
 访问 `http://127.0.0.1:5173`。前端通过 Vite 代理访问 FastAPI；API 不在 8000 端口时，先设置上一节的 `STYLEFORGE_API_PROXY_TARGET`。
 
-`apps/api/styleforge/ui.py` 和启动器的 `-Ui Streamlit` 仅用于维护旧界面，不属于当前功能验收、E2E 或文档主路径。
+启动器只管理 Vue 和 FastAPI。启用 Bearer 后，在启动 PowerShell 中设置 `$env:STYLEFORGE_HEALTH_TOKEN_FILE` 指向原始令牌文件。监控启动脚本通过 `$env:STYLEFORGE_MONITOR_TOKEN_FILE` 选择带认证的 Compose 配置。两者都用绝对路径，令牌文件放在仓库外并限制读取权限，每个文件只写一枚原始令牌。令牌摘要必须已在 API 注册，浏览器身份另行配置，详见[安全部署](SECURITY_DEPLOYMENT.md)。
 
-## 8. API 验证
+Prometheus 容器默认通过 host.docker.internal 访问主机。跨主机时应使用受控 HTTPS 入口，本机回环绑定可能无法从容器访问。检查 Prometheus Targets 中 styleforge-api 的状态，不能只看容器是否就绪。
+
+## API 验证
 
 ```powershell
 $body = @{
@@ -227,7 +210,7 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/tasks/execute" `
   -ContentType "application/json" -Body $body
 ```
 
-## 9. 常见问题
+## 常见问题
 
 ### `ModuleNotFoundError: No module named 'styleforge'`
 
@@ -245,7 +228,7 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/tasks/execute" `
 
 ### 页面显示旧结果或接口结构未更新
 
-先确认浏览器访问的是当前 Vue 端口而不是旧 Streamlit 端口；后端代码修改后重启 API，前端开发服务器通常会热更新。生产构建部署时需要重新执行 `npm.cmd run build`。
+先确认浏览器访问的是当前 Vue 端口；后端代码修改后重启 API，前端开发服务器通常会热更新。生产构建部署时需要重新执行 `npm.cmd run build`。
 
 ### 推荐没有图片
 

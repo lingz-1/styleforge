@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 
 from evals.benchmark_v1._canonical import content_sha256
-from evals.benchmark_v1.pilot.frozen_inputs import load_inputs
+from tests.benchmark_fixtures import load_inputs
 
 
 def test_frozen_pilot_integrity() -> None:

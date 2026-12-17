@@ -1,4 +1,4 @@
-"""Unified five-dimension evaluation rubric shared by all three agents.
+"""Unified five-dimension evaluation rubric shared by the workflow.
 
 The v1.1 evaluation spec makes the five dimensions the single evaluation
 language of the decision graph: Agent 1 prepares information for them, Agent 2

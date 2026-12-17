@@ -486,6 +486,8 @@
 </template>
 
 <script setup>
+import ElImage from '../components/ApiImage.vue'
+import { apiFetch } from '../services/auth.js'
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -1043,7 +1045,7 @@ async function manualAdd(row, task) {
   let file = (task._files && task._files[row.index]) || null
   if (!file) {
     try {
-      const response = await fetch(taskFileUrl(task, row))
+      const response = await apiFetch(taskFileUrl(task, row))
       if (!response.ok) throw new Error('原图读取失败')
       const blob = await response.blob()
       file = new File([blob], row.filename || `item-${row.index}.jpg`, {

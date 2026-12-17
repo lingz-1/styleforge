@@ -1,9 +1,7 @@
 """Run the fixed-wardrobe recommendation-quality benchmark.
 
-The default deterministic mode never calls an LLM. It evaluates routing,
-status, hard outfit constraints, feature coverage, forbidden claims and the
-five-dimension Critic scores when present. Configured real-LLM execution is a
-separate explicit mode so routine regression runs cannot spend API quota.
+B2 and B3 require explicit configured mode. Use check_wardrobe_fixtures for
+offline input checks. B0 and B1 remain available without an LLM.
 """
 
 from __future__ import annotations
@@ -39,7 +37,6 @@ from evals.p_outfit_vision import (  # noqa: E402
     load_visual_attribute_cache,
 )
 from evals.fixture_feasibility import audit_fixture_feasibility  # noqa: E402
-from evals.runners.evaluate_context_adherence import LegacyPreferenceRetriever  # noqa: E402
 from evals.system_quality_baselines import (  # noqa: E402
     BASELINE_VARIANTS,
     CategoryBaseline,
@@ -2002,7 +1999,6 @@ def _workflow_executor(
     vision_attributes_path: Path | None = None,
     judge_vision_attributes_path: Path | None = None,
     judge_cache: JudgeResultCache | None = None,
-    context_policy: str = "current",
 ) -> tuple[Executor, Callable[[], None]]:
     if system_variant not in BASELINE_VARIANTS:
         raise ValueError(f"Unknown system variant: {system_variant}")
@@ -2080,10 +2076,6 @@ def _workflow_executor(
                 image_root=polyvore_image_root,
                 artifact_root=settings.artifact_root,
             )
-            if context_policy == "legacy":
-                workflow.memory_retriever = LegacyPreferenceRetriever()
-            elif context_policy != "current":
-                raise ValueError(f"Unknown context policy: {context_policy}")
             if configured_llm:
                 b3_wardrobe_retriever.warmup()
         else:
@@ -2861,12 +2853,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Print every case result; the complete report is always written to --report",
     )
     parser.add_argument(
-        "--context-policy",
-        choices=("legacy", "current"),
-        default="current",
-        help="Eval-only preference context policy for same-model A/B runs",
-    )
-    parser.add_argument(
         "--vision-attributes",
         type=Path,
         help=(
@@ -2937,8 +2923,8 @@ def main() -> int:
     )
     if not base_dsn:
         raise SystemExit("STYLEFORGE_TEST_DATABASE_DSN or --database-dsn is required")
-    if args.variant == "B2" and args.mode != "configured":
-        raise SystemExit(f"{args.variant} requires --mode configured")
+    if args.variant in {"B2", "B3"} and args.mode != "configured":
+        raise SystemExit(f"{args.variant} requires --mode configured. Offline: evals.runners.check_wardrobe_fixtures")
     selected_tracks = set(args.tracks)
     if args.variant in {"B0", "B1"}:
         if selected_tracks and selected_tracks != {"primary"}:
@@ -2991,7 +2977,6 @@ def main() -> int:
         vision_attributes_path=vision_attributes_path,
         judge_vision_attributes_path=judge_vision_attributes_path,
         judge_cache=judge_cache,
-        context_policy=args.context_policy,
     )
     try:
         report = evaluate_benchmark(
@@ -3013,7 +2998,7 @@ def main() -> int:
         report["mode"] = args.mode
         report["variant"] = args.variant
         report["selected_tracks"] = sorted(selected_tracks)
-        report["context_policy"] = args.context_policy
+        report["context_policy"] = "current"
         judge_settings = Settings.from_env()
         report["judge_protocol"] = {
             **report["judge_protocol"],

@@ -187,7 +187,7 @@
           <strong>Prometheus 抓取端点</strong>
           <span>可交给外部 Prometheus 持久化；页面数据本身随 API 进程重启清零。</span>
         </div>
-        <a href="/api/metrics" target="_blank" rel="noreferrer">/api/metrics ↗</a>
+        <a href="/api/metrics" @click.prevent="saveMetrics">下载指标</a>
       </footer>
     </template>
 
@@ -199,6 +199,21 @@
 </template>
 
 <script setup>
+import { apiFetch } from '../services/auth.js'
+
+async function saveMetrics() {
+  try {
+    const response = await apiFetch('/api/metrics')
+    if (!response.ok) throw new Error()
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(await response.blob())
+    link.download = 'metrics.txt'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  } catch {
+    loadError.value = { code: 'METRICS', message: '下载指标失败，请检查 API 身份和网络' }
+  }
+}
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getHealth } from '../services/api'
 

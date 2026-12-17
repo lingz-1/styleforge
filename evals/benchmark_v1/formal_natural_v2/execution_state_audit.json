@@ -1,9 +1,0 @@
-{
-  "case_count": 36,
-  "seeded_history_cases": 7,
-  "runtime_accumulated_cases": 29,
-  "scripted_transition_count": 28,
-  "resume_checkpoint_cases": 7,
-  "errors": [],
-  "passed": true
-}

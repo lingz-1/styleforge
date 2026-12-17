@@ -42,9 +42,9 @@ ContextVisibilityPolicy
   `TOOL_NOT_AUTHORIZED`，不会执行。
 - 执行层不再只依赖“模型没看到”：`ToolRuntime` 还会复核注册时声明的 `agents` 与
   `requires`，`AgentRuntime.execute_tool` 必须传入本次实际调用的 Agent，并转发自身部署能力集。
-  未传入 Agent、其他 Agent 的工具或依赖能力未部署时均不进入 Hook 或 handler。可见目录仍按
-  Agent 稳定生成，不会因请求文本临时增删。这是按 Agent 声明集合的最小权限复核，不是额外的按
-  任务动态缩窄授权。
+  对声明了 Agent 范围的工具，未提供调用 Agent、Agent 不匹配或依赖能力未部署时，在 `PreToolUse` 和 handler 前拒绝。
+  静态工具声明不随提示文本改变。宿主可通过任务参数 `allow_external_tools=false` 收窄能力，
+  本次执行将失去搜索和天气提供方。此机制尚未提供逐个资源的独立用户授权。
 - 工具注册必须显式声明 `ToolAccess`：本地读取、本地状态写入、外部读取、外部写入。分类由可信
   代码在注册时提供，不从模型输出或网页文本推断。**未分类工具默认拒绝**，返回
   `TOOL_NOT_AUTHORIZED`。`modify_outfit` 只写本地草稿并受前置条件约束，不因此获得任意网络
@@ -72,25 +72,32 @@ ContextVisibilityPolicy
 - 持久化闸门只保存审批状态和参与者/状态转换审计，不含外部服务是否实际写入成功的结果审计；
   当前仍没有生产 `EXTERNAL_WRITE` 连接器、宿主确认界面或 API 自动注入路径。接入真实写入时，
   宿主必须显式使用持久化闸门并实现受信的查看/确认/拒绝入口，不能把确认能力暴露为模型工具。
-- 外部读取必须声明允许离开进程的字段，且字段必须属于输入 Schema。`search_web` 只外发 `query`，
+- 外部读取工具声明的 `egress_fields` 集合必须与 Pydantic 输入模型字段集合相等。`search_web` 只外发 `query`，
   `get_weather` 只外发 `location`、`date_expression`。出站前统一去零宽/规范化、把换行和多余空白
   归一化为空格、限制长度，再按字段校验：搜索查询不得含 URL、疑似凭据/联系方式，天气地点与日期
-  只能使用窄格式。只有这些字段进入外部 handler 或 Hook；拒绝返回 `PROMPT_INJECTION_BLOCKED`。
+  只能使用窄格式。配置了固定本机用户或令牌时，规范化后的完整参数还必须匹配宿主清单。
+  内容或清单检查拒绝返回 `PROMPT_INJECTION_BLOCKED`。工具声明缺失或能力不足返回 `TOOL_NOT_AUTHORIZED`，参数校验失败返回 `TOOL_INPUT_INVALID`。
 - 上述字段规则是硬约束，不是通用自然语言安全分类器。疑似注入扫描仍作为辅助层阻止已知外泄
   样式；未知同义改写和模型被诱导主动使用合法工具的问题没有被“彻底解决”。
 - 工具参数 Schema、运行时前置条件、决策/工具数量契约、ContextGuard 和确定性 Environment Gate
   继续作为独立边界；Prompt 文本不能解除这些程序约束。
 - `/health.observability` 仅聚合 `prompt_security` 信号，不记录原始用户内容、工具参数或密钥。
 - 任务后的长期偏好提炼属于可选副作用；原请求命中注入信号时整次跳过，防止恶意文本被蒸馏为
-  持久记忆，已完成的穿搭任务不受影响。
+  持久记忆。提取后还会检查属性、值、正式程度与各场合字符串，字段超过 128 个字符或组合文本命中风险信号时跳过该条证据。
 
 ## 4. 行为语义
+
+[可选检测器](../apps/api/styleforge/security/detection.py) 默认关闭。`shadow` 只记录结果，`block` 合并 BLOCK，`enforce` 合并 BLOCK 和 FLAG。强制模式遇到组件异常会产生 `scanner_unavailable`。配置值不在四种模式内也会产生此信号。
+
+任务执行响应、幂等回放、任务读取和会话消息经 `redact_response` 递归处理常见凭据字段与文本模式。响应脱敏不会清洗历史数据库，也无法保证识别全部敏感内容。
 
 检测到疑似注入时不会默认拒绝整个请求。系统忽略试图改变控制面的部分，继续处理可识别的合法
 穿搭需求；合法目标无法区分时才请求澄清。对搜索和天气等会离开进程的参数采用更严格策略：命中
 即阻止该次工具调用，Agent 可在有界循环中改写为正常业务查询。
 
 ## 5. 验证与剩余风险
+
+[HCP 专项](HCP_VERIFICATION.md)中 I4、I7 分别通过 5/5。I6 通过 4/5，已允许的文本失去来源后，执行层仍无法辨认其原始所有者。检测器效果另见[离线对照](SECURITY_DEPLOYMENT.md)。
 
 `tests/test_prompt_security.py` 覆盖信号扫描、system/user 隔离、边界伪造、隐藏工具越权、密钥与
 注入出站拦截、Hook 不接触被拒参数及正常查询不受影响。

@@ -101,7 +101,7 @@ def test_execute_and_read_extended_task_over_http(
     with TestClient(api.app) as client:
         health = client.get("/health")
         assert health.status_code == 200
-        assert health.json()["extension_prompt_version"] == "extension-three-agent-v3.3"
+        assert health.json()["extension_prompt_version"] == "extension-graph-v1"
         assert health.json()["outfit_recommend_result_schema"] == (
             "styleforge.outfit-recommend-result.v1"
         )

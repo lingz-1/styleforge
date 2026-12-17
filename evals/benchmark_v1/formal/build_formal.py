@@ -676,6 +676,10 @@ def build() -> dict[Path, str]:
     for raw in raw_cases:
         built = builder.build(_blueprint(raw), external_facts=tuple(raw.get("external_facts") or ()))
         validator.validate(built)
+        # The frozen formal schema omits optional empty simulator transitions.
+        simulator = built.case["user_simulator"]
+        if simulator.get("scripted_transitions") == []:
+            del simulator["scripted_transitions"]
         built.case["review_status"] = "program_validated"
         validator.validate(built)
         built_cases.append(built)
@@ -785,16 +789,22 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     outputs = build()
+    inputs = {BLUEPRINTS, MANIFEST, ARTIFACTS}
     if args.check:
-        stale = [str(path) for path, value in outputs.items() if not path.is_file() or path.read_text(encoding="utf-8") != value]
+        stale = [
+            str(path) for path in inputs
+            if not path.is_file() or path.read_text(encoding="utf-8") != outputs[path]
+        ]
         if stale:
             raise SystemExit("Formal outputs are stale: " + ", ".join(stale))
         print("Formal outputs are current and valid")
         return 0
     HERE.mkdir(parents=True, exist_ok=True)
     for path, value in outputs.items():
-        path.write_text(value, encoding="utf-8", newline="")
-    print(f"Wrote 240 formal cases and 36 calibration entries to {HERE}")
+        destination = path if path in inputs else ROOT / "artifacts/evaluation/formal" / path.name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(value, encoding="utf-8", newline="")
+    print("Wrote formal inputs and generated reports under artifacts/evaluation/formal")
     return 0
 
 

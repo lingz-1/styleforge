@@ -1,4 +1,4 @@
-"""Structured contracts for the shared three-agent extension pipeline."""
+"""Structured contracts for extension tasks."""
 
 from __future__ import annotations
 

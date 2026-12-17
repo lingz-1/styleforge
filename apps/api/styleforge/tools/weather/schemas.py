@@ -15,7 +15,7 @@ def _now() -> str:
 
 
 class WeatherContextRequirement(BaseModel):
-    """Agent 1's declaration that weather context is or is not required."""
+    """Task declaration that weather context is or is not required."""
 
     needed: bool = False
     location: str = Field(default="", max_length=160)
@@ -32,7 +32,7 @@ class WeatherContextRequirement(BaseModel):
 
 
 class TemporalContextRequirement(BaseModel):
-    """Agent 1's declaration that a time window must be resolved."""
+    """Task declaration that a time window must be resolved."""
 
     needed: bool = False
     expression: str = Field(default="", max_length=64)
@@ -46,7 +46,7 @@ class TemporalContextRequirement(BaseModel):
 
 
 class LocationContextRequirement(BaseModel):
-    """Agent 1's declaration that a location must be resolved."""
+    """Task declaration that a location must be resolved."""
 
     needed: bool = False
     query: str = Field(default="", max_length=160)
@@ -61,7 +61,7 @@ class LocationContextRequirement(BaseModel):
 
 
 class ContextRequirements(BaseModel):
-    """External factual context requested by Agent 1."""
+    """External factual context requested by the task."""
 
     temporal: TemporalContextRequirement = Field(
         default_factory=TemporalContextRequirement

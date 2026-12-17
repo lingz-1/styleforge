@@ -25,10 +25,22 @@ Page({
     this.setData({ userId: e.detail.value })
   },
 
+  onTokenInput(e) {
+    this.pendingToken = e.detail.value.trim()
+  },
+
+  clearToken() {
+    this.pendingToken = ''
+    this.onSaveUser()
+  },
+
   onSaveUser() {
     const app = getApp()
+    const changed = app.globalData.userId !== this.data.userId.trim()
     app.setUserId(this.data.userId)
-    wx.showToast({ title: '已切换用户', icon: 'success' })
+    app.globalData.token = this.pendingToken ?? (changed ? '' : app.globalData.token)
+    app.globalData.generation++
+    wx.reLaunch({ url: '/pages/profile/index' })
   },
 
   async loadWeights() {

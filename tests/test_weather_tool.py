@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from unittest.mock import Mock
+
+import pytest
+from styleforge.agentic.environment import Environment, EnvironmentFacts
+from styleforge.tools.weather.schemas import WeatherFacts
+
+from datetime import date, timedelta
 from urllib.parse import parse_qs, urlparse
 
-from styleforge.orchestration.context_router import ContextRouter, register_weather_tool
-from styleforge.tools.registry import ToolRegistry
 from styleforge.tools.weather import (
-    ContextRequirements,
     OpenMeteoProvider,
-    WeatherContextRequirement,
     WeatherTool,
     WeatherToolInput,
 )
@@ -103,17 +105,6 @@ def _tool() -> WeatherTool:
     return WeatherTool(provider, today_provider=lambda: _TODAY)
 
 
-def _router(*, default_location: str = "") -> ContextRouter:
-    registry = ToolRegistry()
-    register_weather_tool(registry, _tool())
-    return ContextRouter(
-        registry,
-        default_location=default_location,
-        today_provider=lambda: _TODAY,
-        now_provider=lambda: datetime(2026, 8, 10, 8, 0, 0, tzinfo=timezone.utc),
-    )
-
-
 def test_weather_tool_returns_facts_without_styling_advice() -> None:
     facts = _tool()(WeatherToolInput(location="上海", date="明天"))
 
@@ -159,112 +150,6 @@ def test_weather_tool_returns_range_window_with_daily_facts() -> None:
     # The single-day header fields mirror the first day.
     assert facts.temperature_min_c == facts.days[0].temperature_min_c
     assert facts.condition == facts.days[0].condition
-
-
-def test_context_router_uses_default_location_and_keeps_trace() -> None:
-    registry = ToolRegistry()
-    register_weather_tool(registry, _tool())
-    router = ContextRouter(
-        registry,
-        default_location="上海",
-        today_provider=lambda: _TODAY,
-    )
-    requirements = ContextRequirements(
-        weather=WeatherContextRequirement(
-            needed=True,
-            date="明天",
-            reason="户外活动受天气影响",
-        )
-    )
-
-    environment, trace = router.resolve(requirements)
-
-    assert environment["weather"]["status"] == "available"
-    assert environment["weather"]["requested_location"] == "上海"
-    assert trace[0]["tool"] == "weather.get_weather"
-    assert trace[0]["arguments"] == {"location": "上海", "date": "明天"}
-
-
-def test_context_router_marks_missing_location_without_calling_network() -> None:
-    router = ContextRouter(
-        ToolRegistry(),
-        today_provider=lambda: _TODAY,
-    )
-
-    environment, trace = router.resolve(
-        {"weather": {"needed": True, "date": "明天"}}
-    )
-
-    assert environment["weather"]["status"] == "unavailable"
-    assert environment["weather"]["error_code"] == "location_required"
-    assert trace[0]["status"] == "unavailable"
-
-
-def test_context_router_applies_default_3_day_window() -> None:
-    router = _router(default_location="上海")
-
-    environment, trace = router.resolve(
-        {"weather": {"needed": True, "reason": "查天气"}}
-    )
-
-    assert environment["weather"]["status"] == "available"
-    assert environment["weather"]["start_date"] == "2026-08-10"
-    assert environment["weather"]["end_date"] == "2026-08-12"
-    assert environment["weather"]["default_applied"] is True
-    assert len(environment["weather"]["days"]) == 3
-    time_context = environment["resolved_time_context"]
-    assert time_context["status"] == "resolved"
-    assert time_context["default_applied"] is True
-    assert time_context["precision"] == "near_3_days"
-    assert trace[0]["arguments"] == {
-        "location": "上海",
-        "start_date": "2026-08-10",
-        "end_date": "2026-08-12",
-    }
-
-
-def test_context_router_unsupported_date_expression() -> None:
-    router = _router(default_location="上海")
-
-    environment, trace = router.resolve(
-        {"weather": {"needed": True, "date": "上周", "reason": "查天气"}}
-    )
-
-    assert environment["weather"]["status"] == "unavailable"
-    assert environment["weather"]["error_code"] == "unsupported_date_expression"
-    assert environment["resolved_time_context"]["status"] == "unsupported"
-    assert environment["resolved_time_context"]["expression"] == "上周"
-    assert trace[0]["status"] == "unavailable"
-
-
-def test_device_location_uses_coordinates_and_keeps_privacy() -> None:
-    router = _router()
-    location_context = {
-        "latitude": 31.234567,
-        "longitude": 121.474444,
-        "accuracy_m": 85.0,
-        "captured_at": "2026-08-10T08:00:00+00:00",
-        "consent_granted": True,
-    }
-
-    environment, trace = router.resolve(
-        {"weather": {"needed": True, "date": "明天"}},
-        location_context=location_context,
-    )
-
-    assert environment["weather"]["status"] == "available"
-    assert environment["weather"]["resolved_location"]["source"] == "device"
-    resolved = environment["resolved_location_context"]
-    assert resolved["source"] == "device"
-    assert resolved["accuracy_bucket"] == "high"
-    assert "上海市" in resolved["display_name"]
-    # Privacy: raw coordinates never leave the resolver in public payloads.
-    assert "latitude" not in resolved
-    assert "longitude" not in resolved
-    assert "latitude" not in trace[0]["arguments"]
-    assert "longitude" not in trace[0]["arguments"]
-    assert trace[0]["arguments"]["source"] == "device"
-    assert "上海市" in trace[0]["arguments"]["location"]
 
 
 def _transport_province(url: str, timeout: float) -> dict:
@@ -371,17 +256,6 @@ def _tool_hourly() -> WeatherTool:
     return WeatherTool(provider, today_provider=lambda: _TODAY)
 
 
-def _router_hourly(*, default_location: str = "上海") -> ContextRouter:
-    registry = ToolRegistry()
-    register_weather_tool(registry, _tool_hourly())
-    return ContextRouter(
-        registry,
-        default_location=default_location,
-        today_provider=lambda: _TODAY,
-        now_provider=lambda: datetime(2026, 8, 10, 8, 0, 0, tzinfo=timezone.utc),
-    )
-
-
 def test_provider_hourly_aggregates_morning_window() -> None:
     provider = OpenMeteoProvider(timeout=3.0, transport=_transport_hourly)
     location = provider.resolve_location("上海")
@@ -429,51 +303,38 @@ def test_provider_hourly_without_period_returns_five_windows() -> None:
     assert dawn.end_at == "2026-08-11T05:59:59"
 
 
-def test_context_router_morning_full_chain() -> None:
-    router = _router_hourly()
-
-    environment, trace = router.resolve(
-        {"weather": {"needed": True, "date": "明早", "reason": "查天气"}}
+@pytest.mark.parametrize("expression, first, last", [
+    ("", "2026-08-10", "2026-08-12"),
+    ("2026-08-11", "2026-08-11", "2026-08-11"),
+    ("2026-02-30", "2026-08-10", "2026-08-12"),
+])
+def test_workflow_weather_windows_and_cache(expression, first, last):
+    provider = Mock()
+    provider.current_date.return_value = date(2026, 8, 10)
+    provider.forecast_range.return_value = WeatherFacts(status="available")
+    env = Environment(None, [], EnvironmentFacts(), weather_provider=provider)
+    result = env.get_weather(" Shanghai ", expression)
+    provider.forecast_range.assert_called_once_with(
+        provider.resolve_location.return_value, date.fromisoformat(first), date.fromisoformat(last)
     )
-
-    assert environment["weather"]["status"] == "available"
-    time_context = environment["resolved_time_context"]
-    assert time_context["status"] == "resolved"
-    assert time_context["precision"] == "period_day"
-    assert time_context["granularity"] == "hourly"
-    assert time_context["period"] == "morning"
-    assert time_context["period_label"] == "早晨"
-    assert time_context["start_date"] == "2026-08-11"
-    assert time_context["start_at"] == "2026-08-11T06:00:00"
-    assert time_context["end_at"] == "2026-08-11T09:59:59"
-    # The tool input carries granularity/period; the trace keeps them too.
-    assert trace[0]["arguments"] == {
-        "location": "上海",
-        "date": "2026-08-11",
-        "granularity": "hourly",
-        "period": "morning",
-    }
-    key_period = environment["weather"]["days"][0]["key_periods"][0]
-    assert key_period["label"] == "早晨"
+    assert result == env.last_weather_facts
+    assert env.get_weather("shanghai", expression) is not result
+    provider.resolve_location.assert_called_once_with("Shanghai")
+    assert provider.forecast_range.call_count == 1
 
 
-def test_context_router_weekend_resolves_to_daily_range() -> None:
-    router = _router(default_location="上海")
-
-    environment, trace = router.resolve(
-        {"weather": {"needed": True, "date": "周末", "reason": "查天气"}}
-    )
-
-    assert environment["weather"]["status"] == "available"
-    time_context = environment["resolved_time_context"]
-    assert time_context["status"] == "resolved"
-    assert time_context["precision"] == "weekend"
-    assert time_context["granularity"] == "daily"
-    assert time_context["start_date"] == "2026-08-15"
-    assert time_context["end_date"] == "2026-08-16"
-    assert trace[0]["arguments"] == {
-        "location": "上海",
-        "start_date": "2026-08-15",
-        "end_date": "2026-08-16",
-    }
-    assert len(environment["weather"]["days"]) == 2
+@pytest.mark.parametrize("enabled, location, error", [
+    (False, "Shanghai", "tool_disabled"),
+    (True, "", "tool_disabled"),
+    (True, "  ", "tool_disabled"),
+    (True, "Unknown", "location_unresolved"),
+])
+def test_workflow_weather_unavailable(enabled, location, error):
+    provider = Mock()
+    provider.resolve_location.return_value = None
+    env = Environment(None, [], EnvironmentFacts(), weather_provider=provider if enabled else None)
+    result = env.get_weather(location)
+    assert result.status == "unavailable"
+    assert result.error_code == error
+    assert env.last_weather_facts is None
+    provider.forecast_range.assert_not_called()

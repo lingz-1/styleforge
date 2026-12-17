@@ -1,6 +1,6 @@
 # StyleForge 当前架构
 
-> 本文只描述当前可执行架构。代码库不提供旧工作流、规则路由或无 LLM 推荐入口。
+> 本文只描述当前可执行架构。生产任务依赖语义路由，离线评测基线不参与生产决策。
 
 ## 1. 系统边界
 
@@ -20,10 +20,10 @@ StyleForge 面向个人衣橱，支持六类任务：
     POST /tasks/execute
             │
             ▼
-    Prompt Security
+    认证主体、资源归属与幂等请求检查
             │
             ▼
-    TaskSession v2 恢复与本轮状态合并
+    恢复会话与合并本轮状态 → 按任务收窄工具能力 → 扫描请求及新品文本
             │
             ▼
     LlmTaskRouter（结构化语义路由）
@@ -43,6 +43,8 @@ StyleForge 面向个人衣橱，支持六类任务：
 路由必须由 LLM 语义路由器产生。结构化输出校验失败时只执行有界重试；仍失败则返回明确错误，不切换到正则规则或其他执行器。
 
 ## 3. 编排职责
+
+[工作流结果摘要](../apps/api/styleforge/workflow/execution_trace.py)由任务工作流统一生成。Web 和小程序按返回记录展示，字段见[任务契约](EXTENDED_TASKS.md)。
 
 ### 3.1 MasterOrchestrator
 
@@ -101,29 +103,33 @@ ContextAssembler 在每次模型调用前重新组装上下文，ContextVisibili
 
 ## 5. 工具运行时
 
-CapabilityRegistry + ToolRuntime 统一处理：
+请求先经过身份与资源检查。FastAPI 中间件调用 [authenticate](../apps/api/styleforge/security/principal.py)，用请求上下文保存主体。全局依赖核对路径和查询参数中的 `user_id`，任务和保存搭配的处理函数核对请求体。MCP 工具从传输上下文取身份。默认本机兼容模式允许切换用户，只有固定用户或 Bearer 模式提供用户绑定。
 
-- Agent 权限与运行时能力；
-- Pydantic 参数校验；
-- 前置条件、异常和重试状态；
-- 调用 Trace、耗时、Token 和错误码；
-- Prompt Injection 与外部内容隔离。
+[MultiTaskWorkflow](../apps/api/styleforge/workflow/task_workflow.py) 在 `allow_external_tools=false` 时复制当前工作流，移除搜索与天气提供方。能力集合随之收窄，原工作流和其他请求不受影响。该开关不控制 LLM、图片识别或首页天气请求。
 
-当前工具包括衣橱检查/检索、搭配修改、Web、天气、知识库和 Skill 加载。工具集合由部署能力决定，不由模型自行扩权。
+[CapabilityRegistry](../apps/api/styleforge/agentic/runtime/capability_registry.py) 声明工具权限，[ToolRuntime](../apps/api/styleforge/agentic/runtime/tool_runtime.py) 在执行时依次检查
+
+- 注册状态、访问类型、依赖能力和实际调用 Agent。
+- Pydantic 参数契约。外部读写工具必须声明输入模型的全部字段。
+- 外部读取执行内容检查和宿主清单匹配。外部写入须由宿主提供一次性审批，批准在执行前消费。
+- 通过上述检查后才进入 `PreToolUse`、前置条件检查和处理函数。
+- 对外部结果做不可信标注，记录结果、耗时和错误。被拒参数不会交给 `PreToolUse`。
+
+注册表内有 7 个生产工具。`inspect_outfit`、`search_wardrobe`、`search_knowledge`、`load_skill` 提供本地读取，`modify_outfit` 修改本地草稿，`search_web` 和 `get_weather` 访问外部服务。当前没有生产外部写入工具。
 
 ## 6. 数据与持久化
 
-- PostgreSQL：用户、衣橱、会话、任务运行、候选、偏好证据和 Trace。
+- PostgreSQL Schema v18 保存衣橱、会话、任务、偏好证据与审批事件。审批身份来自可信上下文，绑定认证方式和用户，去重与消费同时核对运行、工具和参数。详见[审批与出站防护](PROMPT_SECURITY.md)。
 - FAISS/向量检索：服饰图文向量与领域知识召回。
 - 外部数据目录只读；索引、缓存、报告和临时数据库写入项目目录。
 
 ## 7. 评测边界
 
-正式质量评测使用 Benchmark v1 的任务 Schema、可执行 Oracle、锁定测试集和盲化 Judge。规则路由准确率、废弃工作流结果和模板化原型不再作为当前系统证据。
+正式质量评测使用 Benchmark v1 的任务 Schema、可执行 Oracle、锁定测试集和盲化 Judge。程序校验、模型评分和人工审核分别记录。
 
 报告分为：
 
 - 业务质量：Strict Task Success、任务专属质量、约束遵循、状态一致性和人工/盲化 Judge；
 - 工程质量：工具成功率、恢复成功率、协议错误、延迟、Token 与 Cost/Success。
 
-所有结果必须来自当前唯一请求链。
+安全评测分别记录[输入检出及误报](SECURITY_DEPLOYMENT.md)和[执行边界验证](HCP_VERIFICATION.md)。这些测试使用模拟接收端，单独报告，不计入正式业务质量得分。

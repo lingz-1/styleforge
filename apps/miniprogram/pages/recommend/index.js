@@ -113,12 +113,12 @@ Page({
         })),
       })
     }
-    const traceNodes = new Set((payload.trace || []).map((item) => item.node))
-    const agentSteps = [
-      { name: 'Agent 1 · 语义检索', done: traceNodes.has('semantic_retriever_agent') },
-      { name: 'Agent 2 · 方案生成', done: traceNodes.has('composer_agent') },
-      { name: 'Agent 3 · 审校决策', done: traceNodes.has('critic_agent') },
-    ]
+    const labels = { master_plan: '任务规划', research_evidence: '研究依据', handoff: '任务交接', outcome: '任务结果' }
+    const states = { recorded: '已有记录', completed: '完成', needs_clarification: '待补充', infeasible: '不可行' }
+    const agentSteps = (payload.trace || []).map(row => ({
+      name: (row.group ? '组' + row.group + ' ' : '') + (labels[row.node] || row.node),
+      status: states[row.status] || row.status || '已记录',
+    }))
     payload.task_label = TASK_LABELS[taskType] || taskType
     payload.status_label = { completed: '已完成', infeasible: '无可行方案', needs_clarification: '待补充' }[payload.status] || payload.status
     return {
@@ -127,7 +127,7 @@ Page({
       outfits,
       itemGroups,
       agentSteps,
-      traceText: JSON.stringify({ context_pack: payload.context_pack, agent_outputs: payload.agent_outputs, trace: payload.trace }, null, 2),
+      traceText: JSON.stringify({ status: payload.status, trace: payload.trace }, null, 2),
     }
   },
 

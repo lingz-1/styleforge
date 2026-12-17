@@ -1,16 +1,17 @@
+const { apiHeaders } = require('./auth')
 /**
  * 轻量请求封装：wx.request + Promise。
- * baseUrl 来自 app.globalData（真机预览时改为电脑局域网 IP）。
  */
 const request = (path, method = 'GET', data = {}) => {
   const app = getApp()
   return new Promise((resolve, reject) => {
+    const url = `${app.globalData.baseUrl}${path}`
     wx.request({
-      url: `${app.globalData.baseUrl}${path}`,
+      url,
       method,
       data,
       timeout: 120000,
-      header: { 'Content-Type': 'application/json' },
+      header: { ...apiHeaders(url), 'Content-Type': 'application/json' },
       success: (res) => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           resolve(res.data)

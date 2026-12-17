@@ -1,3 +1,4 @@
+const { apiHeaders } = require('./auth')
 /**
  * Download http(s) images to local temp files so the <image> component can
  * render them. WeChat's <image> on real devices only accepts local paths or
@@ -15,15 +16,17 @@ const pending = new Map() // url -> Promise (dedupe concurrent downloads)
  */
 function downloadImage(url) {
   if (!url) return Promise.resolve('')
-  if (cache.has(url)) return Promise.resolve(cache.get(url))
-  if (pending.has(url)) return pending.get(url)
+  const key = getApp().globalData.generation + ":" + url
+  if (cache.has(key)) return Promise.resolve(cache.get(key))
+  if (pending.has(key)) return pending.get(key)
 
   const p = new Promise((resolve) => {
     wx.downloadFile({
       url,
+      header: apiHeaders(url),
       success: (res) => {
         if (res.statusCode === 200 && res.tempFilePath) {
-          cache.set(url, res.tempFilePath)
+          cache.set(key, res.tempFilePath)
           resolve(res.tempFilePath)
         } else {
           resolve('')
@@ -32,8 +35,8 @@ function downloadImage(url) {
       fail: () => resolve(''),
     })
   })
-  pending.set(url, p)
-  p.then(() => pending.delete(url), () => pending.delete(url))
+  pending.set(key, p)
+  p.then(() => pending.delete(key), () => pending.delete(key))
   return p
 }
 

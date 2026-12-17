@@ -1,7 +1,7 @@
 <view class="container">
   <view class="intro">
     <view class="eyebrow">WARDROBE STUDIO</view>
-    <view class="title">把需求交给三位造型 Agent</view>
+    <view class="title">把需求交给造型工作流</view>
     <view class="lead">直接描述推荐、修改、单品、风格或衣橱缺口，系统会自动判断。</view>
   </view>
 
@@ -10,7 +10,7 @@
     <scroll-view scroll-x class="examples">
       <text wx:for="{{examples}}" wx:key="*this" data-value="{{item}}" bindtap="onExample" class="example">{{item}}</text>
     </scroll-view>
-    <view class="btn-primary" bindtap="onRecommend">{{loading ? '三位 Agent 处理中…' : '让三位 Agent 处理'}}</view>
+    <view class="btn-primary" bindtap="onRecommend">{{loading ? '工作流 处理中…' : '让工作流 处理'}}</view>
   </view>
 
   <block wx:if="{{payload}}">
@@ -20,8 +20,8 @@
     </view>
 
     <view class="agent-rail">
-      <view wx:for="{{agentSteps}}" wx:key="name" class="agent-step">
-        <text class="agent-index">0{{index + 1}}</text><text>{{item.name}}</text><text class="agent-status">{{item.done ? '完成' : '未执行'}}</text>
+      <view wx:for="{{agentSteps}}" wx:key="index" class="agent-step">
+        <text class="agent-index">0{{index + 1}}</text><text>{{item.name}}</text><text class="agent-status">{{item.status}}</text>
       </view>
     </view>
 
@@ -66,7 +66,7 @@
     </view>
 
     <view class="card">
-      <view class="section-title">Context Pack 与 Agent 输出</view>
+      <view class="section-title">任务状态与执行记录</view>
       <scroll-view scroll-y class="trace"><text selectable>{{traceText}}</text></scroll-view>
     </view>
   </block>

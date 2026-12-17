@@ -1,6 +1,6 @@
 """Location priority chain for weather and environment context.
 
-Resolution order: explicit location from Agent 1 -> validated device
+Resolution order: explicit task location -> validated device
 coordinates for this request -> the user's profile default city -> the global
 demo default. Precise coordinates never leave this module as raw floats: they
 are rounded to two decimal places before entering any fact, trace, or

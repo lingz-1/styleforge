@@ -6,13 +6,8 @@ import argparse
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Any
-
-from evals.runners.summarize_context_system_ab import (
-    _arm_summary,
-    _load_report,
-    _result_map,
-)
+from statistics import mean
+from typing import Any, Iterable
 
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +17,94 @@ DEFAULT_REPORT = (
     / "evaluation"
     / "context_system_current_before_after.json"
 )
+
+
+def _load_report(path: Path, expected_policy: str) -> dict[str, Any]:
+    report = json.loads(path.read_text(encoding="utf-8"))
+    if report.get("context_policy") != expected_policy:
+        raise ValueError(f"{path} is not a {expected_policy} report")
+    results = report.get("results")
+    if not isinstance(results, list) or not results:
+        raise ValueError(f"{path} has no results")
+    ids = [str(result.get("id") or "") for result in results]
+    if any(not case_id for case_id in ids) or len(ids) != len(set(ids)):
+        raise ValueError(f"{path} has empty or duplicate result ids")
+    return report
+
+
+def _weighted_mean(rows: Iterable[tuple[float, int]]) -> float:
+    values = [(float(value), int(weight)) for value, weight in rows if int(weight) > 0]
+    total_weight = sum(weight for _, weight in values)
+    if not total_weight:
+        return 0.0
+    return sum(value * weight for value, weight in values) / total_weight
+
+
+def _result_map(report: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {str(result["id"]): result for result in report["results"]}
+
+
+def _arm_summary(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    results = [result for report in reports for result in report["results"]]
+    metrics = [report["metrics"] for report in reports]
+    observation_count = len(results)
+    passed_count = sum(bool(result.get("passed")) for result in results)
+    contract_passed_count = sum(bool(result.get("contract_pass")) for result in results)
+    route_correct_count = sum(
+        result.get("actual_route") == result.get("expected_route") for result in results
+    )
+    status_correct_count = sum(
+        result.get("actual_status") == result.get("expected_status") for result in results
+    )
+    case_ids = sorted({str(result["id"]) for result in results})
+    per_case = {}
+    for case_id in case_ids:
+        case_results = [result for result in results if result["id"] == case_id]
+        case_passes = sum(bool(result.get("passed")) for result in case_results)
+        per_case[case_id] = {
+            "passed_runs": case_passes,
+            "run_count": len(case_results),
+            "pass_rate": round(case_passes / len(case_results), 6),
+        }
+
+    judge_rows = [
+        (
+            metric.get("independent_judge", {}).get("mean_overall", 0.0),
+            metric.get("independent_judge", {}).get("evaluated_count", 0),
+        )
+        for metric in metrics
+    ]
+    outfit_rows = [
+        (
+            metric.get("outfit_quality", {}).get("top1_mean", 0.0),
+            metric.get("outfit_quality", {}).get("top1_evaluated_count", 0),
+        )
+        for metric in metrics
+    ]
+    return {
+        "run_count": len(reports),
+        "observation_count": observation_count,
+        "passed_count": passed_count,
+        "pass_rate": round(passed_count / observation_count, 6),
+        "contract_passed_count": contract_passed_count,
+        "contract_pass_rate": round(contract_passed_count / observation_count, 6),
+        "route_correct_count": route_correct_count,
+        "route_accuracy": round(route_correct_count / observation_count, 6),
+        "status_correct_count": status_correct_count,
+        "status_accuracy": round(status_correct_count / observation_count, 6),
+        "duration_ms_average": round(mean(float(result["duration_ms"]) for result in results), 2),
+        "generation_tokens_total": sum(
+            int(metric.get("generation_llm", {}).get("total_tokens", 0)) for metric in metrics
+        ),
+        "agent_protocol_errors_total": sum(
+            int(metric.get("agent_protocol", {}).get("errors_total", 0)) for metric in metrics
+        ),
+        "independent_judge_mean": round(_weighted_mean(judge_rows), 2),
+        "independent_judge_evaluated_count": sum(weight for _, weight in judge_rows),
+        "outfit_top1_mean": round(_weighted_mean(outfit_rows), 2),
+        "outfit_top1_evaluated_count": sum(weight for _, weight in outfit_rows),
+        "per_case": per_case,
+    }
 
 
 def summarize_before_after(

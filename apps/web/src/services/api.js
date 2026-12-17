@@ -1,6 +1,12 @@
 import axios from 'axios'
+import { apiHeaders } from './auth.js'
 
 const http = axios.create({ baseURL: '/api', timeout: 120000 })
+http.interceptors.request.use((config) => {
+  Object.assign(config.headers, apiHeaders(http.getUri(config)))
+  return config
+})
+
 const taskTimeoutMs = Number(import.meta.env.VITE_TASK_TIMEOUT_MS || 120000)
 
 export class ApiError extends Error {

@@ -24,6 +24,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from styleforge import __version__
 from styleforge.core.config import Settings
 from styleforge.agentic.context.prompt_security import redact_response
 from styleforge.security.principal import authenticate, check_resource, current
@@ -384,7 +385,7 @@ async def _app_lifespan(_app: FastAPI):
 app = FastAPI(
     dependencies=[Depends(check_resource)],
     title="StyleForge API",
-    version="0.3.0",
+    version=__version__,
     description="Local-first multi-agent personal wardrobe styling API.",
     lifespan=_app_lifespan,
 )
@@ -1535,7 +1536,7 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
             request, session_context=session_context
         )
     except LlmUnavailable as error:
-        message = "Three-agent task execution unavailable"
+        message = "Agent workflow execution unavailable"
         _append_chat_failure(request, message)
         raise StyleForgeError(
             code=ErrorCode.LLM_UNAVAILABLE,
@@ -1544,7 +1545,7 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
             retryable=True,
         ) from error
     except (LlmInvalidJson, LlmSchemaViolation) as error:
-        message = "Three-agent task execution returned invalid output"
+        message = "Agent workflow execution returned invalid output"
         _append_chat_failure(request, message)
         raise StyleForgeError(
             code=ErrorCode.UPSTREAM_INVALID_RESPONSE,

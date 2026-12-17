@@ -1,7 +1,6 @@
 """Multi-modal clothing-image analysis over an OpenAI-compatible endpoint.
 
-The backend speaks the same ``/v1/chat/completions`` protocol that the
-reference ``wardrowbe-main`` project uses: the image is embedded as a base64
+The backend uses ``/v1/chat/completions``. The image is embedded as a base64
 data URL inside an ``image_url`` content block, and the model is asked to
 return a strict JSON object. By default the endpoint is the local
 ``tools/gemini_proxy.py`` (an OpenAI-compatible proxy in front of Vertex

@@ -237,7 +237,10 @@ def _base_environment(
         {
             "TEMP": str(temp_root),
             "TMP": str(temp_root),
+            "STYLEFORGE_DATABASE_DSN": scoped_dsn,
             "STYLEFORGE_E2E_DATABASE_DSN": scoped_dsn,
+            "STYLEFORGE_NODE": str(Path(os.getenv("STYLEFORGE_NODE", str(DEFAULT_NODE))).resolve()),
+            "STYLEFORGE_E2E_OFFLINE": "1",
             "STYLEFORGE_E2E_ARTIFACT_ROOT": str(runtime_root / "runtime-artifacts"),
             "STYLEFORGE_E2E_OUTPUT_ROOT": str(output_root),
             "STYLEFORGE_E2E_API_PORT": str(API_PORT),
@@ -256,7 +259,7 @@ def _parse_args() -> argparse.Namespace:
         description="Run unit tests, web build, browser E2E, and semantic smoke tests."
     )
     parser.add_argument("--skip-unit", action="store_true", help="Skip full pytest")
-    parser.add_argument("--skip-build", action="store_true", help="Skip web production build")
+    parser.add_argument("--skip-build", action="store_true", help="Skip web tests and production build")
     parser.add_argument("--skip-browser", action="store_true", help="Skip Playwright E2E")
     parser.add_argument("--skip-semantic", action="store_true", help="Skip real FashionCLIP smoke")
     parser.add_argument(
@@ -337,23 +340,24 @@ def main() -> int:
             )
             results.append(
                 _run_step(
-                    "wardrobe-quality-lightweight",
+                    "wardrobe-fixtures",
                     [
                         str(STYLE_PYTHON),
                         "-m",
-                        "evals.runners.evaluate_wardrobe_quality",
-                        "--mode",
-                        "deterministic",
+                        "evals.runners.check_wardrobe_fixtures",
                         "--cases",
                         str(WORKSPACE_ROOT / "evals" / "cases" / "wardrobe_quality.json"),
                         "--report",
-                        str(report_root / "wardrobe-quality-lightweight.json"),
+                        str(report_root / "wardrobe-fixtures.json"),
                     ],
                     cwd=WORKSPACE_ROOT,
                     env=env,
                 )
             )
         if not args.skip_build:
+            results.append(
+                _run_step("web-tests", [str(node), "--test"], cwd=WORKSPACE_ROOT / "apps" / "web", env=env)
+            )
             results.append(
                 _run_step(
                     "web-build",
@@ -363,6 +367,16 @@ def main() -> int:
                 )
             )
         if not args.skip_browser:
+            _require_free_port(18001)
+            _require_free_port(15174)
+            results.append(
+                _run_step(
+                    "browser-auth-and-recovery",
+                    [str(STYLE_PYTHON), str(WORKSPACE_ROOT / "tests" / "e2e" / "auth_smoke.py")],
+                    cwd=WORKSPACE_ROOT,
+                    env=env,
+                )
+            )
             _require_free_port(API_PORT)
             _require_free_port(WEB_PORT)
             api_process, _ = _popen(

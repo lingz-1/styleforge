@@ -5,7 +5,7 @@ import json
 import pytest
 
 from evals.benchmark_v1.pilot import run_blind_judge
-from evals.benchmark_v1.pilot.frozen_inputs import load_inputs
+from tests.benchmark_fixtures import load_inputs
 from evals.benchmark_v1.pilot.oracle_grader import (
     GradeContext,
     _declared_gap_slots,

@@ -119,6 +119,11 @@ def execute_recommendation(page: Page, context: BrowserContext, user_id: str) ->
     ) as response_info:
         page.get_by_role("button", name="让 Agent 工作流处理").click()
     response = response_info.value
+    if os.getenv("STYLEFORGE_E2E_OFFLINE") == "1":
+        require(response.status == 503, f"Expected unavailable model, got HTTP {response.status}")
+        require(response.json()["error"]["code"] == "LLM_UNAVAILABLE", "Wrong offline failure")
+        expect(page.locator(".outfit-card")).to_have_count(0)
+        return {}
     require(response.status == 200, f"Task execution failed: HTTP {response.status}")
     payload = response.json()
     require(payload.get("status") == "completed", f"Task was not completed: {payload}")
@@ -233,6 +238,13 @@ def main() -> None:
             require(wardrobe.get("count") == len(item_ids), f"Wrong wardrobe count: {wardrobe}")
             assert_wardrobe_page(page, user_id)
             payload = execute_recommendation(page, context, user_id)
+            if os.getenv("STYLEFORGE_E2E_OFFLINE") == "1":
+                require(not page_errors, f"Uncaught browser errors: {page_errors}")
+                require(len(failed_responses) == 1 and failed_responses[0].startswith("HTTP 503 ")
+                        and failed_responses[0].endswith("/api/tasks/execute"), str(failed_responses))
+                require(all("503" in message for message in console_errors), str(console_errors))
+                print("Offline browser smoke passed: wardrobe and LLM_UNAVAILABLE")
+                return
             assert_diagnostics_rendering(context, payload)
             require(not page_errors, f"Uncaught browser errors: {page_errors}")
             require(

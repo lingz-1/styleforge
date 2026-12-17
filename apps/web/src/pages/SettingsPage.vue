@@ -1,6 +1,13 @@
 <template>
   <div>
     <el-page-header content="我的偏好 · 五维权重" />
+    <el-card style="max-width: 560px" class="mt">
+      <p>API 身份 · {{ getToken() ? '已配置令牌' : '未配置令牌' }}，仅保存在当前标签页会话中</p>
+      <el-input v-model="userId" placeholder="用户 ID" aria-label="用户 ID" />
+      <el-input v-model="token" type="password" autocomplete="off" placeholder="Bearer 令牌（不含 Bearer 前缀）" />
+      <el-button :disabled="!userId.trim() || !token.trim()" @click="applyIdentity">应用身份并刷新</el-button>
+      <el-button @click="setToken('')">清除令牌</el-button>
+    </el-card>
     <p class="hint">
       权重影响检索侧重、组合取舍与最终评分（保存后自动归一化，和为 100%）。
     </p>
@@ -25,6 +32,14 @@
 import { ref, reactive, onMounted } from 'vue'
 import { getEvaluationWeights, saveEvaluationWeights } from '../services/api'
 import { getUserId, setUserId } from '../services/user'
+
+import { getToken, setToken } from '../services/auth.js'
+
+const token = ref('')
+function applyIdentity() {
+  setUserId(userId.value)
+  setToken(token.value)
+}
 
 const DEFAULT = {
   request_relevance: 25, request_specificity: 25,

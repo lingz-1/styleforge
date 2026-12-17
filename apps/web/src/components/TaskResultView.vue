@@ -314,7 +314,8 @@
 <script setup>
 import { computed, defineComponent, h, ref } from 'vue'
 import { gapTips, outfitNotes, outfitText, purchaseText } from './customerText.js'
-import { ElImage, ElMessage } from 'element-plus'
+import ElImage from './ApiImage.vue'
+import { ElMessage } from 'element-plus'
 import { imageUrl, recordBehaviorEvent, saveOutfit } from '../services/api'
 import { useTempUnit, weatherHint, weatherIcon } from '../utils/weather'
 

@@ -1,4 +1,4 @@
-"""Evaluate context adherence against the frozen pre-fix behavior.
+"""Evaluate context adherence against explicit case expectations.
 
 This benchmark is intentionally deterministic. It measures whether the context
 pipeline selects the correct memory and thread-preference facts before an LLM
@@ -22,35 +22,16 @@ if str(APPS_API_ROOT) not in sys.path:
 
 from styleforge.agentic.context.memory_context import PreferenceRetriever  # noqa: E402
 from styleforge.agentic.context.thread_preferences import (  # noqa: E402
-    parse_thread_preferences,
     update_thread_preferences,
 )
 from styleforge.common.console import configure_utf8_console  # noqa: E402
 from styleforge.common.files import write_json_atomic  # noqa: E402
 from styleforge.orchestration.semantic_router import LlmTaskRouter  # noqa: E402
-from styleforge.services.memory_decay import effective_confidence, is_expired  # noqa: E402
 
 
 DEFAULT_CASES = Path(__file__).resolve().parents[1] / "cases" / "context_adherence.json"
-DEFAULT_REPORT = WORKSPACE_ROOT / "artifacts" / "evaluation" / "context_adherence_ab.json"
+DEFAULT_REPORT = WORKSPACE_ROOT / "artifacts" / "evaluation" / "context_adherence.json"
 _NOW = datetime(2026, 8, 19, tzinfo=timezone.utc)
-_BUCKETS = (
-    "short_term_preferences",
-    "contextual_preferences",
-    "stable_preferences",
-    "avoidances",
-)
-_LAYER_CAPS = {
-    "short_term_preferences": 3,
-    "contextual_preferences": 3,
-    "stable_preferences": 4,
-    "avoidances": 2,
-}
-_LEGACY_AGENT_BUCKETS = {
-    "research": ("stable_preferences", "contextual_preferences"),
-    "stylist": _BUCKETS,
-    "critic": ("stable_preferences", "avoidances"),
-}
 
 
 def load_cases(path: Path = DEFAULT_CASES) -> list[dict[str, Any]]:
@@ -90,115 +71,6 @@ def _preference(raw: dict[str, Any]) -> dict[str, Any]:
         "last_observed_at": "2026-08-10T00:00:00+00:00",
         **raw,
     }
-
-
-def _signature_text(request: str) -> str:
-    return request.casefold()
-
-
-def _legacy_context_matches(scope: dict[str, Any], request: str) -> bool:
-    signature = _signature_text(request)
-    occasions = [str(value).casefold() for value in scope.get("occasions") or ()]
-    if occasions:
-        return any(value in signature for value in occasions)
-    formality = str(scope.get("formality") or "").casefold()
-    if formality:
-        return formality in signature
-    return True
-
-
-def _legacy_resolve(
-    preferences: list[dict[str, Any]], request: str, agent: str,
-) -> dict[str, list[dict[str, Any]]]:
-    allowed = _LEGACY_AGENT_BUCKETS[agent]
-    scored: list[tuple[float, dict[str, Any]]] = []
-    for preference in preferences:
-        if not preference.get("active", True) or is_expired(preference, _NOW):
-            continue
-        confidence = effective_confidence(preference, _NOW)
-        scored.append((confidence, {**preference, "confidence": round(confidence, 4)}))
-    scored.sort(key=lambda row: row[0], reverse=True)
-    buckets: dict[str, list[dict[str, Any]]] = {key: [] for key in _BUCKETS}
-    avoidance_bar = 0.5 if agent == "critic" else 0.3
-    for confidence, item in scored:
-        scope = item.get("scope") or {}
-        lifecycle = item.get("lifecycle") or "short_term"
-        if (item.get("polarity") or "positive") == "negative":
-            if confidence >= avoidance_bar:
-                buckets["avoidances"].append(item)
-            continue
-        if scope.get("type") == "contextual":
-            if not _legacy_context_matches(scope, request):
-                continue
-            buckets["contextual_preferences"].append(item)
-            if lifecycle in {"long_term_candidate", "long_term"} and confidence >= 0.6:
-                buckets["stable_preferences"].append(item)
-            continue
-        if lifecycle in {"long_term_candidate", "long_term"}:
-            if confidence >= 0.6:
-                buckets["stable_preferences"].append(item)
-        elif confidence >= 0.25:
-            buckets["short_term_preferences"].append(item)
-    return {key: buckets[key] if key in allowed else [] for key in _BUCKETS}
-
-
-def _entry_terms(item: dict[str, Any]) -> list[str]:
-    return [
-        str(item.get(key) or "").casefold()
-        for key in ("dimension", "attribute", "value", "content")
-        if item.get(key)
-    ]
-
-
-def _legacy_score(item: dict[str, Any], request: str) -> float:
-    terms = _entry_terms(item)
-    relevance = 1.0 if any(term in request.casefold() for term in terms) else 0.75
-    scope_weight = 1.1 if (item.get("scope") or {}).get("type") == "contextual" else 1.0
-    return float(item.get("confidence") or 0.0) * relevance * scope_weight
-
-
-def _legacy_retrieve(agent: str, state: dict[str, Any]) -> list[dict[str, Any]]:
-    raw = [_preference(item) for item in state.get("raw_preferences") or ()]
-    pack = _legacy_resolve(raw, str(state.get("request") or ""), agent)
-    output: list[dict[str, Any]] = []
-    for layer in _BUCKETS:
-        ranked = sorted(
-            pack[layer],
-            key=lambda item: _legacy_score(item, str(state.get("request") or "")),
-            reverse=True,
-        )
-        for item in ranked[: _LAYER_CAPS[layer]]:
-            output.append({**item, "layer": layer})
-            if len(output) >= 8:
-                return output
-    return output
-
-
-class LegacyPreferenceRetriever:
-    """Eval-only adapter for the observed pre-fix preference read contract."""
-
-    def retrieve(self, agent: str, state: dict[str, Any]) -> list[dict[str, Any]]:
-        if agent not in _LEGACY_AGENT_BUCKETS:
-            return []
-        return _legacy_retrieve(agent, state)
-
-
-def _legacy_thread_update(previous: dict[str, Any], request: str) -> dict[str, Any]:
-    current = {
-        key: list(previous.get(key) or [])
-        for key in ("preferences", "constraints", "style_adjustments")
-    }
-    for bucket, entries in parse_thread_preferences(request).items():
-        for entry in entries:
-            key = (entry["attribute"], entry["value"])
-            current[bucket] = [
-                existing
-                for existing in current[bucket]
-                if (existing.get("attribute"), existing.get("value")) != key
-            ]
-            current[bucket].append(entry)
-        current[bucket] = current[bucket][-6:]
-    return current
 
 
 def _default_look_briefs() -> list[dict[str, Any]]:
@@ -258,7 +130,7 @@ def _thread_tokens(view: dict[str, Any]) -> list[str]:
     return tokens
 
 
-def _run_case(case: dict[str, Any], variant: str) -> tuple[list[str], list[str]]:
+def _run_case(case: dict[str, Any]) -> tuple[list[str], list[str]]:
     operation = case["operation"]
     if operation == "retrieve":
         state = {
@@ -266,35 +138,17 @@ def _run_case(case: dict[str, Any], variant: str) -> tuple[list[str], list[str]]
             "raw_preferences": [_preference(item) for item in case.get("raw_preferences") or ()],
             "thread_context": case.get("thread_context") or {},
         }
-        items = (
-            _legacy_retrieve(str(case.get("agent") or "stylist"), state)
-            if variant == "legacy"
-            else PreferenceRetriever(now=_NOW).retrieve(
-                str(case.get("agent") or "stylist"), state,
-            )
+        items = PreferenceRetriever(now=_NOW).retrieve(
+            str(case.get("agent") or "stylist"), state,
         )
         return _retrieve_tokens(items)
     if operation == "thread_update":
         previous = case.get("previous") or {}
-        view = (
-            _legacy_thread_update(previous, str(case.get("request") or ""))
-            if variant == "legacy"
-            else update_thread_preferences(
-                previous,
-                str(case.get("request") or ""),
-                now="2026-08-19T00:00:00+00:00",
-            )
+        view = update_thread_preferences(
+            previous, str(case.get("request") or ""), now="2026-08-19T00:00:00+00:00",
         )
         return _thread_tokens(view), []
     payload = _route_payload(case)
-    if variant == "legacy":
-        present = bool(payload["look_briefs"]) and payload["task_type"] in {
-            "outfit_recommend", "item_advice",
-        }
-        return [
-            "style_plan_present" if present else "style_plan_absent",
-            "warning_absent",
-        ], []
     route = LlmTaskRouter._validated_route(payload, str(case.get("request") or "通勤搭配"))
     warnings = route.extracted.get("semantic_metadata_warnings") or []
     return [
@@ -305,7 +159,7 @@ def _run_case(case: dict[str, Any], variant: str) -> tuple[list[str], list[str]]
     ], []
 
 
-def _variant_report(cases: list[dict[str, Any]], variant: str) -> dict[str, Any]:
+def _variant_report(cases: list[dict[str, Any]]) -> dict[str, Any]:
     results: list[dict[str, Any]] = []
     category_counts: Counter[str] = Counter()
     category_passes: Counter[str] = Counter()
@@ -316,7 +170,7 @@ def _variant_report(cases: list[dict[str, Any]], variant: str) -> dict[str, Any]
         expected = list(case["expected_tokens"])
         error = ""
         try:
-            actual, item_ids = _run_case(case, variant)
+            actual, item_ids = _run_case(case)
         except Exception as exc:  # pragma: no cover - reported as benchmark data
             actual, item_ids = [], []
             error = f"{type(exc).__name__}: {exc}"
@@ -389,41 +243,14 @@ def _variant_report(cases: list[dict[str, Any]], variant: str) -> dict[str, Any]
 
 def evaluate_context_adherence(cases_path: Path = DEFAULT_CASES) -> dict[str, Any]:
     cases = load_cases(cases_path)
-    legacy = _variant_report(cases, "legacy")
-    current = _variant_report(cases, "current")
-    legacy_by_id = {row["id"]: row for row in legacy["results"]}
-    current_by_id = {row["id"]: row for row in current["results"]}
-    improvements = [
-        case["id"] for case in cases
-        if not legacy_by_id[case["id"]]["passed"] and current_by_id[case["id"]]["passed"]
-    ]
-    regressions = [
-        case["id"] for case in cases
-        if legacy_by_id[case["id"]]["passed"] and not current_by_id[case["id"]]["passed"]
-    ]
+    current = _variant_report(cases)
     return {
-        "schema_version": "styleforge.context-adherence-report.v1",
+        "schema_version": "styleforge.context-adherence-report.v2",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "cases_path": str(cases_path.resolve()),
         "benchmark_scope": "deterministic pre-LLM context selection",
         "case_count": len(cases),
-        "variants": {"legacy": legacy, "current": current},
-        "comparison": {
-            "exact_match_delta": round(
-                current["metrics"]["exact_match_rate"]
-                - legacy["metrics"]["exact_match_rate"],
-                6,
-            ),
-            "improved_case_count": len(improvements),
-            "regressed_case_count": len(regressions),
-            "improvements": improvements,
-            "regressions": regressions,
-        },
-        "limitations": [
-            "This is a targeted regression benchmark, so its pass-rate delta is not an estimate of production quality uplift.",
-            "The legacy adapter freezes the observed pre-fix contracts; it is not a checkout of the entire historical application.",
-            "Final natural-language answer quality still requires a same-model system benchmark.",
-        ],
+        "current": current,
     }
 
 
@@ -441,9 +268,7 @@ def main() -> None:
     write_json_atomic(args.report, report)
     print(json.dumps({
         "case_count": report["case_count"],
-        "legacy": report["variants"]["legacy"]["metrics"],
-        "current": report["variants"]["current"]["metrics"],
-        "comparison": report["comparison"],
+        "current": report["current"]["metrics"],
         "report": str(args.report.resolve()),
     }, ensure_ascii=False, indent=2))
 

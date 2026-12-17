@@ -262,57 +262,19 @@ def test_validate_flexible_allows_stackable_types_but_not_non_stackable() -> Non
     assert any("重复核心槽位" in issue for issue in pants_and_skirt)
 
 
-def test_agent2_system_states_slot_uniqueness_only_for_flexible() -> None:
-    """The hard dressing rule lives at system level so the LLM follows it up
-    front, but only for flexible rebuilds — other task types keep the generic
-    system prompt (e.g. item advice may legitimately reference a bag + shoes)."""
-    from styleforge.llm.extension_prompts import build_extension_agent2_prompt
-    from styleforge.models.context import ContextPack, RequestContext, UserContext
+def test_slot_uniqueness_rule_is_specific_to_flexible_rebuilds() -> None:
+    from styleforge.llm.extension_prompts import completion_rule_for
 
-    context = ContextPack(
-        request_context=RequestContext(
-            original_request="请求",
-            task_type="outfit_modify",
-            route_reason="test",
-            route_confidence=1.0,
-        ),
-        user_context=UserContext(user_id="u"),
-    )
-
-    flexible = Agent1TaskOutput(
-        task_type=TaskType.OUTFIT_MODIFY,
-        intent_summary="整体调整",
-        facts={"adjustment_mode": "flexible"},
-        candidate_item_ids=[],
-    )
-    system, _ = build_extension_agent2_prompt(
-        request="年轻一点", context_pack=context, agent1_output=flexible
-    )
-    assert "硬性搭配约束" in system
-    assert "核心槽位" in system
-
-    local_modify = Agent1TaskOutput(
-        task_type=TaskType.OUTFIT_MODIFY,
-        intent_summary="只替换下装",
-        facts={"adjustment_mode": ""},
-        candidate_item_ids=[],
-    )
-    system, _ = build_extension_agent2_prompt(
-        request="换条裤子", context_pack=context, agent1_output=local_modify
-    )
-    assert "硬性搭配约束" not in system
-
-    # Non-outfit tasks must not inherit the outfit-scoped slot rule.
-    item_advice = Agent1TaskOutput(
-        task_type=TaskType.ITEM_ADVICE,
-        intent_summary="单品建议",
-        facts={},
-        candidate_item_ids=[],
-    )
-    system, _ = build_extension_agent2_prompt(
-        request="白衬衫怎么搭", context_pack=context, agent1_output=item_advice
-    )
-    assert "硬性搭配约束" not in system
+    for task, mode in (
+        (TaskType.OUTFIT_MODIFY, "flexible"),
+        (TaskType.OUTFIT_MODIFY, ""),
+        (TaskType.ITEM_ADVICE, ""),
+    ):
+        facts = Agent1TaskOutput(
+            task_type=task, intent_summary="调整搭配",
+            facts={"adjustment_mode": mode}, candidate_item_ids=[],
+        )
+        assert ("核心槽位" in completion_rule_for(facts)) == (mode == "flexible")
 
 
 def test_sanitize_prunes_duplicate_flexible_slots_and_types() -> None:

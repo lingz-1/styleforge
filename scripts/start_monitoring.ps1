@@ -35,10 +35,14 @@ function Assert-DockerAvailable {
 }
 
 function Invoke-MonitoringCompose([string[]]$ComposeArguments) {
+    $files = @("-f", $ComposePath)
+    if ($env:STYLEFORGE_MONITOR_TOKEN_FILE) {
+        $files += @("-f", (Join-Path $MonitoringRoot "compose.auth.yml"))
+    }
     if ($null -ne $ComposeExe) {
-        & $ComposeExe.Source --project-directory $MonitoringRoot -f $ComposePath @ComposeArguments
+        & $ComposeExe.Source --project-directory $MonitoringRoot @files @ComposeArguments
     } else {
-        & docker.exe compose --project-directory $MonitoringRoot -f $ComposePath @ComposeArguments
+        & docker.exe compose --project-directory $MonitoringRoot @files @ComposeArguments
     }
     if ($LASTEXITCODE -ne 0) {
         throw "docker compose failed: $($ComposeArguments -join ' ')"

@@ -1,4 +1,4 @@
-"""Task-specific result contracts emitted after the shared three-agent chain."""
+"""Task-specific result contracts emitted by the task workflow."""
 
 from __future__ import annotations
 

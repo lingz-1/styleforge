@@ -99,11 +99,10 @@ jobs:
             echo "::error title=Pytest failure::$message"
           fi
 
-      - name: Lightweight wardrobe quality benchmark
+      - name: Offline wardrobe capacity and B0 ownership checks
         run: >-
-          python -m evals.runners.evaluate_wardrobe_quality
-          --mode deterministic
-          --report .ci-tmp/wardrobe-quality-lightweight.json
+          python -m evals.runners.check_wardrobe_fixtures
+          --report .ci-tmp/wardrobe-fixtures.json
 
       - name: API health smoke
         shell: bash

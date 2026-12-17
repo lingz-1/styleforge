@@ -1,28 +1,17 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from evals.benchmark_v1.audit_fixture_capacity import audit
 from evals.benchmark_v1.fixture_capacity import audit_candidate_capacity
-from evals.benchmark_v1.pilot.frozen_inputs import load_inputs
+from tests.benchmark_fixtures import load_inputs
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _pilot_inputs():
-    manifest = json.loads(
-        (ROOT / "evals/benchmark_v1/pilot/pilot_manifest.json").read_text(encoding="utf-8")
-    )
-    artifacts = json.loads(
-        (ROOT / "evals/benchmark_v1/pilot/pilot_artifacts.json").read_text(encoding="utf-8")
-    )
-    return manifest, artifacts
-
-
 def test_i02_detects_insufficient_core_diversity() -> None:
-    manifest, artifacts = _pilot_inputs()
+    manifest, artifacts = load_inputs()
     case = next(row for row in manifest["cases"] if row["case_id"] == "PILOT-I02")
     snapshot_id = case["environment"]["closet_snapshot_id"]
     snapshot = next(
@@ -39,7 +28,7 @@ def test_i02_detects_insufficient_core_diversity() -> None:
 
 
 def test_pilot_capacity_report_is_reproducible_and_names_i02() -> None:
-    manifest, artifacts = _pilot_inputs()
+    manifest, artifacts = load_inputs()
 
     report = audit(manifest, artifacts)
 
@@ -49,7 +38,7 @@ def test_pilot_capacity_report_is_reproducible_and_names_i02() -> None:
 
 
 def test_intentionally_infeasible_case_is_not_a_fixture_defect() -> None:
-    manifest, artifacts = _pilot_inputs()
+    manifest, artifacts = load_inputs()
     case = next(row for row in manifest["cases"] if row["case_id"] == "PILOT-R04")
     snapshot_id = case["environment"]["closet_snapshot_id"]
     snapshot = next(
@@ -63,10 +52,10 @@ def test_intentionally_infeasible_case_is_not_a_fixture_defect() -> None:
     assert result.issues == ()
 
 
-def test_v1_1_overlay_fixes_fixture_contracts_without_mutating_v1_0() -> None:
-    base_manifest, _ = _pilot_inputs()
+def test_expanded_fixture_resolves_capacity_without_mutating_base() -> None:
+    base_manifest, _ = load_inputs()
 
-    manifest, artifacts = load_inputs(ROOT / "evals/benchmark_v1/pilot_v1_1")
+    manifest, artifacts = load_inputs(ROOT / "tests/fixtures/capacity/expanded")
     capacity = audit(manifest, artifacts)
 
     base_r01 = next(row for row in base_manifest["cases"] if row["case_id"] == "PILOT-R01")

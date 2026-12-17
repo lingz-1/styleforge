@@ -15,6 +15,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from styleforge.workflow.execution_trace import execution_trace
 from styleforge.agentic.context.grounding import (
     GroundingResolver,
 )
@@ -1910,7 +1911,7 @@ class MultiTaskWorkflow:
             "status": status,
             "context_pack": context_json,
             "result": result,
-            "trace": [],
+            "trace": execution_trace(outcomes),
             "diagnostics": diagnostics,
             "image_endpoint_template": "/items/{item_id}/image",
             "agents": {"harness": "styleforge_harness"},
@@ -2900,7 +2901,7 @@ class MultiTaskWorkflow:
             "status": status,
             "context_pack": context_json,
             "result": result,
-            "trace": [],
+            "trace": execution_trace([outcome]),
             "diagnostics": diagnostics,
             "image_endpoint_template": "/items/{item_id}/image",
             "agents": {"harness": "styleforge_harness"},
@@ -3086,7 +3087,7 @@ class MultiTaskWorkflow:
             "status": status,
             "context_pack": context_json,
             "result": result,
-            "trace": [],
+            "trace": execution_trace([outcome]),
             "diagnostics": diagnostics,
             "image_endpoint_template": "/items/{item_id}/image",
             "agents": {"harness": "styleforge_harness"},

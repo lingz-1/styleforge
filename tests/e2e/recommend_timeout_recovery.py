@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import time
 
 from playwright.sync_api import Route, sync_playwright
 
 
 submitted: dict[str, object] = {}
+pending_tasks: list[Route] = []
 task_finished = False
 EDGE_PATH = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
@@ -23,7 +23,6 @@ def json_response(route: Route, payload: dict[str, object], status: int = 200) -
 
 
 def handle_api(route: Route) -> None:
-    global task_finished
     request = route.request
     path = request.url.split("/api", 1)[-1]
     if path.startswith("/users/demo-user/chat-sessions") and request.method == "GET":
@@ -52,7 +51,7 @@ def handle_api(route: Route) -> None:
                             "message": "后台任务已完成并恢复显示",
                             "alternatives": [],
                         },
-                        "trace": [],
+                        "trace": [{"node": "outcome", "status": "completed", "group": 1}],
                         "diagnostics": {},
                     },
                 }
@@ -68,14 +67,10 @@ def handle_api(route: Route) -> None:
         )
         return
     if path.startswith("/tasks/execute"):
+        pending_tasks.append(route)
         submitted.update(request.post_data_json)
-        # Longer than VITE_TASK_TIMEOUT_MS used by this E2E server.
-        time.sleep(0.8)
-        task_finished = True
-        try:
-            json_response(route, {"status": "completed"})
-        except Exception:
-            pass
+        # Leave the intercepted POST pending until Axios cancels it. The session
+        # exposes the result only after the test observes the recovery state.
         return
     if path.startswith("/weather/now"):
         json_response(route, {"status": "unavailable"})
@@ -98,7 +93,12 @@ with sync_playwright() as playwright:
     page.get_by_text("连接已超时，但任务仍在后台执行，正在恢复结果").wait_for(
         timeout=5000
     )
+    assert submitted, "No task reached the API"
+    assert len(pending_tasks) == 1
+    pending_tasks.pop().abort("timedout")
+    task_finished = True
     page.get_by_text("后台任务已完成并恢复显示", exact=True).first.wait_for(timeout=7000)
+    page.get_by_text("任务结果", exact=True).first.wait_for(timeout=5000)
     assert submitted["max_results"] == 1, submitted
     assert page.locator(".chat-bubble.assistant.failed").count() == 0
     browser.close()

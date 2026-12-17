@@ -1,14 +1,8 @@
-# OpenAI-compatible proxy -> Gemini (Vertex AI via google-genai SDK).
-#
-# wardrowbe calls a plain OpenAI /chat/completions endpoint. The AQ API key only
-# works on Vertex AI (Agent Platform), whose native OpenAI-compatible endpoint
-# requires an OAuth token - not something wardrowbe can provide. So this small
-# FastAPI app translates OpenAI-format requests into google-genai Vertex calls.
-#
-# Usage:
-#   "D:/anaconda/envs/cc-python/python.exe" gemini_proxy.py
-#   -> listens on 0.0.0.0:5088
-# Then point wardrowbe's AI_BASE_URL at http://host.docker.internal:5088/v1
+"""Optional loopback OpenAI-compatible adapter for Gemini on Vertex AI.
+
+Set GEMINI_API_KEY and MY_PROJECT_ID before starting the script.
+The default base URL is http://127.0.0.1:5088/v1.
+"""
 
 import base64
 import io

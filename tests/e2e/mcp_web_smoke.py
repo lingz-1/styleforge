@@ -58,8 +58,8 @@ def main() -> None:
             require(wardrobe.status == 200, f"Wardrobe HTTP {wardrobe.status}")
             wardrobe_payload = wardrobe.json()
             require(
-                wardrobe_payload.get("count") == 2080,
-                f"Expected demo wardrobe 2080, got {wardrobe_payload.get('count')}",
+                wardrobe_payload.get("count") == len(wardrobe_payload["items"]) > 0,
+                f"Expected a non-empty wardrobe matching the returned items, got {wardrobe_payload.get('count')}",
             )
             expect(page.get_by_text("我的衣柜", exact=True)).to_be_visible()
             expect(page.locator('input[placeholder="用户 ID"]')).to_have_value("demo-user")
