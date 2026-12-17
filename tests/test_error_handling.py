@@ -8,7 +8,7 @@ import sys
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from styleforge.agentic.runtime.capability_registry import CapabilityRegistry, ToolCapability
+from styleforge.agentic.runtime.capability_registry import CapabilityRegistry, ToolAccess, ToolCapability
 from styleforge.agentic.runtime.tool_runtime import STATUS_ERROR, ToolRuntime
 from styleforge.common.errors import ErrorCode, error_code_for_status, error_payload
 
@@ -108,6 +108,7 @@ def test_tool_timeout_is_normalized_with_retry_metadata() -> None:
             description="test",
             input_model=Input,
             handler=timeout,
+            access=ToolAccess.LOCAL_READ,
         )
     )
     result = ToolRuntime(registry).execute(

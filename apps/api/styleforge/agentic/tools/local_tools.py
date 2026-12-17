@@ -31,6 +31,7 @@ from styleforge.agentic.observations import (
 )
 from styleforge.agentic.runtime.capability_registry import (
     CapabilityRegistry,
+    ToolAccess,
     ToolCapability,
 )
 from styleforge.agentic.runtime.tool_runtime import (
@@ -477,6 +478,7 @@ def register_local_tools(
             description="查看某套搭配的详情；outfit_id 不填或填 active 表示当前正在编辑的搭配",
             input_model=InspectOutfitInput,
             handler=h.inspect,
+            access=ToolAccess.LOCAL_READ,
             agents=frozenset({AGENT_STYLIST, AGENT_EXTENSION}),
         ),
         ToolCapability(
@@ -487,6 +489,7 @@ def register_local_tools(
             ),
             input_model=SearchWardrobeInput,
             handler=h.search_wardrobe,
+            access=ToolAccess.LOCAL_READ,
             agents=frozenset({AGENT_STYLIST, AGENT_EXTENSION}),
         ),
         ToolCapability(
@@ -495,6 +498,8 @@ def register_local_tools(
             input_model=SearchWebInput,
             handler=h.search_web,
             requires=frozenset({CAP_WEB_SEARCH}),
+            access=ToolAccess.EXTERNAL_READ,
+            egress_fields=("query",),
             agents=frozenset({AGENT_RESEARCH, AGENT_STYLIST, AGENT_EXTENSION}),
         ),
         ToolCapability(
@@ -503,6 +508,8 @@ def register_local_tools(
             input_model=GetWeatherInput,
             handler=h.get_weather,
             requires=frozenset({CAP_WEATHER}),
+            access=ToolAccess.EXTERNAL_READ,
+            egress_fields=("location", "date_expression"),
             agents=frozenset({AGENT_RESEARCH, AGENT_STYLIST}),
         ),
         ToolCapability(
@@ -511,6 +518,7 @@ def register_local_tools(
             input_model=SearchKnowledgeInput,
             handler=h.knowledge,
             requires=frozenset({CAP_KNOWLEDGE}),
+            access=ToolAccess.LOCAL_READ,
             agents=frozenset({AGENT_RESEARCH, AGENT_STYLIST, AGENT_EXTENSION}),
         ),
         ToolCapability(
@@ -519,6 +527,7 @@ def register_local_tools(
             input_model=LoadSkillInput,
             handler=h.load_skill,
             requires=frozenset({CAP_SKILLS}),
+            access=ToolAccess.LOCAL_READ,
             agents=frozenset({AGENT_RESEARCH, AGENT_STYLIST}),
         ),
         ToolCapability(
@@ -529,6 +538,7 @@ def register_local_tools(
             ),
             input_model=ModifyOutfitInput,
             handler=h.modify_outfit,
+            access=ToolAccess.LOCAL_STATE_WRITE,
             agents=frozenset({AGENT_STYLIST, AGENT_STYLIST_BATCH}),
             precondition=_working_draft_present,
         ),

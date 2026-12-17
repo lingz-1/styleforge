@@ -26,6 +26,7 @@ decision; the registry only decides what capabilities exist to call.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, Callable
 
 from pydantic import BaseModel
@@ -38,6 +39,22 @@ Precondition = Callable[[dict[str, Any]], str | None]
 
 # A handler receives the validated input model plus a ToolContext (H1a-3).
 Handler = Callable[..., Any]
+
+
+class ToolAccess(str, Enum):
+    """What a trusted tool implementation is allowed to touch.
+
+    This metadata is supplied by trusted code at registration; it is never
+    inferred from model output or user text. An omitted classification is
+    deliberately not treated as local: ``ToolRuntime`` rejects it until the
+    developer declares the narrowest access that the handler actually needs.
+    """
+
+    UNCLASSIFIED = "unclassified"
+    LOCAL_READ = "local_read"
+    LOCAL_STATE_WRITE = "local_state_write"
+    EXTERNAL_READ = "external_read"
+    EXTERNAL_WRITE = "external_write"
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +72,14 @@ class ToolCapability:
     agents: frozenset[str] = frozenset()
     # Temporary state precondition (Layer 3). None means always runnable.
     precondition: Precondition | None = None
+    # Trusted classification enforced before hooks or handler invocation.
+    # Missing classification and external writes without an approval boundary
+    # fail closed. Only bounded read-only remote lookups are executable today.
+    access: ToolAccess = ToolAccess.UNCLASSIFIED
+    # For EXTERNAL_READ: the only model-supplied fields allowed to cross the
+    # process boundary. Other validated fields stay local; unknown fields are
+    # rejected by the external input schemas.
+    egress_fields: tuple[str, ...] = ()
 
     @property
     def input_schema(self) -> dict[str, Any]:

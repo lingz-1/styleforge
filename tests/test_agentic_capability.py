@@ -22,6 +22,7 @@ from styleforge.agentic.hooks.manager import (
 )
 from styleforge.agentic.runtime.capability_registry import (
     CapabilityRegistry,
+    ToolAccess,
     ToolCapability,
 )
 from styleforge.agentic.runtime.tool_runtime import (
@@ -378,7 +379,13 @@ def test_execute_handler_error_normalized_never_raises() -> None:
         raise RuntimeError("boom")
 
     registry.register_tool(
-        ToolCapability(name="bad_tool", description="x", input_model=_In, handler=_boom)
+        ToolCapability(
+            name="bad_tool",
+            description="x",
+            input_model=_In,
+            handler=_boom,
+            access=ToolAccess.LOCAL_READ,
+        )
     )
     runtime = ToolRuntime(registry)
 

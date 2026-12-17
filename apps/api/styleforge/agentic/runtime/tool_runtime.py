@@ -1,6 +1,7 @@
 """ToolRuntime: execute a tool call through the harness gate chain (frozen §7).
 
-Chain: schema validate → PreToolUse hook → precondition (Layer 3) → handler →
+Chain: access policy + schema validate + egress prepare → PreToolUse hook →
+precondition (Layer 3) → handler → untrusted-result boundary for remote reads →
 PostToolUse / OnToolError → normalized ToolCallResult.
 
 The runtime centralizes tool invocation (pydantic
@@ -13,7 +14,7 @@ Layer-3 precondition, surfaced here as ``PRECONDITION_FAILED``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import logging
 from time import perf_counter
 from typing import Any
@@ -21,8 +22,11 @@ from typing import Any
 from pydantic import ValidationError
 
 from styleforge.agentic.hooks.manager import HookManager, ON_TOOL_ERROR, POST_TOOL_USE, PRE_TOOL_USE
-from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
-from styleforge.agentic.context.prompt_security import validate_outbound_tool_arguments
+from styleforge.agentic.runtime.capability_registry import CapabilityRegistry, ToolAccess
+from styleforge.agentic.context.prompt_security import (
+    prepare_outbound_tool_arguments,
+    wrap_untrusted_tool_observation,
+)
 from styleforge.common.errors import ErrorCode
 from styleforge.common.observability import observability
 
@@ -113,6 +117,17 @@ class ToolRuntime:
             )
 
         capability = self.registry.capability(name)
+        access_denial = self._access_denial(capability)
+        if access_denial is not None:
+            return observed(
+                self._fail(
+                    name,
+                    STATUS_ERROR,
+                    f"工具调用未被授权：{name}（{access_denial}）",
+                    error_code=ErrorCode.TOOL_NOT_AUTHORIZED,
+                )
+            )
+
         try:
             validated = capability.input_model.model_validate(arguments)
         except ValidationError as error:
@@ -125,20 +140,24 @@ class ToolRuntime:
                 )
             )
 
-        outbound_violation = validate_outbound_tool_arguments(name, validated)
-        if outbound_violation is not None:
-            return observed(
-                self._fail(
-                    name,
-                    STATUS_ERROR,
-                    "外部工具调用已被 Prompt Security 策略阻止",
-                    error_code=ErrorCode.PROMPT_INJECTION_BLOCKED,
-                )
+        prepared = validated
+        if capability.access is ToolAccess.EXTERNAL_READ:
+            prepared, outbound_violation = prepare_outbound_tool_arguments(
+                name, validated, fields=capability.egress_fields
             )
+            if outbound_violation is not None:
+                return observed(
+                    self._fail(
+                        name,
+                        STATUS_ERROR,
+                        "外部工具调用已被 Prompt Security 策略阻止",
+                        error_code=ErrorCode.PROMPT_INJECTION_BLOCKED,
+                    )
+                )
 
         # Hooks only receive arguments after schema and prompt-security checks;
         # rejected external payloads must not escape through telemetry hooks.
-        self.hooks.trigger(PRE_TOOL_USE, {"tool": name, "arguments": validated.model_dump()})
+        self.hooks.trigger(PRE_TOOL_USE, {"tool": name, "arguments": prepared.model_dump()})
 
         # Layer 3 — temporary execution conditions (never schema removal).
         precondition = self.registry.check_precondition(name, state)
@@ -161,7 +180,7 @@ class ToolRuntime:
             return observed(result)
 
         try:
-            outcome = capability.handler(validated, ToolContext(state))
+            outcome = capability.handler(prepared, ToolContext(state))
         except Exception as error:  # noqa: BLE001 — normalize every failure into a fact
             if isinstance(error, TimeoutError):
                 code = ErrorCode.TOOL_TIMEOUT
@@ -178,18 +197,23 @@ class ToolRuntime:
                 code.value,
                 type(error).__name__,
             )
-            return observed(
-                self._fail(
-                    name,
-                    STATUS_ERROR,
-                    f"工具执行失败（{name}）：{type(error).__name__}: {error}",
-                    error_code=code,
-                    retryable=retryable,
-                )
+            failure_observation = (
+                f"工具执行失败（{name}）：{type(error).__name__}: {error}"
             )
+            if capability.access is ToolAccess.EXTERNAL_READ:
+                failure_observation = wrap_untrusted_tool_observation(name, failure_observation)
+            failure = self._fail(
+                name,
+                STATUS_ERROR,
+                failure_observation,
+                error_code=code,
+                retryable=retryable,
+            )
+            return observed(failure)
 
         if not isinstance(outcome, ToolCallResult):
             outcome = ToolCallResult(observation=str(outcome))
+        outcome = self._protect_remote_outcome(capability.access, name, outcome)
         self.hooks.trigger(
             POST_TOOL_USE,
             {
@@ -202,6 +226,34 @@ class ToolRuntime:
             },
         )
         return observed(outcome)
+
+    @staticmethod
+    def _access_denial(capability: Any) -> str | None:
+        access = capability.access
+        if not isinstance(access, ToolAccess):
+            return "访问能力必须由 ToolAccess 显式声明"
+        if access is ToolAccess.UNCLASSIFIED:
+            return "工具未声明访问能力"
+        if access is ToolAccess.EXTERNAL_WRITE:
+            return "外部写入尚无人工确认边界，默认禁止"
+        if access is ToolAccess.EXTERNAL_READ:
+            if not capability.egress_fields:
+                return "外部读取未声明允许外发的字段"
+            unknown = set(capability.egress_fields) - set(capability.input_model.model_fields)
+            if unknown:
+                return "外发字段与工具输入契约不一致"
+        return None
+
+    @staticmethod
+    def _protect_remote_outcome(
+        access: ToolAccess, name: str, outcome: ToolCallResult
+    ) -> ToolCallResult:
+        if access is not ToolAccess.EXTERNAL_READ or not outcome.observation:
+            return outcome
+        return replace(
+            outcome,
+            observation=wrap_untrusted_tool_observation(name, outcome.observation),
+        )
 
     def _fail(
         self,

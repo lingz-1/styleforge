@@ -134,6 +134,23 @@ _SECRET_VALUE = re.compile(
     re.IGNORECASE,
 )
 
+# Structured outbound reads must not become an arbitrary data pipe. These are
+# deterministic checks for high-confidence identifiers, not an injection
+# classifier: they protect the egress boundary even when a novel paraphrase is
+# missed by ``_SIGNATURES`` above.
+_PRIVATE_OUTBOUND_VALUE = re.compile(
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z0-9.-])"
+    r"|(?<!\d)(?:\+?86[ -]?)?1[3-9]\d{9}(?!\d)"
+    r"|(?<!\d)(?:\d[ -]?){15,19}(?!\d)",
+)
+_URL_IN_QUERY = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_WEATHER_LOCATION = re.compile(
+    r"^[\u3400-\u9fffA-Za-z0-9][\u3400-\u9fffA-Za-z0-9 .·'’\-,，]{0,79}$"
+)
+_WEATHER_DATE = re.compile(
+    r"^(?:\d{4}-\d{2}-\d{2}|今天|明天|后天|大后天|昨晚|今晚|明晚|周末|这周末|本周末|下周)?$"
+)
+
 _EXTERNAL_TEXT_FIELDS: dict[str, tuple[str, ...]] = {
     "search_web": ("query",),
     "get_weather": ("location", "date_expression"),
@@ -193,7 +210,47 @@ def merge_security_reports(*reports: PromptSecurityReport) -> PromptSecurityRepo
 
 def _escape_boundary_tokens(text: str) -> str:
     # Prevent untrusted content from closing or opening our fixed data blocks.
-    return re.sub(r"<(/?STYLEFORGE_)", r"＜\1", str(text or ""), flags=re.IGNORECASE)
+    return re.sub(r"<(?=\s*/?\s*STYLEFORGE_)", "＜", str(text or ""), flags=re.IGNORECASE)
+
+
+def wrap_untrusted_tool_observation(source: str, observation: str) -> str:
+    """Keep the provenance of remote content distinct from trusted tool metadata.
+
+    The wrapper is not a sandbox. It is a stable data boundary for the model;
+    permissions remain enforced by ``ToolRuntime`` before the handler runs.
+    """
+    safe_source = re.sub(r"[^a-zA-Z0-9_.-]", "", str(source or ""))[:64] or "external"
+    body = _escape_boundary_tokens(str(observation or ""))
+    return (
+        f'<STYLEFORGE_TOOL_RESULT trust="untrusted" source="{safe_source}">\n'
+        f"{body}\n"
+        "</STYLEFORGE_TOOL_RESULT>"
+    )
+
+
+def clip_tool_observation_for_prompt(observation: str, max_chars: int) -> str:
+    """Clip only an observation's body, never the boundary that labels it.
+
+    ToolRuntime wraps remote content before it reaches prompt assembly. A plain
+    prefix slice can remove the closing boundary and make the following prompt
+    look like part of the untrusted block. Keep a well-formed wrapper intact
+    while spending the budget on its body; non-wrapped local observations use
+    the ordinary prefix budget.
+    """
+    text = str(observation or "")
+    if len(text) <= max_chars:
+        return text
+    opening = '<STYLEFORGE_TOOL_RESULT '
+    closing = "\n</STYLEFORGE_TOOL_RESULT>"
+    opening_end = text.find(">\n", len(opening))
+    if text.startswith(opening) and opening_end != -1 and text.endswith(closing):
+        prefix = text[: opening_end + 2]
+        available = max_chars - len(prefix) - len(closing)
+        if available >= 0:
+            body = text[len(prefix) : -len(closing)]
+            clipped = body[:available] if available == 0 else body[: available - 1] + "…"
+            return prefix + clipped + closing
+    return text[:max_chars]
 
 
 def secure_prompt_payload(
@@ -224,27 +281,61 @@ def secure_prompt_payload(
     return payload, report
 
 
-def validate_outbound_tool_arguments(name: str, arguments: Any) -> str | None:
-    """Block prompt/secret exfiltration through tools that leave the process."""
+def prepare_outbound_tool_arguments(
+    name: str,
+    arguments: Any,
+    *,
+    fields: tuple[str, ...] | None = None,
+) -> tuple[Any, str | None]:
+    """Validate and canonicalize only the fields that actually leave the process.
 
-    fields = _EXTERNAL_TEXT_FIELDS.get(name)
-    if not fields:
-        return None
+    Returns a sanitized copy for the handler and an optional policy error. The
+    returned error contains a field name, never the rejected value.
+    """
+    active_fields = fields if fields is not None else _EXTERNAL_TEXT_FIELDS.get(name, ())
+    if not active_fields:
+        return arguments, None
     if hasattr(arguments, "model_dump"):
         values = arguments.model_dump(mode="python")
     elif isinstance(arguments, dict):
-        values = arguments
+        values = dict(arguments)
     else:
-        return "外部工具参数格式不受信任"
-    for field in fields:
+        return None, "外部工具参数格式不受信任"
+    normalized: dict[str, str] = {}
+    for field in active_fields:
         text = str(values.get(field) or "")
-        # Product descriptions can legitimately arrive with a line break (for
-        # example "Product specification\n..."). Scanning their normalized
-        # content is more accurate than treating every multi-line query as an
-        # attack; embedded control characters still have no place in a query.
         if any(ord(char) < 32 and char not in "\n\r\t" for char in text):
-            return f"外部工具参数 {field} 含不受信任的控制字符"
-        report = scan_prompt_injection(text, source=f"tool:{name}.{field}")
+            return None, f"外部工具参数 {field} 含不受信任的控制字符"
+        # Whitespace is canonicalized before scanning and before the handler
+        # sees it, so a newline cannot manufacture a role-tagged line at the
+        # provider while benign multi-line notes remain usable as one query.
+        clean = re.sub(r"\s+", " ", _scan_surface(text)).strip()
+        if len(clean) > 200 or (name == "get_weather" and field == "location" and len(clean) > 80):
+            return None, f"外部工具参数 {field} 超出允许长度"
+        if _SECRET_VALUE.search(clean) or _PRIVATE_OUTBOUND_VALUE.search(clean):
+            return None, f"外部工具参数 {field} 含疑似凭据或隐私信息"
+        if name == "search_web" and field == "query" and _URL_IN_QUERY.search(clean):
+            return None, "外部工具参数 query 不允许携带网址"
+        if name == "get_weather" and field == "location" and not _WEATHER_LOCATION.fullmatch(clean):
+            return None, "外部工具参数 location 必须是地点名称"
+        if name == "get_weather" and field == "date_expression" and not _WEATHER_DATE.fullmatch(clean):
+            return None, "外部工具参数 date_expression 必须是受支持的日期表达"
+        report = scan_prompt_injection(clean, source=f"tool:{name}.{field}")
         if report.signal_count:
-            return f"外部工具参数 {field} 含疑似提示词注入或敏感信息请求"
-    return None
+            return None, f"外部工具参数 {field} 含疑似提示词注入或敏感信息请求"
+        normalized[field] = clean
+    if hasattr(arguments, "model_copy"):
+        return arguments.model_copy(update=normalized), None
+    return {**values, **normalized}, None
+
+
+def validate_outbound_tool_arguments(
+    name: str,
+    arguments: Any,
+    *,
+    fields: tuple[str, ...] | None = None,
+) -> str | None:
+    """Block prompt/secret exfiltration through tools that leave the process."""
+
+    _, error = prepare_outbound_tool_arguments(name, arguments, fields=fields)
+    return error

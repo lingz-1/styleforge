@@ -52,6 +52,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from styleforge.agentic.agentic_contract import ResearchEvidence
 from styleforge.agentic.context.assembler import PromptContext
+from styleforge.agentic.context.prompt_security import clip_tool_observation_for_prompt
 from styleforge.agentic.observations import MAX_OBSERVATION_CHARS, outfit_text
 from styleforge.llm.client import ToolDefinition
 from styleforge.core.categories import infer_slot
@@ -370,7 +371,9 @@ class PromptAssembler:
             lines.append("【最近工具观察】")
             for index, item in enumerate(context.tool_observations[-3:], 1):
                 tool = item.get("tool") or "?"
-                text = str(item.get("observation") or "")[: MAX_OBSERVATION_CHARS * 2]
+                text = clip_tool_observation_for_prompt(
+                    str(item.get("observation") or ""), MAX_OBSERVATION_CHARS * 2
+                )
                 lines.append(f"[{index}] {tool}：{text}")
         return "\n".join(lines)
 
@@ -476,7 +479,9 @@ def _format_raw_evidence(raw_evidence: list[dict[str, Any]]) -> str:
     for index, item in enumerate(raw_evidence, 1):
         source = item.get("source") or {}
         kind = source.get("kind") or ""
-        content = str(item.get("content") or "")[: MAX_OBSERVATION_CHARS * 2]
+        content = clip_tool_observation_for_prompt(
+            str(item.get("content") or ""), MAX_OBSERVATION_CHARS * 2
+        )
         lines.append(f"[{index}] {kind}：{content}")
     return "\n".join(lines)
 

@@ -12,7 +12,7 @@ import pytest
 
 from styleforge.agentic.agentic_contract import StylistDecision
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime
-from styleforge.agentic.runtime.capability_registry import CapabilityRegistry, ToolCapability
+from styleforge.agentic.runtime.capability_registry import CapabilityRegistry, ToolAccess, ToolCapability
 from styleforge.agentic.runtime.tool_runtime import STATUS_ERROR, ToolRuntime
 from styleforge.common.observability import (
     ObservabilityRegistry,
@@ -151,6 +151,7 @@ def test_tool_timeout_increments_retryable_tool_metrics() -> None:
             description="test",
             input_model=Input,
             handler=timeout,
+            access=ToolAccess.LOCAL_READ,
         )
     )
     observability.reset_for_tests()
