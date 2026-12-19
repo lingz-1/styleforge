@@ -153,7 +153,7 @@ def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
             db_dsn, "personal_item_embeddings"
         )
 
-    assert SCHEMA_VERSION == 18
+    assert SCHEMA_VERSION == 19
     assert {"chat_sessions", "chat_messages"}.issubset(tables)
     # The retired user_memories table is gone, replaced by the evidence + model pair.
     assert "user_memories" not in tables
@@ -202,6 +202,9 @@ def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
         "idx_catalog_vision_status",
     }.issubset(indexes)
     assert "input_fingerprint" in personal_embedding_columns
+    assert {"srcc_observations", "srcc_observation_uses", "srcc_outfit_versions"}.issubset(
+        tables
+    )
 
 
 def test_schema_v18_contains_durable_external_write_approval_tables(

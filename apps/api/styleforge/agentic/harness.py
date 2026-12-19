@@ -18,6 +18,11 @@ from styleforge.agentic.agentic_contract import StyleForgeState
 from styleforge.agentic.batch_recommendation import BatchRecommendationRunner
 from styleforge.agentic.context.evidence_store import EvidenceStore
 from styleforge.agentic.context.guard import ContextGuard
+from styleforge.agentic.context.state_projection import (
+    InMemoryObservationArchive,
+    StateContextProjector,
+    register_state_recovery_tool,
+)
 from styleforge.agentic.context.visibility import ContextVisibilityPolicy
 from styleforge.agentic.agents.extension.graph import build_extension_subgraph
 from styleforge.agentic.agents.research.graph import build_research_subgraph
@@ -61,10 +66,26 @@ class StyleForgeHarness:
         max_model_calls: int | None = None,
         max_elapsed_seconds: float | None = None,
         max_single_model_call_seconds: float | None = None,
+        # SRCC is opt-in. Defaults preserve the existing tool catalog, prompt
+        # rendering and LLM rolling compaction behavior.
+        state_aware_context: bool = False,
+        observation_archive: Any | None = None,
+        outfit_history: Any | None = None,
     ) -> None:
         self.registry = CapabilityRegistry()
         self.environment = environment
         register_local_tools(self.registry, environment, knowledge_retriever=knowledge_retriever)
+        self.state_projector: StateContextProjector | None = None
+        if state_aware_context:
+            self.state_projector = StateContextProjector(
+                archive=(
+                    observation_archive
+                    if observation_archive is not None
+                    else InMemoryObservationArchive()
+                ),
+                outfit_history=outfit_history,
+            )
+            register_state_recovery_tool(self.registry, self.state_projector)
         self.runtime = AgentRuntime(
             llm=llm,
             registry=self.registry,
@@ -74,6 +95,7 @@ class StyleForgeHarness:
             hooks=hooks,
             visibility=visibility,
             guard=guard,
+            state_projector=self.state_projector,
             agent_instruction_versions=agent_instruction_versions,
             memory_retriever=memory_retriever,
             max_model_calls=max_model_calls,
@@ -116,6 +138,11 @@ class StyleForgeHarness:
     def protocol_usage(self) -> dict[str, Any]:
         """Agent protocol failures observed during this harness invocation."""
         return self.runtime.protocol_usage
+
+    @property
+    def state_projection_usage(self) -> dict[str, Any]:
+        """Deterministic SRCC projection/recovery counters (opt-in)."""
+        return self.runtime.state_projection_usage
 
     def _prepare_state(self, state: StyleForgeState) -> dict[str, Any]:
         prepared = {**state, **task_spec_state(state.get("task_spec"))}

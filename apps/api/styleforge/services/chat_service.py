@@ -143,6 +143,43 @@ def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return {"current_outfit_id": "", "current_item_ids": []}
 
 
+def delivered_outfits_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return every outfit actually delivered by this assistant payload.
+
+    SRCC history versions only authoritative outputs, never hidden candidates
+    or rejected alternatives.  Duplicate IDs are collapsed deterministically.
+    """
+    task_type = str(payload.get("task_type") or "")
+    result = payload.get("result")
+    if not isinstance(result, dict):
+        return []
+    rows: list[Any] = []
+    if task_type == TaskType.OUTFIT_RECOMMEND.value:
+        structured = result.get("structured_result")
+        rows = (
+            structured.get("recommendations")
+            if isinstance(structured, dict) and structured.get("recommendations")
+            else result.get("recommendations")
+        )
+    elif task_type == TaskType.OUTFIT_MODIFY.value:
+        rows = result.get("alternatives")
+    else:
+        rows = result.get("sample_outfits")
+    if not isinstance(rows, list):
+        return []
+    outfits: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        outfit_id = str(row.get("outfit_id") or "").strip()
+        if not outfit_id or outfit_id in seen:
+            continue
+        seen.add(outfit_id)
+        outfits.append(row)
+    return outfits
+
+
 def assistant_summary(payload: dict[str, Any]) -> str:
     """Short bubble text for an assistant message."""
     result = payload.get("result")

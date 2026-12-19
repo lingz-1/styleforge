@@ -125,11 +125,13 @@ from styleforge.agentic.context.thread_preferences import update_thread_preferen
 from styleforge.services.chat_service import (
     assistant_summary,
     cache_session_outfit,
+    delivered_outfits_from_payload,
     get_session_outfit_context,
     outfit_context_from_payload,
     OUTFIT_BINDINGS_RESET_KEY,
     trim_message_payload,
 )
+from styleforge.repositories.srcc_repository import PostgresSRCCStore
 from styleforge.services.dialogue_policy import (
     is_regenerate_outfit_request,
     reset_outfit_bindings,
@@ -704,6 +706,7 @@ def get_multi_task_workflow() -> MultiTaskWorkflow:
         image_root=settings.image_root,
         artifact_root=settings.artifact_root,
         agent_model_call_limit=settings.agent_model_call_limit,
+        state_aware_context=settings.state_aware_context,
         agent_time_budget_seconds=settings.agent_time_budget_seconds,
         agent_model_call_timeout_seconds=settings.agent_model_call_timeout_seconds,
     )
@@ -1337,6 +1340,28 @@ def _append_chat_success(
                 ),
             ),
         )
+        if settings.state_aware_context:
+            srcc_store = PostgresSRCCStore(settings.database_dsn)
+            task_type = str(payload.get("task_type") or "")
+            for delivered in delivered_outfits_from_payload(payload):
+                try:
+                    srcc_store.record_outfit_version(
+                        user_id=request.user_id,
+                        session_id=request.session_id,
+                        outfit_id=str(delivered["outfit_id"]),
+                        snapshot=delivered,
+                        task_type=task_type,
+                        request=request.request,
+                        source_run_id=str(payload.get("run_id") or ""),
+                    )
+                except Exception as error:
+                    # Version history is recoverable auxiliary state.  A
+                    # history-store outage must not turn an already produced
+                    # user response into an API failure or double-delivery.
+                    logger.warning(
+                        "srcc.outfit_version_record_failed error_type=%s",
+                        type(error).__name__,
+                    )
         message_id = append_message(
             connection,
             session_id=request.session_id,

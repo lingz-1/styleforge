@@ -321,6 +321,62 @@ class RollingContextCompactor:
             revision=rolling.revision,
         )
 
+    def assess_summary_benefit(
+        self,
+        bundle: PromptBundle,
+        *,
+        agent: str,
+        state: dict[str, Any],
+        runtime_budget: int,
+        min_net_saving_chars: int = 512,
+        call_overhead_chars: int = 1_200,
+    ) -> tuple[bool, int, str]:
+        """Estimate whether an LLM summary is worth its cost *before* calling.
+
+        This is a deterministic, conservative planning guard over the same
+        sections that :meth:`compact_if_needed` would summarize.  The estimate
+        charges the largest summary the request can fit plus a fixed character
+        equivalent per summary call.  It never fabricates a summary and never
+        changes the cached rolling state.
+        """
+        if runtime_budget <= 0 or len(bundle.runtime_context) <= runtime_budget:
+            return False, 0, "within_budget"
+        sections = _parse_sections(bundle.runtime_context)
+        core = [section for section in sections if section.priority == _TIER_CORE]
+        compactable = [section for section in sections if section.priority != _TIER_CORE]
+        key = self._cache_key(bundle, agent, state)
+        previous = self._summaries.get(key) if key is not None else None
+        if previous is not None:
+            compactable = [section for section in compactable if section.label != SUMMARY_LABEL]
+        if not compactable:
+            return False, 0, "no_compactable_sections"
+        core_chars = sum(len(section.text) for section in core)
+        core_chars += 2 * max(0, len(core) - 1)
+        available = runtime_budget - core_chars
+        if available < 700:
+            return False, 0, "insufficient_room_after_core"
+        recent_budget = min(self.max_recent_chars, int(available * self.recent_budget_ratio))
+        selected_recent, old_sections = self._split_recent(compactable, recent_budget)
+        if not old_sections:
+            return False, 0, "no_older_sections_to_summarize"
+        recent_len = self._recent_block_len(selected_recent)
+        summary_budget = min(self.max_summary_chars, available - recent_len - 3)
+        if summary_budget < 240:
+            return False, 0, "insufficient_room_for_summary"
+        units = self._source_units(old_sections)
+        chunks = self._chunk_units(units)
+        if not chunks or len(chunks) > self.max_summary_calls:
+            return False, 0, "summary_input_too_large_or_empty"
+        removed_chars = sum(
+            len(section.text) + len(section.label) + 3 for section in old_sections
+        )
+        estimated_net = removed_chars - summary_budget - len(chunks) * max(
+            0, int(call_overhead_chars)
+        )
+        if estimated_net < max(0, int(min_net_saving_chars)):
+            return False, estimated_net, "low_estimated_net_benefit"
+        return True, estimated_net, "positive_estimated_net_benefit"
+
     def clear(self) -> None:
         """Drop in-memory rolling summaries (primarily for tests)."""
 

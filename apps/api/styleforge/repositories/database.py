@@ -22,7 +22,7 @@ from styleforge.common.observability import observability
 
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 
 class SqliteLikeRow(dict):
@@ -649,6 +649,60 @@ ON external_write_approval_events (approval_id, event_id);
 
 CREATE INDEX IF NOT EXISTS idx_external_write_approval_events_run
 ON external_write_approval_events (run_id, event_id);
+
+-- SRCC authoritative recovery archive.  Full observation bodies are stored
+-- outside model state and reach the prompt only as bounded, untrusted data.
+CREATE TABLE IF NOT EXISTS srcc_observations (
+    observation_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL DEFAULT '',
+    session_id TEXT NOT NULL DEFAULT '',
+    run_id TEXT NOT NULL CHECK (run_id <> ''),
+    agent TEXT NOT NULL CHECK (agent <> ''),
+    tool TEXT NOT NULL CHECK (tool <> ''),
+    status TEXT NOT NULL DEFAULT 'ok',
+    error_code TEXT NOT NULL DEFAULT '',
+    retryable BOOLEAN NOT NULL DEFAULT FALSE,
+    observation TEXT NOT NULL,
+    content_hash TEXT NOT NULL CHECK (content_hash ~ '^[0-9a-f]{64}$'),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_srcc_observations_session_agent
+ON srcc_observations (user_id, session_id, agent, created_at DESC);
+
+-- A run can visit several agents/tasks and redisplay the same archived ref.
+-- This use index gives history queries their task provenance without copying
+-- observation text or pretending the tool observation is a user preference.
+CREATE TABLE IF NOT EXISTS srcc_observation_uses (
+    run_id TEXT NOT NULL,
+    observation_id TEXT NOT NULL REFERENCES srcc_observations(observation_id) ON DELETE CASCADE,
+    task_type TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (run_id, observation_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_srcc_observation_uses_ref
+ON srcc_observation_uses (observation_id, run_id);
+
+-- Versioned, verbatim delivered outfits.  A repeated identical delivery is
+-- idempotent; a genuinely changed snapshot gets a new monotonically increasing
+-- version within one user's chat session.
+CREATE TABLE IF NOT EXISTS srcc_outfit_versions (
+    user_id TEXT NOT NULL DEFAULT '',
+    session_id TEXT NOT NULL DEFAULT '',
+    outfit_id TEXT NOT NULL CHECK (outfit_id <> ''),
+    version INTEGER NOT NULL CHECK (version > 0),
+    source_run_id TEXT NOT NULL DEFAULT '',
+    task_type TEXT NOT NULL DEFAULT '',
+    request TEXT NOT NULL DEFAULT '',
+    snapshot_json TEXT NOT NULL,
+    content_hash TEXT NOT NULL CHECK (content_hash ~ '^[0-9a-f]{64}$'),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, session_id, outfit_id, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_srcc_outfit_versions_session
+ON srcc_outfit_versions (user_id, session_id, created_at DESC);
 """
 
 

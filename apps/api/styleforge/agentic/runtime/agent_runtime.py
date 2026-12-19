@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from contextlib import contextmanager
 from contextvars import ContextVar
+import logging
 from typing import Any, Callable, Iterator, Type
 
 from pydantic import BaseModel, ValidationError
@@ -45,6 +46,8 @@ from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
 from styleforge.agentic.runtime.external_write_approval import ExternalWriteApprovalGateProtocol
 from styleforge.agentic.runtime.tool_runtime import ToolRuntime
 from styleforge.common.errors import ErrorCode
+
+logger = logging.getLogger(__name__)
 from styleforge.common.observability import observability
 from styleforge.llm.client import (
     LlmUnavailable,
@@ -191,6 +194,7 @@ class AgentRuntime:
         visibility: ContextVisibilityPolicy | None = None,
         guard: ContextGuard | None = None,
         context_compactor: RollingContextCompactor | None = None,
+        state_projector: Any | None = None,
         agent_instruction_versions: dict[str, str] | None = None,
         memory_retriever: Any | None = None,
         max_model_calls: int | None = None,
@@ -256,6 +260,9 @@ class AgentRuntime:
         )
         self.guard = guard or ContextGuard()
         self.context_compactor = context_compactor or RollingContextCompactor()
+        # Opt-in SRCC group D. None preserves the existing recent-observations
+        # prompt and rolling-compaction behavior.
+        self.state_projector = state_projector
         self.tool_runtime = ToolRuntime(
             registry,
             hooks,
@@ -421,6 +428,13 @@ class AgentRuntime:
             "summary_calls": self.context_compaction_summary_calls,
         }
 
+    @property
+    def state_projection_usage(self) -> dict[str, Any]:
+        """Request-local deterministic projection/recovery counters."""
+        if self.state_projector is None:
+            return {"enabled": False}
+        return self.state_projector.usage()
+
     def _maybe_compact_context(
         self,
         agent: str,
@@ -435,10 +449,31 @@ class AgentRuntime:
         compactor fallback returns the original bundle so ``guard.check`` can
         apply its deterministic hard-budget safety net.
         """
-
         runtime_budget = guard.runtime_budget(bundle)
         if runtime_budget <= 0 or len(bundle.runtime_context) <= runtime_budget:
             return bundle
+        if self.state_projector is not None:
+            # SRCC first relies on deterministic state projection.  Only when
+            # the projected prompt is still over budget AND a pre-call estimate
+            # predicts a meaningful net character saving do we spend a model
+            # call on a rolling summary.  If the estimate is unavailable or
+            # negative, leave the hard safety net to ContextGuard.
+            assess = getattr(self.context_compactor, "assess_summary_benefit", None)
+            if not callable(assess):
+                return bundle
+            worth_it, _estimated_net, reason = assess(
+                bundle,
+                agent=agent,
+                state=state,
+                runtime_budget=runtime_budget,
+            )
+            if not worth_it:
+                logger.debug(
+                    "SRCC summary skipped agent=%s reason=%s",
+                    agent,
+                    reason,
+                )
+                return bundle
         summary_calls = self.context_compactor.max_summary_calls
         allow_model_call = self.can_afford_calls(
             summary_calls + 1,
@@ -709,6 +744,8 @@ class AgentRuntime:
     ) -> PromptBundle:
         """Assemble the prompt for one agent (frozen #15) — no guard applied."""
         context = self.assembler.assemble(agent, state)
+        if self.state_projector is not None:
+            context = self.state_projector.project(agent, state, context)
         if tools is None:
             tools = self.registry.runtime_available(agent, self.runtime_capabilities)
         return self.prompt_assembler.build(agent, context, tools, output_schema=output_schema)

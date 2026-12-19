@@ -64,6 +64,7 @@ from styleforge.orchestration.semantic_constraints import (
 )
 from styleforge.repositories.database import database_session, initialize_database
 from styleforge.repositories.run_repository import finish_run, save_candidates, start_run
+from styleforge.repositories.srcc_repository import PostgresSRCCStore
 from styleforge.repositories.task_run_repository import (
     fail_task_run,
     finish_task_run,
@@ -917,6 +918,7 @@ class MultiTaskWorkflow:
         agent_model_call_limit: int = 9,
         agent_time_budget_seconds: float = 45.0,
         agent_model_call_timeout_seconds: float = 15.0,
+        state_aware_context: bool = False,
     ) -> None:
         self.database_path = database_path
         self.knowledge_root = knowledge_root.resolve()
@@ -936,6 +938,7 @@ class MultiTaskWorkflow:
             0.1,
             float(agent_model_call_timeout_seconds),
         )
+        self.state_aware_context = bool(state_aware_context)
         self._memory_futures: set[Future[Any]] = set()
         self._memory_futures_lock = Lock()
         self.context_builder = ContextPackBuilder(self.database_path)
@@ -1384,12 +1387,20 @@ class MultiTaskWorkflow:
         if single_model_call_timeout is not None and single_model_call_timeout > 0:
             call_timeout = min(call_timeout, float(single_model_call_timeout))
             budgeted = True
+        srcc_store = (
+            PostgresSRCCStore(self.database_path)
+            if self.state_aware_context
+            else None
+        )
         return StyleForgeHarness(
             llm=self.llm_client,
             environment=environment,
             runtime_capabilities=self._runtime_capabilities(),
             knowledge_retriever=self.knowledge_retriever,
             target_candidates=target_candidates,
+            state_aware_context=self.state_aware_context,
+            observation_archive=srcc_store,
+            outfit_history=srcc_store,
             # H3a-4: layered Top-K recall over ``raw_preferences`` (recommend +
             # modify share one retriever; the Thread layer stays in
             # thread_context, two chains never promote into each other).
@@ -1489,10 +1500,41 @@ class MultiTaskWorkflow:
                 if isinstance(outcome.get("_protocol_usage"), dict)
             ]
         )
+        state_projection_usage: dict[str, Any] = {"enabled": False}
+        projection_rows = [
+            usage
+            for outcome in outcome_list
+            for usage in [outcome.get("_state_projection_usage")]
+            if isinstance(usage, dict) and usage.get("enabled")
+        ]
+        if projection_rows:
+            state_projection_usage = {"enabled": True, "runs": len(projection_rows)}
+            for key in (
+                "projection_calls",
+                "input_observations",
+                "archived_observations",
+                "masked_observations",
+                "kept_raw_latest",
+                "kept_raw_dependency",
+                "kept_raw_unresolved_failure",
+                "kept_raw_protocol",
+                "duplicate_observations",
+                "input_chars",
+                "projected_chars",
+                "recovered_calls",
+                "recovered_chars",
+                "outfit_version_reads",
+                "history_searches",
+                "archive_errors",
+            ):
+                state_projection_usage[key] = sum(
+                    int(row.get(key) or 0) for row in projection_rows
+                )
         return {
             "llm": llm_usage,
             "agent_tools": tool_usage,
             "agent_protocol": protocol_usage,
+            "state_projection": state_projection_usage,
             "master_plans": [
                 dict(outcome["master_plan"])
                 for outcome in outcome_list
@@ -1813,6 +1855,8 @@ class MultiTaskWorkflow:
                     )
                     modify_state = {
                             "run_id": run_id,
+                            "user_id": task_input.user_id,
+                            "session_id": task_input.session_id or "",
                             "request": semantic_request,
                             "task_type": TaskType.OUTFIT_MODIFY.value,
                             "task_spec": active_task_spec or route.extracted.get("task_spec"),
@@ -1867,6 +1911,7 @@ class MultiTaskWorkflow:
                     outcome["_llm_usage"] = harness.llm_usage
                     outcome["_tool_usage"] = harness.tool_usage
                     outcome["_protocol_usage"] = harness.protocol_usage
+                    outcome["_state_projection_usage"] = harness.state_projection_usage
                     usage_entries.append(harness.llm_usage)
                     outcomes.append(outcome)
             diagnostics = self._task_diagnostics(outcomes)
@@ -2706,6 +2751,8 @@ class MultiTaskWorkflow:
                 )
             recommend_state = {
                     "run_id": run_id,
+                    "user_id": task_input.user_id,
+                    "session_id": task_input.session_id or "",
                     "request": semantic_request,
                     "task_type": TaskType.OUTFIT_RECOMMEND.value,
                     "task_spec": active_task_spec or route.extracted.get("task_spec"),
@@ -2824,6 +2871,7 @@ class MultiTaskWorkflow:
             outcome["_llm_usage"] = foreground_usage
             outcome["_tool_usage"] = harness.tool_usage
             outcome["_protocol_usage"] = harness.protocol_usage
+            outcome["_state_projection_usage"] = harness.state_projection_usage
             # H3a: expose the layered preference view the Stylist actually
             # saw so the front end renders the bounded context (环境定位
             # + 分层偏好 + 对话上下文) instead of the full profile dump.
@@ -3008,6 +3056,8 @@ class MultiTaskWorkflow:
                 outcome = harness.invoke_master(
                     {
                         "run_id": run_id,
+                        "user_id": task_input.user_id,
+                        "session_id": task_input.session_id or "",
                         "request": semantic_request,
                         "task_type": route.task_type.value,
                         "task_spec": route.extracted.get("task_spec"),
@@ -3048,6 +3098,7 @@ class MultiTaskWorkflow:
             outcome["_llm_usage"] = harness.llm_usage
             outcome["_tool_usage"] = harness.tool_usage
             outcome["_protocol_usage"] = harness.protocol_usage
+            outcome["_state_projection_usage"] = harness.state_projection_usage
             diagnostics = self._task_diagnostics(outcome)
             compatibility_retrieval = dict(
                 (extension_facts.get("facts") or {}).get("compatibility_evidence")

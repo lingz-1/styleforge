@@ -58,10 +58,12 @@ class ToolContext:
     in the handler closure, never in the serializable state.
     """
 
-    __slots__ = ("_state",)
+    __slots__ = ("_state", "agent")
 
-    def __init__(self, state: dict[str, Any]) -> None:
+    def __init__(self, state: dict[str, Any], *, agent: str | None = None) -> None:
         self._state = state
+        # Trusted runtime identity, never a model-supplied tool argument.
+        self.agent = agent
 
     def get(self, key: str, default: Any = None) -> Any:
         return self._state.get(key, default)
@@ -229,7 +231,7 @@ class ToolRuntime:
             return observed(result)
 
         try:
-            outcome = capability.handler(prepared, ToolContext(state))
+            outcome = capability.handler(prepared, ToolContext(state, agent=agent))
         except Exception as error:  # noqa: BLE001 — normalize every failure into a fact
             if isinstance(error, TimeoutError):
                 code = ErrorCode.TOOL_TIMEOUT

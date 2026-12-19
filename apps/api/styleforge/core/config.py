@@ -104,6 +104,9 @@ class Settings:
     agent_model_call_limit: int = 9
     agent_time_budget_seconds: float = 45.0
     agent_model_call_timeout_seconds: float = 15.0
+    # SRCC is explicit opt-in. Default off preserves the current prompt, tool
+    # catalog and rolling-compaction behavior.
+    state_aware_context: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -295,5 +298,8 @@ class Settings:
             agent_model_call_timeout_seconds=max(
                 0.1,
                 agent_model_call_timeout_seconds,
+            ),
+            state_aware_context=_optional_bool(
+                os.getenv("STYLEFORGE_STATE_AWARE_CONTEXT"), default=False
             ),
         )

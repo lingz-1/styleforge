@@ -72,6 +72,11 @@ class PromptContext:
     # last gate feedback it must replan on (frozen #9, gate loop).
     tool_observations: list[dict[str, Any]] = field(default_factory=list)
     gate_feedback: str | None = None
+    # Opt-in SRCC group D: a deterministic projection of authoritative state
+    # and a complete (masked + latest raw) observation view. Defaults keep the
+    # existing rolling recent-observation behavior byte-for-byte.
+    state_projection_summary: str = ""
+    state_aware_observations: bool = False
 
 
 class ContextAssembler:
