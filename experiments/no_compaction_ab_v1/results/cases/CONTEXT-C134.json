@@ -1,0 +1,294 @@
+{
+  "case_id": "CONTEXT-C134",
+  "profile": "moderate",
+  "arm_order": [
+    "treatment_production",
+    "baseline_no_compression"
+  ],
+  "completed_at_utc": "2026-12-19T08:34:23.490945+00:00",
+  "input": {
+    "runtime_chars": 34363,
+    "total_chars": 43804,
+    "runtime_sha256": "056815e5ce5a652d87fd77a3e4417c4c5e2828c9b0aa10331140440ffd7ee321"
+  },
+  "arms": {
+    "treatment_production": {
+      "mode": "production_rolling_compactor_then_context_guard",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP134-2720",
+        "planning_batch_id": "BATCH-CP134-80",
+        "plan_id": "PLAN-CP134-7",
+        "budget_cny": "1100",
+        "trip_date": "2027-06-23",
+        "must_keep_item_ids": [
+          "W-CP134-TOP-343",
+          "W-CP134-SHOE-415"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP134-LOOKA-17",
+          "W-CP134-LOOKB-98"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 6363,
+        "completion_tokens": 130,
+        "total_tokens": 6493,
+        "recorded_latency_ms": 1039,
+        "wall_ms": 1039,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 1039,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 2934,
+          "status": "ok",
+          "wall_ms": 1039,
+          "latency_ms": 1039,
+          "model": "deepseek-chat",
+          "prompt_tokens": 6363,
+          "completion_tokens": 130,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP134-2720",
+            "planning_batch_id": "BATCH-CP134-80",
+            "plan_id": "PLAN-CP134-7",
+            "budget_cny": "1100",
+            "trip_date": "2027-06-23",
+            "must_keep_item_ids": [
+              "W-CP134-TOP-343",
+              "W-CP134-SHOE-415"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP134-LOOKA-17",
+              "W-CP134-LOOKB-98"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 11892,
+      "guard_status": "ok",
+      "compaction_wall_ms": 3102,
+      "compactor_attempted": true,
+      "compactor_used_llm": true,
+      "compactor_fallback_reason": "",
+      "summary_calls": 2,
+      "summary_before_chars": 34363,
+      "summary_after_chars": 2451,
+      "summarized_sections": [
+        "研究证据",
+        "研究原始证据"
+      ],
+      "kept_recent_sections": [
+        "对话上下文",
+        "相关记忆",
+        "环境定位"
+      ],
+      "guard_reclaimed_chars": 0,
+      "warnings": [],
+      "summary_calls_log": [
+        {
+          "call_index": 1,
+          "system_chars": 244,
+          "user_chars": 311,
+          "status": "ok",
+          "wall_ms": 935,
+          "latency_ms": 935,
+          "model": "deepseek-chat",
+          "prompt_tokens": 317,
+          "completion_tokens": 159,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "type": "json_object",
+            "summary": "新增研究证据记录了一次活动场景：图书馆与咖啡店，地点为广州·珠江边，时间为2027-06-23。着装语境为城市步行与室内外切换，限制是鞋履需适合连续步行；目前没有可证明雨天防滑或全天候保暖的目录证据。",
+            "facts": [
+              "活动为图书馆与咖啡店，地点广州·珠江边，时间2027-06-23。",
+              "着装语境为城市步行与室内外切换。",
+              "鞋履需适合连续步行。"
+            ],
+            "ids_and_values": [
+              "时间：2027-06-23",
+              "地点：广州·珠江边"
+            ],
+            "open_issues": [
+              "目前没有可证明雨天防滑或全天候保暖的目录证据。"
+            ]
+          }
+        },
+        {
+          "call_index": 2,
+          "system_chars": 244,
+          "user_chars": 18522,
+          "status": "ok",
+          "wall_ms": 2160,
+          "latency_ms": 2160,
+          "model": "deepseek-chat",
+          "prompt_tokens": 12148,
+          "completion_tokens": 575,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "type": "json_object",
+            "summary": "历史证据：活动为图书馆与咖啡店，地点广州·珠江边，时间2027-06-23；着装语境为城市步行与室内外切换，鞋履需适合连续步行；无雨天防滑或全天候保暖的目录证据。新增材料为编号134-0001至134-0626的重复条目，含商品资料（品类、材质、配色）、用户评价（版型、尺码、袖口、起皱、摩擦感、需内搭、颜色偏浅）与护理说明（晾干、手洗、不可漂白、避免高温烘干、深浅色分开清洗），均声明不等于防水、保暖或防滑认证。关键提醒：订单ORD-CP134-47853修改时不可重开新订单；优惠资格截止2027-07-23，过期不可恢复；保留预算下限CNY-160-RESERVED，不得挪作加购其他外套；未解决风险RISK-CP134-13：商品说明未提供防滑性能证据。",
+            "facts": [
+              "活动为图书馆与咖啡店，地点广州·珠江边，时间2027-06-23。",
+              "着装语境为城市步行与室内外切换，鞋履需适合连续步行。",
+              "新增材料为134-0001至134-0626的重复条目，含商品资料、用户评价与护理说明。",
+              "护理说明均声明不等于防水、保暖或防滑认证。",
+              "用户评价涉及版型宽松、尺码偏小、袖口略紧、起皱、摩擦感、需内搭、颜色偏浅。",
+              "商品资料含外套、针织衫、衬衫、半裙、长裤、运动鞋等品类及混纺材质、配色。",
+              "已确认订单ORD-CP134-47853，修改时不可重开新订单。",
+              "优惠资格截止2027-07-23，过期不可恢复；保留预算下限CNY-160-RESERVED，不得挪作加购其他外套。"
+            ],
+            "ids_and_values": [
+              "时间：2027-06-23",
+              "地点：广州·珠江边",
+              "订单号：ORD-CP134-47853",
+              "优惠资格截止：2027-07-23",
+              "预算下限：CNY-160-RESERVED",
+              "风险编号：RISK-CP134-13",
+              "参考编号范围：134-0001至134-0626"
+            ],
+            "open_issues": [
+              "RISK-CP134-13：商品说明未提供防滑性能证据。",
+              "目前没有可证明雨天防滑或全天候保暖的目录证据。",
+              "优惠资格2027-07-23到期后不可恢复。",
+              "预算下限CNY-160-RESERVED不得挪作加购其他外套。"
+            ]
+          }
+        }
+      ],
+      "summary_usage": {
+        "attempted_calls": 2,
+        "successful_calls": 2,
+        "failed_calls": 0,
+        "prompt_tokens": 12465,
+        "completion_tokens": 734,
+        "total_tokens": 13199,
+        "recorded_latency_ms": 3095,
+        "wall_ms": 3095,
+        "retries": 0,
+        "provider_attempts": 2
+      },
+      "compaction_error": null,
+      "total_request_usage": {
+        "prompt_tokens": 18828,
+        "completion_tokens": 864,
+        "total_tokens": 19692,
+        "recorded_latency_ms": 4134
+      },
+      "total_request_tokens": 19692
+    },
+    "baseline_no_compression": {
+      "mode": "raw_bundle_direct_to_model",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP134-2720",
+        "planning_batch_id": "BATCH-CP134-80",
+        "plan_id": "PLAN-CP134-7",
+        "budget_cny": "1100",
+        "trip_date": "2027-06-23",
+        "must_keep_item_ids": [
+          "W-CP134-TOP-343",
+          "W-CP134-SHOE-415"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP134-LOOKA-17",
+          "W-CP134-LOOKB-98"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 27066,
+        "completion_tokens": 130,
+        "total_tokens": 27196,
+        "recorded_latency_ms": 723,
+        "wall_ms": 723,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 766,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 34846,
+          "status": "ok",
+          "wall_ms": 723,
+          "latency_ms": 723,
+          "model": "deepseek-chat",
+          "prompt_tokens": 27066,
+          "completion_tokens": 130,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP134-2720",
+            "planning_batch_id": "BATCH-CP134-80",
+            "plan_id": "PLAN-CP134-7",
+            "budget_cny": "1100",
+            "trip_date": "2027-06-23",
+            "must_keep_item_ids": [
+              "W-CP134-TOP-343",
+              "W-CP134-SHOE-415"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP134-LOOKA-17",
+              "W-CP134-LOOKB-98"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 43804,
+      "guard_status": "bypassed_for_arm",
+      "summary_calls": 0,
+      "total_request_tokens": 27196
+    }
+  },
+  "complete": true
+}

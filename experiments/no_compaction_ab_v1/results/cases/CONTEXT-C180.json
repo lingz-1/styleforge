@@ -1,0 +1,215 @@
+{
+  "case_id": "CONTEXT-C180",
+  "profile": "heavy",
+  "arm_order": [
+    "treatment_production",
+    "baseline_no_compression"
+  ],
+  "completed_at_utc": "2026-12-19T08:35:13.145549+00:00",
+  "input": {
+    "runtime_chars": 73407,
+    "total_chars": 82848,
+    "runtime_sha256": "0712c7d1af9c560d8cf394be9e0b9958f6177de4bd544e17c2651a08cf3db799"
+  },
+  "arms": {
+    "treatment_production": {
+      "mode": "production_rolling_compactor_then_context_guard",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP180-6103",
+        "planning_batch_id": "BATCH-CP180-64",
+        "plan_id": "PLAN-CP180-8",
+        "budget_cny": "2000",
+        "trip_date": "2027-04-18",
+        "must_keep_item_ids": [
+          "W-CP180-TOP-194",
+          "W-CP180-SHOE-841"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP180-LOOKA-74",
+          "W-CP180-LOOKB-15"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 23642,
+        "completion_tokens": 130,
+        "total_tokens": 23772,
+        "recorded_latency_ms": 1244,
+        "wall_ms": 1244,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 1244,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 31034,
+          "status": "ok",
+          "wall_ms": 1244,
+          "latency_ms": 1244,
+          "model": "deepseek-chat",
+          "prompt_tokens": 23642,
+          "completion_tokens": 130,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP180-6103",
+            "planning_batch_id": "BATCH-CP180-64",
+            "plan_id": "PLAN-CP180-8",
+            "budget_cny": "2000",
+            "trip_date": "2027-04-18",
+            "must_keep_item_ids": [
+              "W-CP180-TOP-194",
+              "W-CP180-SHOE-841"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP180-LOOKA-74",
+              "W-CP180-LOOKB-15"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 39992,
+      "guard_status": "over_budget",
+      "compaction_wall_ms": 236,
+      "compactor_attempted": true,
+      "compactor_used_llm": false,
+      "compactor_fallback_reason": "summary_input_too_large",
+      "summary_calls": 0,
+      "summary_before_chars": 73407,
+      "summary_after_chars": 73407,
+      "summarized_sections": [],
+      "kept_recent_sections": [],
+      "guard_reclaimed_chars": 42856,
+      "warnings": [
+        "context over budget: dynamic runtime context compacted section-by-section (reclaimed 42856 chars; trimmed 1 section(s), omitted 0 low-priority section(s)); contracts, plans, drafts and the current request were prioritized"
+      ],
+      "summary_calls_log": [],
+      "summary_usage": {
+        "attempted_calls": 0,
+        "successful_calls": 0,
+        "failed_calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "recorded_latency_ms": 0,
+        "wall_ms": 0,
+        "retries": 0,
+        "provider_attempts": 0
+      },
+      "compaction_error": null,
+      "total_request_usage": {
+        "prompt_tokens": 23642,
+        "completion_tokens": 130,
+        "total_tokens": 23772,
+        "recorded_latency_ms": 1244
+      },
+      "total_request_tokens": 23772
+    },
+    "baseline_no_compression": {
+      "mode": "raw_bundle_direct_to_model",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP180-6103",
+        "planning_batch_id": "BATCH-CP180-64",
+        "plan_id": "PLAN-CP180-8",
+        "budget_cny": "2000",
+        "trip_date": "2027-04-18",
+        "must_keep_item_ids": [
+          "W-CP180-TOP-194",
+          "W-CP180-SHOE-841"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP180-LOOKA-74",
+          "W-CP180-LOOKB-15"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 51403,
+        "completion_tokens": 130,
+        "total_tokens": 51533,
+        "recorded_latency_ms": 1104,
+        "wall_ms": 1104,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 1212,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 73890,
+          "status": "ok",
+          "wall_ms": 1104,
+          "latency_ms": 1104,
+          "model": "deepseek-chat",
+          "prompt_tokens": 51403,
+          "completion_tokens": 130,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP180-6103",
+            "planning_batch_id": "BATCH-CP180-64",
+            "plan_id": "PLAN-CP180-8",
+            "budget_cny": "2000",
+            "trip_date": "2027-04-18",
+            "must_keep_item_ids": [
+              "W-CP180-TOP-194",
+              "W-CP180-SHOE-841"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP180-LOOKA-74",
+              "W-CP180-LOOKB-15"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 82848,
+      "guard_status": "bypassed_for_arm",
+      "summary_calls": 0,
+      "total_request_tokens": 51533
+    }
+  },
+  "complete": true
+}

@@ -1,0 +1,30 @@
+{
+  "experiment": "no_compaction_ab_v1",
+  "protocol_version": "v1.1",
+  "revision": "Clarify look_ids to select right-hand locked values; full rerun of all 80; v1 initial pilot excluded.",
+  "frozen_before_v1_1_api_calls": true,
+  "cases": 80,
+  "profiles": {
+    "moderate": 64,
+    "heavy": 16
+  },
+  "files_sha256": {
+    "experiments/no_compaction_ab_v1/scripts/make_holdout_corpus.py": "ba94f05966d1032b8c3ec876e35c537b1c01b8166a560e07e7cd8fccd93a5801",
+    "experiments/no_compaction_ab_v1/scripts/run_no_compaction_ab.py": "955ab3bd1cca17c347a224738fa8cf82010625e719412fc502289eacf6dfe7be",
+    "experiments/no_compaction_ab_v1/scripts/summarize_no_compaction_ab.py": "529386a706a8a75a6462da4ea15493c2235f0447c99cf6bb671f47c08ca0c02d",
+    "experiments/no_compaction_ab_v1/data/holdout_corpus.jsonl": "7d8c08d42b29b4221ab487c7dc0424dc252c895a8015479db0d1e5e06409a35c",
+    "experiments/no_compaction_ab_v1/protocol.md": "2b3361c41e43f1a895a65c1062692cc0cb5230caf5a374735436a33b802726f5"
+  },
+  "model_plan": "deepseek-chat",
+  "answer_temperature": 0.0,
+  "arms": [
+    "baseline_no_compression",
+    "treatment_production"
+  ],
+  "primary_metric": "strict_field_success",
+  "noninferiority_margin_pp": -10,
+  "bootstrap_reps": 20000,
+  "bootstrap_seed": 20261219,
+  "initial_manifest": "freeze_manifest_v1_initial.json",
+  "excluded_pilot_artifacts": "artifacts/evaluation/no_compaction_ab_v1_pilot_ambiguous_prompt"
+}

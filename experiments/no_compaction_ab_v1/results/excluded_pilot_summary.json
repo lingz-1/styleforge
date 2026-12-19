@@ -1,0 +1,38 @@
+{
+  "excluded_from_primary": true,
+  "reason": "v1 answer wording ambiguity on look_ids; full 80 rerun under v1.1",
+  "cases": 13,
+  "case_ids": [
+    "CONTEXT-C101",
+    "CONTEXT-C102",
+    "CONTEXT-C103",
+    "CONTEXT-C104",
+    "CONTEXT-C105",
+    "CONTEXT-C106",
+    "CONTEXT-C107",
+    "CONTEXT-C108",
+    "CONTEXT-C109",
+    "CONTEXT-C110",
+    "CONTEXT-C111",
+    "CONTEXT-C112",
+    "CONTEXT-C113"
+  ],
+  "arms": {
+    "baseline_no_compression": {
+      "status_ok": 13,
+      "strict_success": 6,
+      "mismatch_fields": [
+        "look_ids"
+      ],
+      "total_request_tokens": 349300
+    },
+    "treatment_production": {
+      "status_ok": 13,
+      "strict_success": 12,
+      "mismatch_fields": [
+        "look_ids"
+      ],
+      "total_request_tokens": 257889
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "experiment": "no_compaction_ab_v1",
+  "started_at_utc": "2026-12-19T08:33:40.664428+00:00",
+  "corpus_sha256": "7d8c08d42b29b4221ab487c7dc0424dc252c895a8015479db0d1e5e06409a35c",
+  "corpus_cases": 80,
+  "model": "deepseek-chat",
+  "answers_temperature": 0.0,
+  "max_workers": 4,
+  "char_budget": 40000,
+  "hard_limit": 80000,
+  "prompt_sha256": "193db55df3d5db0c7a01217fdb47b3821a68e58f868ad8304c985cf50cbff1a9",
+  "answer_schema_sha256": "feef8718d9b65182e4d75cd74ad4c102195f6e7c21a3fbb7008abfbf670cdfe6",
+  "code": {
+    "runner_sha256": "955ab3bd1cca17c347a224738fa8cf82010625e719412fc502289eacf6dfe7be",
+    "rolling_sha256": "1812ec6b1e1f2744dcba9b07bdb1c67fec5281393ca89a88a0a38d00524f32f4",
+    "guard_sha256": "f1e346c575cf724ef9dc47d599f8951a069ff0d23eecf0ea71c4620af30d02a7",
+    "compaction_sha256": "1c025c4cb82977f550c38d35f66d500e84047671fb320b2e9079d1ddaf54e1fc"
+  }
+}

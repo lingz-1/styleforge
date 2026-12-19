@@ -1,0 +1,215 @@
+{
+  "case_id": "CONTEXT-C165",
+  "profile": "heavy",
+  "arm_order": [
+    "baseline_no_compression",
+    "treatment_production"
+  ],
+  "completed_at_utc": "2026-12-19T08:35:02.360122+00:00",
+  "input": {
+    "runtime_chars": 73444,
+    "total_chars": 82885,
+    "runtime_sha256": "b9f30fa7144b2815c828feaba666d2388cd14215a321838531520c1822bd5b82"
+  },
+  "arms": {
+    "baseline_no_compression": {
+      "mode": "raw_bundle_direct_to_model",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP165-1850",
+        "planning_batch_id": "BATCH-CP165-38",
+        "plan_id": "PLAN-CP165-8",
+        "budget_cny": "950",
+        "trip_date": "2027-04-20",
+        "must_keep_item_ids": [
+          "W-CP165-TOP-932",
+          "W-CP165-SHOE-712"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP165-LOOKA-66",
+          "W-CP165-LOOKB-69"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 51445,
+        "completion_tokens": 129,
+        "total_tokens": 51574,
+        "recorded_latency_ms": 1001,
+        "wall_ms": 1001,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 1093,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 73927,
+          "status": "ok",
+          "wall_ms": 1001,
+          "latency_ms": 1001,
+          "model": "deepseek-chat",
+          "prompt_tokens": 51445,
+          "completion_tokens": 129,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP165-1850",
+            "planning_batch_id": "BATCH-CP165-38",
+            "plan_id": "PLAN-CP165-8",
+            "budget_cny": "950",
+            "trip_date": "2027-04-20",
+            "must_keep_item_ids": [
+              "W-CP165-TOP-932",
+              "W-CP165-SHOE-712"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP165-LOOKA-66",
+              "W-CP165-LOOKB-69"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 82885,
+      "guard_status": "bypassed_for_arm",
+      "summary_calls": 0,
+      "total_request_tokens": 51574
+    },
+    "treatment_production": {
+      "mode": "production_rolling_compactor_then_context_guard",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP165-1850",
+        "planning_batch_id": "BATCH-CP165-38",
+        "plan_id": "PLAN-CP165-8",
+        "budget_cny": "950",
+        "trip_date": "2027-04-20",
+        "must_keep_item_ids": [
+          "W-CP165-TOP-932",
+          "W-CP165-SHOE-712"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP165-LOOKA-66",
+          "W-CP165-LOOKB-69"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 23627,
+        "completion_tokens": 129,
+        "total_tokens": 23756,
+        "recorded_latency_ms": 947,
+        "wall_ms": 947,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 947,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 31024,
+          "status": "ok",
+          "wall_ms": 947,
+          "latency_ms": 947,
+          "model": "deepseek-chat",
+          "prompt_tokens": 23627,
+          "completion_tokens": 129,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP165-1850",
+            "planning_batch_id": "BATCH-CP165-38",
+            "plan_id": "PLAN-CP165-8",
+            "budget_cny": "950",
+            "trip_date": "2027-04-20",
+            "must_keep_item_ids": [
+              "W-CP165-TOP-932",
+              "W-CP165-SHOE-712"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP165-LOOKA-66",
+              "W-CP165-LOOKB-69"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 39982,
+      "guard_status": "over_budget",
+      "compaction_wall_ms": 324,
+      "compactor_attempted": true,
+      "compactor_used_llm": false,
+      "compactor_fallback_reason": "summary_input_too_large",
+      "summary_calls": 0,
+      "summary_before_chars": 73444,
+      "summary_after_chars": 73444,
+      "summarized_sections": [],
+      "kept_recent_sections": [],
+      "guard_reclaimed_chars": 42903,
+      "warnings": [
+        "context over budget: dynamic runtime context compacted section-by-section (reclaimed 42903 chars; trimmed 1 section(s), omitted 0 low-priority section(s)); contracts, plans, drafts and the current request were prioritized"
+      ],
+      "summary_calls_log": [],
+      "summary_usage": {
+        "attempted_calls": 0,
+        "successful_calls": 0,
+        "failed_calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "recorded_latency_ms": 0,
+        "wall_ms": 0,
+        "retries": 0,
+        "provider_attempts": 0
+      },
+      "compaction_error": null,
+      "total_request_usage": {
+        "prompt_tokens": 23627,
+        "completion_tokens": 129,
+        "total_tokens": 23756,
+        "recorded_latency_ms": 947
+      },
+      "total_request_tokens": 23756
+    }
+  },
+  "complete": true
+}

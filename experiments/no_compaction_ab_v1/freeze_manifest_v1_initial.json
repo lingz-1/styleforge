@@ -1,0 +1,25 @@
+{
+  "experiment": "no_compaction_ab_v1",
+  "frozen_before_api_calls": true,
+  "cases": 80,
+  "profiles": {
+    "moderate": 64,
+    "heavy": 16
+  },
+  "files_sha256": {
+    "experiments/no_compaction_ab_v1/scripts/make_holdout_corpus.py": "ba94f05966d1032b8c3ec876e35c537b1c01b8166a560e07e7cd8fccd93a5801",
+    "experiments/no_compaction_ab_v1/scripts/run_no_compaction_ab.py": "5906b8c872ab1ad967f31c6540cb60bc96205f373d1709abd5cfdea94ca626ab",
+    "experiments/no_compaction_ab_v1/data/holdout_corpus.jsonl": "7d8c08d42b29b4221ab487c7dc0424dc252c895a8015479db0d1e5e06409a35c",
+    "experiments/no_compaction_ab_v1/protocol.md": "cb78548ff3aefd38f09b92d280d65448b61801b48cf8904f412913b5b9440fc1"
+  },
+  "model_plan": "deepseek-chat",
+  "answer_temperature": 0.0,
+  "arms": [
+    "baseline_no_compression",
+    "treatment_production"
+  ],
+  "primary_metric": "strict_field_success",
+  "noninferiority_margin_pp": -10,
+  "bootstrap_reps": 20000,
+  "bootstrap_seed": 20261219
+}

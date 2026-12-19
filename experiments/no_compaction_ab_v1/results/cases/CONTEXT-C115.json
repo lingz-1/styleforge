@@ -1,0 +1,291 @@
+{
+  "case_id": "CONTEXT-C115",
+  "profile": "moderate",
+  "arm_order": [
+    "baseline_no_compression",
+    "treatment_production"
+  ],
+  "completed_at_utc": "2026-12-19T08:33:58.460265+00:00",
+  "input": {
+    "runtime_chars": 35266,
+    "total_chars": 44707,
+    "runtime_sha256": "3106508afe43985ddfd27d541534285821356cac24c8853894ea10c78310e243"
+  },
+  "arms": {
+    "baseline_no_compression": {
+      "mode": "raw_bundle_direct_to_model",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP115-1897",
+        "planning_batch_id": "BATCH-CP115-89",
+        "plan_id": "PLAN-CP115-9",
+        "budget_cny": "950",
+        "trip_date": "2027-05-21",
+        "must_keep_item_ids": [
+          "W-CP115-TOP-357",
+          "W-CP115-SHOE-641"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP115-LOOKA-41",
+          "W-CP115-LOOKB-88"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 27664,
+        "completion_tokens": 129,
+        "total_tokens": 27793,
+        "recorded_latency_ms": 1124,
+        "wall_ms": 1124,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 1170,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 35749,
+          "status": "ok",
+          "wall_ms": 1124,
+          "latency_ms": 1124,
+          "model": "deepseek-chat",
+          "prompt_tokens": 27664,
+          "completion_tokens": 129,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP115-1897",
+            "planning_batch_id": "BATCH-CP115-89",
+            "plan_id": "PLAN-CP115-9",
+            "budget_cny": "950",
+            "trip_date": "2027-05-21",
+            "must_keep_item_ids": [
+              "W-CP115-TOP-357",
+              "W-CP115-SHOE-641"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP115-LOOKA-41",
+              "W-CP115-LOOKB-88"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 44707,
+      "guard_status": "bypassed_for_arm",
+      "summary_calls": 0,
+      "total_request_tokens": 27793
+    },
+    "treatment_production": {
+      "mode": "production_rolling_compactor_then_context_guard",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP115-1897",
+        "planning_batch_id": "BATCH-CP115-89",
+        "plan_id": "PLAN-CP115-9",
+        "budget_cny": "950",
+        "trip_date": "2027-05-21",
+        "must_keep_item_ids": [
+          "W-CP115-TOP-357",
+          "W-CP115-SHOE-641"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP115-LOOKA-41",
+          "W-CP115-LOOKB-88"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 6342,
+        "completion_tokens": 129,
+        "total_tokens": 6471,
+        "recorded_latency_ms": 485,
+        "wall_ms": 485,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 485,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 2910,
+          "status": "ok",
+          "wall_ms": 485,
+          "latency_ms": 485,
+          "model": "deepseek-chat",
+          "prompt_tokens": 6342,
+          "completion_tokens": 129,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP115-1897",
+            "planning_batch_id": "BATCH-CP115-89",
+            "plan_id": "PLAN-CP115-9",
+            "budget_cny": "950",
+            "trip_date": "2027-05-21",
+            "must_keep_item_ids": [
+              "W-CP115-TOP-357",
+              "W-CP115-SHOE-641"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP115-LOOKA-41",
+              "W-CP115-LOOKB-88"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 11868,
+      "guard_status": "ok",
+      "compaction_wall_ms": 3055,
+      "compactor_attempted": true,
+      "compactor_used_llm": true,
+      "compactor_fallback_reason": "",
+      "summary_calls": 2,
+      "summary_before_chars": 35266,
+      "summary_after_chars": 2427,
+      "summarized_sections": [
+        "研究证据",
+        "研究原始证据"
+      ],
+      "kept_recent_sections": [
+        "对话上下文",
+        "相关记忆",
+        "环境定位"
+      ],
+      "guard_reclaimed_chars": 0,
+      "warnings": [],
+      "summary_calls_log": [
+        {
+          "call_index": 1,
+          "system_chars": 244,
+          "user_chars": 314,
+          "status": "ok",
+          "wall_ms": 784,
+          "latency_ms": 784,
+          "model": "deepseek-chat",
+          "prompt_tokens": 317,
+          "completion_tokens": 157,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "summary": "新增材料为一项研究证据：活动是半日博物馆行程，地点在北京·奥林匹克公园，时间为2027-05-21。着装语境为城市步行与室内外切换；限制是鞋履需适合连续步行，且目前没有可证明雨天防滑或全天候保暖的目录证据。",
+            "facts": [
+              "活动：半日博物馆行程。",
+              "地点：北京·奥林匹克公园。",
+              "时间：2027-05-21。",
+              "着装语境：城市步行与室内外切换。",
+              "限制：鞋履需适合连续步行。"
+            ],
+            "ids_and_values": [
+              "2027-05-21",
+              "北京·奥林匹克公园"
+            ],
+            "open_issues": [
+              "目前没有可证明雨天防滑或全天候保暖的目录证据。"
+            ]
+          }
+        },
+        {
+          "call_index": 2,
+          "system_chars": 244,
+          "user_chars": 18557,
+          "status": "ok",
+          "wall_ms": 2264,
+          "latency_ms": 2264,
+          "model": "deepseek-chat",
+          "prompt_tokens": 12173,
+          "completion_tokens": 558,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "summary": "历史证据：半日博物馆行程，北京·奥林匹克公园，2027-05-21；城市步行与室内外切换，鞋履需适合连续步行，无雨天防滑或全天候保暖目录证据。新增为大量商品资料、评价与护理说明（参考编号115-0001至115-0644，中间部分省略），多为颜色偏浅、尺码偏小、袖口略紧、步行摩擦或起皱、需内搭等反馈；护理说明均声明不等于防水、保暖或防滑认证。关键约束：订单ORD-CP115-36264不可重开新订单；优惠资格截止2027-06-21，过期不可恢复；保留预算下限CNY-140-RESERVED，不得挪作加购其他外套；未解决风险RISK-CP115-46：商品说明未提供防滑性能证据。",
+            "facts": [
+              "活动为半日博物馆行程，地点北京·奥林匹克公园，时间2027-05-21。",
+              "着装语境为城市步行与室内外切换，鞋履需适合连续步行。",
+              "新增材料含大量商品资料、用户评价与护理说明，参考编号115-0001至115-0644，中间部分已省略。",
+              "评价常见反馈：颜色比图片更浅、尺码偏小、袖口略紧、步行半小时有轻微摩擦感或易起皱、部分场景需内搭。",
+              "护理说明涉及府绸、真丝、抓绒、针织、亚麻、羊毛、棉、牛仔等，均声明不等于防水、保暖或防滑认证。",
+              "商品涵盖运动鞋、长裤、半裙、针织衫、衬衫、外套等，材质与配色多样。"
+            ],
+            "ids_and_values": [
+              "订单号 ORD-CP115-36264：修改时不可重开新订单",
+              "优惠资格截止日期 2027-06-21，过期不可恢复",
+              "预算下限 CNY-140-RESERVED，不得挪作加购其他外套",
+              "未解决风险 RISK-CP115-46：商品说明未提供防滑性能证据",
+              "活动时间 2027-05-21；地点 北京·奥林匹克公园",
+              "参考编号范围 115-0001 至 115-0644（中间部分省略）"
+            ],
+            "open_issues": [
+              "商品说明未提供防滑性能证据（RISK-CP115-46）。",
+              "目前没有可证明雨天防滑或全天候保暖的目录证据。",
+              "大量评价显示尺码偏小、袖口略紧、步行摩擦或起皱，需结合具体商品核实。",
+              "材料中间部分已压缩省略，部分参考编号内容不可见。"
+            ]
+          }
+        }
+      ],
+      "summary_usage": {
+        "attempted_calls": 2,
+        "successful_calls": 2,
+        "failed_calls": 0,
+        "prompt_tokens": 12490,
+        "completion_tokens": 715,
+        "total_tokens": 13205,
+        "recorded_latency_ms": 3048,
+        "wall_ms": 3048,
+        "retries": 0,
+        "provider_attempts": 2
+      },
+      "compaction_error": null,
+      "total_request_usage": {
+        "prompt_tokens": 18832,
+        "completion_tokens": 844,
+        "total_tokens": 19676,
+        "recorded_latency_ms": 3533
+      },
+      "total_request_tokens": 19676
+    }
+  },
+  "complete": true
+}

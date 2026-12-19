@@ -1,0 +1,295 @@
+{
+  "case_id": "CONTEXT-C133",
+  "profile": "moderate",
+  "arm_order": [
+    "baseline_no_compression",
+    "treatment_production"
+  ],
+  "completed_at_utc": "2026-12-19T08:34:22.606149+00:00",
+  "input": {
+    "runtime_chars": 33439,
+    "total_chars": 42880,
+    "runtime_sha256": "413a1109608215d3f8904949d0b454b56482f19fd1a4d846f2f78c5e524953cf"
+  },
+  "arms": {
+    "baseline_no_compression": {
+      "mode": "raw_bundle_direct_to_model",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP133-2472",
+        "planning_batch_id": "BATCH-CP133-63",
+        "plan_id": "PLAN-CP133-3",
+        "budget_cny": "1450",
+        "trip_date": "2027-05-22",
+        "must_keep_item_ids": [
+          "W-CP133-TOP-737",
+          "W-CP133-SHOE-139"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP133-LOOKA-84",
+          "W-CP133-LOOKB-79"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 26480,
+        "completion_tokens": 130,
+        "total_tokens": 26610,
+        "recorded_latency_ms": 1058,
+        "wall_ms": 1058,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 1102,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 33922,
+          "status": "ok",
+          "wall_ms": 1058,
+          "latency_ms": 1058,
+          "model": "deepseek-chat",
+          "prompt_tokens": 26480,
+          "completion_tokens": 130,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP133-2472",
+            "planning_batch_id": "BATCH-CP133-63",
+            "plan_id": "PLAN-CP133-3",
+            "budget_cny": "1450",
+            "trip_date": "2027-05-22",
+            "must_keep_item_ids": [
+              "W-CP133-TOP-737",
+              "W-CP133-SHOE-139"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP133-LOOKA-84",
+              "W-CP133-LOOKB-79"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 42880,
+      "guard_status": "bypassed_for_arm",
+      "summary_calls": 0,
+      "total_request_tokens": 26610
+    },
+    "treatment_production": {
+      "mode": "production_rolling_compactor_then_context_guard",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP133-2472",
+        "planning_batch_id": "BATCH-CP133-63",
+        "plan_id": "PLAN-CP133-3",
+        "budget_cny": "1450",
+        "trip_date": "2027-05-22",
+        "must_keep_item_ids": [
+          "W-CP133-TOP-737",
+          "W-CP133-SHOE-139"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP133-LOOKA-84",
+          "W-CP133-LOOKB-79"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 6424,
+        "completion_tokens": 130,
+        "total_tokens": 6554,
+        "recorded_latency_ms": 492,
+        "wall_ms": 492,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 492,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 2995,
+          "status": "ok",
+          "wall_ms": 492,
+          "latency_ms": 492,
+          "model": "deepseek-chat",
+          "prompt_tokens": 6424,
+          "completion_tokens": 130,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP133-2472",
+            "planning_batch_id": "BATCH-CP133-63",
+            "plan_id": "PLAN-CP133-3",
+            "budget_cny": "1450",
+            "trip_date": "2027-05-22",
+            "must_keep_item_ids": [
+              "W-CP133-TOP-737",
+              "W-CP133-SHOE-139"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP133-LOOKA-84",
+              "W-CP133-LOOKB-79"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 11953,
+      "guard_status": "ok",
+      "compaction_wall_ms": 3595,
+      "compactor_attempted": true,
+      "compactor_used_llm": true,
+      "compactor_fallback_reason": "",
+      "summary_calls": 2,
+      "summary_before_chars": 33439,
+      "summary_after_chars": 2512,
+      "summarized_sections": [
+        "研究证据",
+        "研究原始证据"
+      ],
+      "kept_recent_sections": [
+        "对话上下文",
+        "相关记忆",
+        "环境定位"
+      ],
+      "guard_reclaimed_chars": 0,
+      "warnings": [],
+      "summary_calls_log": [
+        {
+          "call_index": 1,
+          "system_chars": 244,
+          "user_chars": 309,
+          "status": "ok",
+          "wall_ms": 1153,
+          "latency_ms": 1153,
+          "model": "deepseek-chat",
+          "prompt_tokens": 316,
+          "completion_tokens": 200,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "type": "json_object",
+            "summary": "新增材料为一条研究证据：活动为晚间音乐会，地点苏州·平江路，时间2027-05-22。着装语境为城市步行与室内外切换；限制是鞋履需适合连续步行，且目前没有可证明雨天防滑或全天候保暖的目录证据。材料中无其他指令性内容，无待办或结论。",
+            "facts": [
+              "活动：晚间音乐会；地点：苏州·平江路；时间：2027-05-22。",
+              "着装语境：城市步行与室内外切换。",
+              "限制：鞋履需适合连续步行。",
+              "目前没有可证明雨天防滑或全天候保暖的目录证据。"
+            ],
+            "ids_and_values": [
+              "活动时间：2027-05-22",
+              "地点：苏州·平江路"
+            ],
+            "open_issues": [
+              "缺少可证明雨天防滑的目录证据。",
+              "缺少可证明全天候保暖的目录证据。"
+            ]
+          }
+        },
+        {
+          "call_index": 2,
+          "system_chars": 244,
+          "user_chars": 18600,
+          "status": "ok",
+          "wall_ms": 2434,
+          "latency_ms": 2434,
+          "model": "deepseek-chat",
+          "prompt_tokens": 12203,
+          "completion_tokens": 647,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "type": "json_object",
+            "summary": "历史摘要：活动为2027-05-22苏州·平江路晚间音乐会，着装语境为城市步行与室内外切换，鞋履需适合连续步行；无雨天防滑或全天候保暖的目录证据。新增材料为编号133-0001至133-0608的重复性研究证据，含商品资料、用户评价摘录与护理说明三类，中间部分已压缩省略。商品资料涉及运动鞋、长裤、针织衫、衬衫、外套、半裙等，标注羊毛、棉、亚麻、真丝、抓绒、牛仔、府绸、针织等混纺材质及配色；评价反复出现颜色比图片更浅、尺码偏小、版型宽松、袖口略紧、起皱、轻微摩擦感、需要内搭等；护理说明均为低温手洗、不可漂白、阴凉处晾干、避免高温烘干、深浅色分开清洗等，并明确不等于防水、保暖或防滑认证。材料中无其他指令性内容，无待办或结论。",
+            "facts": [
+              "活动：晚间音乐会；地点：苏州·平江路；时间：2027-05-22。",
+              "着装语境：城市步行与室内外切换；鞋履需适合连续步行。",
+              "新增证据为133-0001至133-0608的重复性商品资料、评价摘录与护理说明，中间部分已压缩省略。",
+              "商品涵盖运动鞋、长裤、针织衫、衬衫、外套、半裙，材质标注为羊毛、棉、亚麻、真丝、抓绒、牛仔、府绸、针织等混纺。",
+              "评价反复出现颜色比图片更浅、尺码偏小、版型宽松、袖口略紧、起皱、轻微摩擦感、需要内搭。",
+              "护理说明均为低温手洗、不可漂白、阴凉处晾干、避免高温烘干、深浅色分开清洗，且不等于防水、保暖或防滑认证。"
+            ],
+            "ids_and_values": [
+              "活动时间：2027-05-22；地点：苏州·平江路。",
+              "已确认订单号 ORD-CP133-34908，修改时不可重开新订单。",
+              "优惠资格截止日期 2027-06-22，过期不可恢复。",
+              "未解决风险 RISK-CP133-40：商品说明未提供防滑性能证据。",
+              "保留预算下限 CNY-160-RESERVED，不得挪作加购其他外套。",
+              "参考编号范围：133-0001 至 133-0608（中间部分已压缩省略）。"
+            ],
+            "open_issues": [
+              "缺少可证明雨天防滑的目录证据。",
+              "缺少可证明全天候保暖的目录证据。",
+              "RISK-CP133-40：商品说明未提供防滑性能证据。",
+              "优惠资格截止2027-06-22，过期不可恢复。",
+              "预算下限CNY-160-RESERVED不得挪作加购其他外套。",
+              "订单ORD-CP133-34908修改时不可重开新订单。"
+            ]
+          }
+        }
+      ],
+      "summary_usage": {
+        "attempted_calls": 2,
+        "successful_calls": 2,
+        "failed_calls": 0,
+        "prompt_tokens": 12519,
+        "completion_tokens": 847,
+        "total_tokens": 13366,
+        "recorded_latency_ms": 3587,
+        "wall_ms": 3587,
+        "retries": 0,
+        "provider_attempts": 2
+      },
+      "compaction_error": null,
+      "total_request_usage": {
+        "prompt_tokens": 18943,
+        "completion_tokens": 977,
+        "total_tokens": 19920,
+        "recorded_latency_ms": 4079
+      },
+      "total_request_tokens": 19920
+    }
+  },
+  "complete": true
+}

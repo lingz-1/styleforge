@@ -1,0 +1,291 @@
+{
+  "case_id": "CONTEXT-C137",
+  "profile": "moderate",
+  "arm_order": [
+    "baseline_no_compression",
+    "treatment_production"
+  ],
+  "completed_at_utc": "2026-12-19T08:34:27.882634+00:00",
+  "input": {
+    "runtime_chars": 33425,
+    "total_chars": 42866,
+    "runtime_sha256": "7dee53904d3da731bb739add002ad449f5b959efa17482083b6464e83f9a1330"
+  },
+  "arms": {
+    "baseline_no_compression": {
+      "mode": "raw_bundle_direct_to_model",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP137-1932",
+        "planning_batch_id": "BATCH-CP137-84",
+        "plan_id": "PLAN-CP137-5",
+        "budget_cny": "1100",
+        "trip_date": "2027-06-09",
+        "must_keep_item_ids": [
+          "W-CP137-TOP-497",
+          "W-CP137-SHOE-809"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP137-LOOKA-24",
+          "W-CP137-LOOKB-20"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 26441,
+        "completion_tokens": 130,
+        "total_tokens": 26571,
+        "recorded_latency_ms": 970,
+        "wall_ms": 970,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 1011,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 33908,
+          "status": "ok",
+          "wall_ms": 970,
+          "latency_ms": 970,
+          "model": "deepseek-chat",
+          "prompt_tokens": 26441,
+          "completion_tokens": 130,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP137-1932",
+            "planning_batch_id": "BATCH-CP137-84",
+            "plan_id": "PLAN-CP137-5",
+            "budget_cny": "1100",
+            "trip_date": "2027-06-09",
+            "must_keep_item_ids": [
+              "W-CP137-TOP-497",
+              "W-CP137-SHOE-809"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP137-LOOKA-24",
+              "W-CP137-LOOKB-20"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 42866,
+      "guard_status": "bypassed_for_arm",
+      "summary_calls": 0,
+      "total_request_tokens": 26571
+    },
+    "treatment_production": {
+      "mode": "production_rolling_compactor_then_context_guard",
+      "status": "ok",
+      "error": null,
+      "answer": {
+        "task_type": "outfit_recommend",
+        "request_id": "REQ-CP137-1932",
+        "planning_batch_id": "BATCH-CP137-84",
+        "plan_id": "PLAN-CP137-5",
+        "budget_cny": "1100",
+        "trip_date": "2027-06-09",
+        "must_keep_item_ids": [
+          "W-CP137-TOP-497",
+          "W-CP137-SHOE-809"
+        ],
+        "forbidden_materials": [
+          "真丝"
+        ],
+        "look_ids": [
+          "W-CP137-LOOKA-24",
+          "W-CP137-LOOKB-20"
+        ]
+      },
+      "grade": {
+        "strict_success": true,
+        "fields_correct": 9,
+        "fields_total": 9,
+        "mismatch_fields": [],
+        "answer_is_dict": true
+      },
+      "usage": {
+        "attempted_calls": 1,
+        "successful_calls": 1,
+        "failed_calls": 0,
+        "prompt_tokens": 6346,
+        "completion_tokens": 130,
+        "total_tokens": 6476,
+        "recorded_latency_ms": 806,
+        "wall_ms": 806,
+        "retries": 0,
+        "provider_attempts": 1
+      },
+      "wall_ms": 806,
+      "calls": [
+        {
+          "call_index": 1,
+          "system_chars": 8958,
+          "user_chars": 2901,
+          "status": "ok",
+          "wall_ms": 806,
+          "latency_ms": 806,
+          "model": "deepseek-chat",
+          "prompt_tokens": 6346,
+          "completion_tokens": 130,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "task_type": "outfit_recommend",
+            "request_id": "REQ-CP137-1932",
+            "planning_batch_id": "BATCH-CP137-84",
+            "plan_id": "PLAN-CP137-5",
+            "budget_cny": "1100",
+            "trip_date": "2027-06-09",
+            "must_keep_item_ids": [
+              "W-CP137-TOP-497",
+              "W-CP137-SHOE-809"
+            ],
+            "forbidden_materials": [
+              "真丝"
+            ],
+            "look_ids": [
+              "W-CP137-LOOKA-24",
+              "W-CP137-LOOKB-20"
+            ]
+          }
+        }
+      ],
+      "final_context_chars": 11859,
+      "guard_status": "ok",
+      "compaction_wall_ms": 3045,
+      "compactor_attempted": true,
+      "compactor_used_llm": true,
+      "compactor_fallback_reason": "",
+      "summary_calls": 2,
+      "summary_before_chars": 33425,
+      "summary_after_chars": 2418,
+      "summarized_sections": [
+        "研究证据",
+        "研究原始证据"
+      ],
+      "kept_recent_sections": [
+        "对话上下文",
+        "相关记忆",
+        "环境定位"
+      ],
+      "guard_reclaimed_chars": 0,
+      "warnings": [],
+      "summary_calls_log": [
+        {
+          "call_index": 1,
+          "system_chars": 244,
+          "user_chars": 310,
+          "status": "ok",
+          "wall_ms": 1069,
+          "latency_ms": 1069,
+          "model": "deepseek-chat",
+          "prompt_tokens": 317,
+          "completion_tokens": 137,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "summary": "活动为两天轻旅行，地点杭州·西湖步道，时间2027-06-09。着装语境为城市步行与室内外切换。限制：鞋履需适合连续步行；目前没有可证明雨天防滑或全天候保暖的目录证据。",
+            "facts": [
+              "活动：两天轻旅行",
+              "地点：杭州·西湖步道",
+              "着装语境：城市步行与室内外切换",
+              "鞋履需适合连续步行"
+            ],
+            "ids_and_values": [
+              "时间：2027-06-09"
+            ],
+            "open_issues": [
+              "目前没有可证明雨天防滑的目录证据",
+              "目前没有可证明全天候保暖的目录证据"
+            ]
+          }
+        },
+        {
+          "call_index": 2,
+          "system_chars": 244,
+          "user_chars": 18510,
+          "status": "ok",
+          "wall_ms": 1969,
+          "latency_ms": 1969,
+          "model": "deepseek-chat",
+          "prompt_tokens": 12141,
+          "completion_tokens": 565,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "output": {
+            "summary": "活动为两天轻旅行，地点杭州·西湖步道，时间2027-06-09，着装语境为城市步行与室内外切换，鞋履需适合连续步行。新增材料为大量商品资料、用户评价与护理说明（参考编号137-0001至137-0608，中间部分已省略），涉及运动鞋、衬衫、针织衫、外套、长裤、半裙等，材质含真丝、亚麻、羊毛、棉、抓绒、牛仔、府绸、针织混纺等。护理说明均明确不等于防水、保暖或防滑认证。已确认订单号ORD-CP137-44335，修改时不可重开新订单；优惠资格截止2027-07-09，过期不可恢复；预算下限CNY-160-RESERVED不得挪作加购其他外套。未解决风险RISK-CP137-37：商品说明未提供防滑性能证据。",
+            "facts": [
+              "活动：两天轻旅行，杭州·西湖步道，2027-06-09；城市步行与室内外切换。",
+              "鞋履需适合连续步行；目前无雨天防滑或全天候保暖的目录证据。",
+              "新增材料为商品资料、用户评价、护理说明三类，参考编号137-0001至137-0608，中间部分已省略。",
+              "商品涵盖运动鞋、衬衫、针织衫、外套、长裤、半裙，材质含真丝、亚麻、羊毛、棉、抓绒、牛仔、府绸、针织混纺。",
+              "护理说明均注明不等于防水、保暖或防滑认证。",
+              "评价涉及版型宽松、尺码偏小、袖口略紧、颜色偏浅、易起皱、轻微摩擦感、需内搭等。"
+            ],
+            "ids_and_values": [
+              "订单号ORD-CP137-44335：已确认，修改时不可重开新订单。",
+              "优惠资格截止日期2027-07-09，过期不可恢复。",
+              "预算下限CNY-160-RESERVED，不得挪作加购其他外套。",
+              "未解决风险RISK-CP137-37：商品说明未提供防滑性能证据。",
+              "活动时间2027-06-09。",
+              "参考编号范围137-0001至137-0608（中间部分省略）。"
+            ],
+            "open_issues": [
+              "RISK-CP137-37：商品说明未提供防滑性能证据，尚未解决。",
+              "无雨天防滑的目录证据。",
+              "无全天候保暖的目录证据。",
+              "优惠资格2027-07-09到期，过期不可恢复。",
+              "预算下限CNY-160-RESERVED不得挪作加购其他外套。"
+            ]
+          }
+        }
+      ],
+      "summary_usage": {
+        "attempted_calls": 2,
+        "successful_calls": 2,
+        "failed_calls": 0,
+        "prompt_tokens": 12458,
+        "completion_tokens": 702,
+        "total_tokens": 13160,
+        "recorded_latency_ms": 3038,
+        "wall_ms": 3038,
+        "retries": 0,
+        "provider_attempts": 2
+      },
+      "compaction_error": null,
+      "total_request_usage": {
+        "prompt_tokens": 18804,
+        "completion_tokens": 832,
+        "total_tokens": 19636,
+        "recorded_latency_ms": 3844
+      },
+      "total_request_tokens": 19636
+    }
+  },
+  "complete": true
+}
