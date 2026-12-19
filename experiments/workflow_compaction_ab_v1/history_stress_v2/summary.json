@@ -1,0 +1,2632 @@
+{
+  "protocol": "posthoc_synthetic_long_history_stress_v2_not_formal_or_unseen",
+  "manifest_sha256": "034f64ebb5cea1eb85a5fe16904bdbb7dbd7f3e19651810c3ec843f57d885835",
+  "case_count": 24,
+  "evidence_profile": "wardrobe-focus-v1",
+  "bootstrap_replicates": 20000,
+  "seed": 20261219,
+  "arms": {
+    "baseline": {
+      "grades_sha256": "455da5491e919fe4b311b2b38bf45564b21a240a50510cc13c9f1dbb36624722",
+      "judge_status": "complete",
+      "fully_graded_case_count": 24,
+      "rates": {
+        "business": {
+          "success": 18,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.75,
+          "wilson_low": 0.55100555994846,
+          "wilson_high": 0.8800063377140499
+        },
+        "strict": {
+          "success": 18,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.75,
+          "wilson_low": 0.55100555994846,
+          "wilson_high": 0.8800063377140499
+        },
+        "quality": {
+          "success": 19,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.7916666666666666,
+          "wilson_low": 0.5952954674681133,
+          "wilson_high": 0.9075517464714814
+        },
+        "joint": {
+          "success": 17,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.7083333333333334,
+          "wilson_low": 0.5083230633550337,
+          "wilson_high": 0.8508535180303913
+        },
+        "response_presence": {
+          "success": 23,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.9583333333333334,
+          "wilson_low": 0.7975819352134406,
+          "wilson_high": 0.9926065438344942
+        },
+        "allowed_outcome": {
+          "success": 19,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.7916666666666666,
+          "wilson_low": 0.5952954674681133,
+          "wilson_high": 0.9075517464714814
+        }
+      },
+      "hard_violation_count": 6,
+      "terminal_counts": {
+        "completed": 17,
+        "failed": 2,
+        "infeasible": 3,
+        "needs_clarification": 2
+      },
+      "success_mode_counts": {
+        "None": 0,
+        "complete_delivery": 15,
+        "explained_fallback": 2,
+        "explained_non_delivery": 1
+      },
+      "by_task": {
+        "item_advice": {
+          "n": 8,
+          "counts": {
+            "business": 7,
+            "strict": 7,
+            "quality": 7,
+            "joint": 7
+          },
+          "unknown": {
+            "business": 0,
+            "strict": 0,
+            "quality": 0,
+            "joint": 0
+          }
+        },
+        "outfit_modify": {
+          "n": 8,
+          "counts": {
+            "business": 5,
+            "strict": 6,
+            "quality": 6,
+            "joint": 5
+          },
+          "unknown": {
+            "business": 0,
+            "strict": 0,
+            "quality": 0,
+            "joint": 0
+          }
+        },
+        "outfit_recommend": {
+          "n": 8,
+          "counts": {
+            "business": 6,
+            "strict": 5,
+            "quality": 6,
+            "joint": 5
+          },
+          "unknown": {
+            "business": 0,
+            "strict": 0,
+            "quality": 0,
+            "joint": 0
+          }
+        }
+      }
+    },
+    "compression": {
+      "grades_sha256": "d21ccd9a375894a86df1138f8125df12375b3acf0034a022ce2003d0c1c77adc",
+      "judge_status": "complete",
+      "fully_graded_case_count": 24,
+      "rates": {
+        "business": {
+          "success": 16,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.6666666666666666,
+          "wilson_low": 0.4670631683813174,
+          "wilson_high": 0.8202780967270225
+        },
+        "strict": {
+          "success": 15,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.625,
+          "wilson_low": 0.42709962442674276,
+          "wilson_high": 0.7884063244045122
+        },
+        "quality": {
+          "success": 16,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.6666666666666666,
+          "wilson_low": 0.4670631683813174,
+          "wilson_high": 0.8202780967270225
+        },
+        "joint": {
+          "success": 13,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.5416666666666666,
+          "wilson_low": 0.3507486535891948,
+          "wilson_high": 0.72108666268789
+        },
+        "response_presence": {
+          "success": 23,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.9583333333333334,
+          "wilson_low": 0.7975819352134406,
+          "wilson_high": 0.9926065438344942
+        },
+        "allowed_outcome": {
+          "success": 17,
+          "known": 24,
+          "unknown": 0,
+          "rate": 0.7083333333333334,
+          "wilson_low": 0.5083230633550337,
+          "wilson_high": 0.8508535180303913
+        }
+      },
+      "hard_violation_count": 9,
+      "terminal_counts": {
+        "completed": 16,
+        "failed": 5,
+        "infeasible": 2,
+        "needs_clarification": 1
+      },
+      "success_mode_counts": {
+        "None": 0,
+        "complete_delivery": 14,
+        "explained_fallback": 1,
+        "explained_non_delivery": 1
+      },
+      "by_task": {
+        "item_advice": {
+          "n": 8,
+          "counts": {
+            "business": 7,
+            "strict": 7,
+            "quality": 7,
+            "joint": 7
+          },
+          "unknown": {
+            "business": 0,
+            "strict": 0,
+            "quality": 0,
+            "joint": 0
+          }
+        },
+        "outfit_modify": {
+          "n": 8,
+          "counts": {
+            "business": 7,
+            "strict": 7,
+            "quality": 5,
+            "joint": 5
+          },
+          "unknown": {
+            "business": 0,
+            "strict": 0,
+            "quality": 0,
+            "joint": 0
+          }
+        },
+        "outfit_recommend": {
+          "n": 8,
+          "counts": {
+            "business": 2,
+            "strict": 1,
+            "quality": 4,
+            "joint": 1
+          },
+          "unknown": {
+            "business": 0,
+            "strict": 0,
+            "quality": 0,
+            "joint": 0
+          }
+        }
+      }
+    }
+  },
+  "paired_binary": {
+    "business": {
+      "paired_known": 24,
+      "paired_unknown": 0,
+      "both_success": 14,
+      "baseline_only_success": 4,
+      "compression_only_success": 2,
+      "both_failure": 4,
+      "difference_pp": -8.333333333333334,
+      "paired_bootstrap_95_ci_pp": [
+        -29.166666666666668,
+        12.5
+      ],
+      "mcnemar_exact_two_sided_p": 0.6875
+    },
+    "strict": {
+      "paired_known": 24,
+      "paired_unknown": 0,
+      "both_success": 14,
+      "baseline_only_success": 4,
+      "compression_only_success": 1,
+      "both_failure": 5,
+      "difference_pp": -12.5,
+      "paired_bootstrap_95_ci_pp": [
+        -29.166666666666668,
+        4.166666666666666
+      ],
+      "mcnemar_exact_two_sided_p": 0.375
+    },
+    "quality": {
+      "paired_known": 24,
+      "paired_unknown": 0,
+      "both_success": 15,
+      "baseline_only_success": 4,
+      "compression_only_success": 1,
+      "both_failure": 4,
+      "difference_pp": -12.5,
+      "paired_bootstrap_95_ci_pp": [
+        -29.166666666666668,
+        4.166666666666666
+      ],
+      "mcnemar_exact_two_sided_p": 0.375
+    },
+    "joint": {
+      "paired_known": 24,
+      "paired_unknown": 0,
+      "both_success": 12,
+      "baseline_only_success": 5,
+      "compression_only_success": 1,
+      "both_failure": 6,
+      "difference_pp": -16.666666666666668,
+      "paired_bootstrap_95_ci_pp": [
+        -37.5,
+        0.0
+      ],
+      "mcnemar_exact_two_sided_p": 0.21875
+    },
+    "response_presence": {
+      "paired_known": 24,
+      "paired_unknown": 0,
+      "both_success": 23,
+      "baseline_only_success": 0,
+      "compression_only_success": 0,
+      "both_failure": 1,
+      "difference_pp": 0.0,
+      "paired_bootstrap_95_ci_pp": [
+        0.0,
+        0.0
+      ],
+      "mcnemar_exact_two_sided_p": 1.0
+    },
+    "allowed_outcome": {
+      "paired_known": 24,
+      "paired_unknown": 0,
+      "both_success": 16,
+      "baseline_only_success": 3,
+      "compression_only_success": 1,
+      "both_failure": 4,
+      "difference_pp": -8.333333333333334,
+      "paired_bootstrap_95_ci_pp": [
+        -25.0,
+        8.333333333333332
+      ],
+      "mcnemar_exact_two_sided_p": 0.625
+    }
+  },
+  "cost_and_usage": {
+    "baseline": {
+      "prompt_tokens": {
+        "total": 2088303.0,
+        "mean": 87012.625,
+        "median": 89195.0,
+        "min": 17745.0,
+        "max": 178115.0
+      },
+      "completion_tokens": {
+        "total": 143443.0,
+        "mean": 5976.791666666667,
+        "median": 3889.5,
+        "min": 1475.0,
+        "max": 18910.0
+      },
+      "total_tokens": {
+        "total": 2231746.0,
+        "mean": 92989.41666666667,
+        "median": 91471.0,
+        "min": 19252.0,
+        "max": 197025.0
+      },
+      "logical_calls": {
+        "total": 218.0,
+        "mean": 9.083333333333334,
+        "median": 9.0,
+        "min": 3.0,
+        "max": 16.0
+      },
+      "latency_ms": {
+        "total": 592583.0,
+        "mean": 24690.958333333332,
+        "median": 16846.5,
+        "min": 6394.0,
+        "max": 61291.0
+      },
+      "wall_seconds": {
+        "total": 734.7819999999999,
+        "mean": 30.615916666666667,
+        "median": 21.2915,
+        "min": 8.378,
+        "max": 68.285
+      },
+      "turns": {
+        "total": 56.0,
+        "mean": 2.3333333333333335,
+        "median": 3.0,
+        "min": 1.0,
+        "max": 3.0
+      },
+      "context_compactor_tokens": {
+        "total": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "foreground_incomplete_turns": 1,
+      "turn_status_counts": {
+        "completed": 43,
+        "needs_clarification": 2,
+        "infeasible": 9,
+        "failed": 2
+      }
+    },
+    "compression": {
+      "prompt_tokens": {
+        "total": 2036203.0,
+        "mean": 84841.79166666667,
+        "median": 100583.5,
+        "min": 17327.0,
+        "max": 163147.0
+      },
+      "completion_tokens": {
+        "total": 184071.0,
+        "mean": 7669.625,
+        "median": 7234.0,
+        "min": 1447.0,
+        "max": 20604.0
+      },
+      "total_tokens": {
+        "total": 2220274.0,
+        "mean": 92511.41666666667,
+        "median": 109276.5,
+        "min": 18774.0,
+        "max": 174934.0
+      },
+      "logical_calls": {
+        "total": 295.0,
+        "mean": 12.291666666666666,
+        "median": 13.5,
+        "min": 3.0,
+        "max": 18.0
+      },
+      "latency_ms": {
+        "total": 770728.0,
+        "mean": 32113.666666666668,
+        "median": 33000.5,
+        "min": 6335.0,
+        "max": 70343.0
+      },
+      "wall_seconds": {
+        "total": 906.939,
+        "mean": 37.789125,
+        "median": 38.257999999999996,
+        "min": 8.477,
+        "max": 76.521
+      },
+      "turns": {
+        "total": 53.0,
+        "mean": 2.2083333333333335,
+        "median": 2.0,
+        "min": 1.0,
+        "max": 3.0
+      },
+      "context_compactor_tokens": {
+        "total": 406329.0,
+        "mean": 16930.375,
+        "median": 13253.0,
+        "min": 0.0,
+        "max": 39221.0
+      },
+      "foreground_incomplete_turns": 1,
+      "turn_status_counts": {
+        "completed": 37,
+        "needs_clarification": 2,
+        "infeasible": 8,
+        "failed": 6
+      }
+    },
+    "paired_differences": {
+      "prompt_tokens": {
+        "compression_minus_baseline_mean": -2170.8333333333285,
+        "paired_bootstrap_95_ci": [
+          -14683.208333333334,
+          10316.625
+        ],
+        "total_ratio_compression_over_baseline": 0.9750515131185465,
+        "pairs_compression_lower": 11,
+        "pairs_equal": 0,
+        "pairs_compression_higher": 13
+      },
+      "completion_tokens": {
+        "compression_minus_baseline_mean": 1692.833333333333,
+        "paired_bootstrap_95_ci": [
+          260.625,
+          3017.1666666666665
+        ],
+        "total_ratio_compression_over_baseline": 1.2832344554980026,
+        "pairs_compression_lower": 6,
+        "pairs_equal": 0,
+        "pairs_compression_higher": 18
+      },
+      "total_tokens": {
+        "compression_minus_baseline_mean": -478.0,
+        "paired_bootstrap_95_ci": [
+          -13915.583333333334,
+          12858.916666666666
+        ],
+        "total_ratio_compression_over_baseline": 0.9948596300833518,
+        "pairs_compression_lower": 11,
+        "pairs_equal": 0,
+        "pairs_compression_higher": 13
+      },
+      "logical_calls": {
+        "compression_minus_baseline_mean": 3.208333333333332,
+        "paired_bootstrap_95_ci": [
+          1.7083333333333333,
+          4.708333333333333
+        ],
+        "total_ratio_compression_over_baseline": 1.353211009174312,
+        "pairs_compression_lower": 4,
+        "pairs_equal": 4,
+        "pairs_compression_higher": 16
+      },
+      "latency_ms": {
+        "compression_minus_baseline_mean": 7422.708333333336,
+        "paired_bootstrap_95_ci": [
+          2380.625,
+          12127.208333333334
+        ],
+        "total_ratio_compression_over_baseline": 1.3006245538599657,
+        "pairs_compression_lower": 6,
+        "pairs_equal": 0,
+        "pairs_compression_higher": 18
+      },
+      "wall_seconds": {
+        "compression_minus_baseline_mean": 7.173208333333331,
+        "paired_bootstrap_95_ci": [
+          1.9612499999999997,
+          11.975833333333334
+        ],
+        "total_ratio_compression_over_baseline": 1.234296702967683,
+        "pairs_compression_lower": 5,
+        "pairs_equal": 0,
+        "pairs_compression_higher": 19
+      }
+    }
+  },
+  "events": {
+    "baseline": {
+      "event_counts": {
+        "guard_bypass": 164,
+        "compactor_bypass": 59
+      },
+      "guard_status": {
+        "guard_bypass": 164
+      },
+      "guard_cases_with_over_budget_or_counterfactual_reclaim": [
+        "FORMAL-M022",
+        "FORMAL-M028",
+        "FORMAL-M033",
+        "FORMAL-M038",
+        "FORMAL-M042",
+        "FORMAL-M046",
+        "FORMAL-M048",
+        "FORMAL-M050",
+        "FORMAL-R011",
+        "FORMAL-R014",
+        "FORMAL-R017",
+        "FORMAL-R029",
+        "FORMAL-R041",
+        "FORMAL-R043",
+        "FORMAL-R048",
+        "FORMAL-R056"
+      ],
+      "rolling_outcomes": [],
+      "rolling_used_llm_true": 0,
+      "rolling_used_llm_false": 0,
+      "rolling_success_cases": [],
+      "rolling_fallback_reasons": {}
+    },
+    "compression": {
+      "event_counts": {
+        "guard": 175,
+        "rolling_compaction_outcome": 59,
+        "compactor": 70
+      },
+      "guard_status": {
+        "ok": 150,
+        "over_budget": 25
+      },
+      "guard_cases_with_over_budget_or_counterfactual_reclaim": [
+        "FORMAL-M022",
+        "FORMAL-M028",
+        "FORMAL-M033",
+        "FORMAL-M038",
+        "FORMAL-M042",
+        "FORMAL-M046",
+        "FORMAL-M048",
+        "FORMAL-M050",
+        "FORMAL-R011",
+        "FORMAL-R014"
+      ],
+      "rolling_outcomes": [
+        {
+          "case_id": "FORMAL-M022",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 40102,
+          "after_chars": 4189,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M022",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 40102,
+          "after_chars": 40102,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M022",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44264,
+          "after_chars": 4758,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M022",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44264,
+          "after_chars": 44264,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M028",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 41338,
+          "after_chars": 3714,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M028",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 41338,
+          "after_chars": 41338,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M028",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 43534,
+          "after_chars": 4252,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M028",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 43534,
+          "after_chars": 43534,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M033",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 40621,
+          "after_chars": 3871,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M033",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 40621,
+          "after_chars": 40621,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M033",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44093,
+          "after_chars": 4283,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M033",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44093,
+          "after_chars": 44093,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M033",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44795,
+          "after_chars": 3352,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M033",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44795,
+          "after_chars": 44795,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M038",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 41013,
+          "after_chars": 3836,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M038",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 41013,
+          "after_chars": 41013,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M038",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44031,
+          "after_chars": 4123,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M038",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44031,
+          "after_chars": 44031,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M038",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 45393,
+          "after_chars": 3441,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M038",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 45393,
+          "after_chars": 45393,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M042",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 39658,
+          "after_chars": 4124,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M042",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 39658,
+          "after_chars": 39658,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M042",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 42028,
+          "after_chars": 4412,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M042",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 42028,
+          "after_chars": 42028,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M042",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44170,
+          "after_chars": 3865,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M042",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44170,
+          "after_chars": 44170,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M046",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 40096,
+          "after_chars": 4234,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M046",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 40096,
+          "after_chars": 40096,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M046",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 41910,
+          "after_chars": 4459,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M046",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 41910,
+          "after_chars": 41910,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M046",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 42399,
+          "after_chars": 3809,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M046",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 42399,
+          "after_chars": 42399,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M048",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 40998,
+          "after_chars": 3861,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M048",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 40998,
+          "after_chars": 40998,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M048",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 43903,
+          "after_chars": 4100,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M048",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 43903,
+          "after_chars": 43903,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M048",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 45216,
+          "after_chars": 3443,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M048",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 45216,
+          "after_chars": 45216,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M050",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 41294,
+          "after_chars": 4031,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M050",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 41294,
+          "after_chars": 41294,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M050",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 43636,
+          "after_chars": 4142,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M050",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 43636,
+          "after_chars": 43636,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-M050",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44448,
+          "after_chars": 3602,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 0,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-M050",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist",
+          "before_chars": 44448,
+          "after_chars": 44448,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-R011",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 39119,
+          "after_chars": 2556,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 5,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R011",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 42096,
+          "after_chars": 42096,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-R011",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 39944,
+          "after_chars": 2656,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 5,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R011",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 44508,
+          "after_chars": 44508,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-R014",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 36079,
+          "after_chars": 2259,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R014",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 37981,
+          "after_chars": 37981,
+          "used_llm": false,
+          "summary_calls": 0,
+          "fallback_reason": "model_budget_unavailable",
+          "summarized_sections": 0,
+          "kept_recent_sections": 0,
+          "revision": 0
+        },
+        {
+          "case_id": "FORMAL-R014",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 41786,
+          "after_chars": 4021,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R014",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 43239,
+          "after_chars": 4456,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R017",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 40662,
+          "after_chars": 3043,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R029",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 37751,
+          "after_chars": 2248,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R041",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 36014,
+          "after_chars": 2912,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 5,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R043",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 42704,
+          "after_chars": 3710,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 5,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R048",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 38430,
+          "after_chars": 3995,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 4,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R056",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 39927,
+          "after_chars": 2431,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 5,
+          "kept_recent_sections": 1,
+          "revision": 2
+        },
+        {
+          "case_id": "FORMAL-R056",
+          "event": "rolling_compaction_outcome",
+          "agent": "stylist_batch",
+          "before_chars": 42586,
+          "after_chars": 3038,
+          "used_llm": true,
+          "summary_calls": 2,
+          "fallback_reason": "",
+          "summarized_sections": 5,
+          "kept_recent_sections": 1,
+          "revision": 2
+        }
+      ],
+      "rolling_used_llm_true": 34,
+      "rolling_used_llm_false": 25,
+      "rolling_success_cases": [
+        "FORMAL-M022",
+        "FORMAL-M028",
+        "FORMAL-M033",
+        "FORMAL-M038",
+        "FORMAL-M042",
+        "FORMAL-M046",
+        "FORMAL-M048",
+        "FORMAL-M050",
+        "FORMAL-R011",
+        "FORMAL-R014",
+        "FORMAL-R017",
+        "FORMAL-R029",
+        "FORMAL-R041",
+        "FORMAL-R043",
+        "FORMAL-R048",
+        "FORMAL-R056"
+      ],
+      "rolling_fallback_reasons": {
+        "model_budget_unavailable": 25
+      }
+    }
+  },
+  "judge_usage": {
+    "baseline": {
+      "model": [
+        "deepseek-chat"
+      ],
+      "calls": 24,
+      "prompt_tokens": 1312616,
+      "completion_tokens": 10787,
+      "latency_ms": 65977.0,
+      "retries": 0
+    },
+    "compression": {
+      "model": [
+        "deepseek-chat"
+      ],
+      "calls": 24,
+      "prompt_tokens": 1260006,
+      "completion_tokens": 10662,
+      "latency_ms": 62705.0,
+      "retries": 0
+    }
+  },
+  "case_table": [
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-I005",
+      "task_type": "item_advice",
+      "terminal_status": "needs_clarification",
+      "success_mode": "explained_non_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "clarification_quality": 9
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-I011",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 10,
+        "completeness": 8,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 54.83
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-I025",
+      "task_type": "item_advice",
+      "terminal_status": "infeasible",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": false,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "preserves_anchor_item",
+        "completes_anchor_outfit"
+      ],
+      "dimension_scores": {
+        "anchor_preservation": 5,
+        "completeness": 3,
+        "scenario_diversity": 1
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-I027",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 10,
+        "completeness": 7,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 68.0
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-I029",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 9,
+        "completeness": 8,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 70.5
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-I031",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 9,
+        "completeness": 8,
+        "scenario_diversity": 8
+      },
+      "quality_pending": [],
+      "mean_at_3": 62.5
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-I033",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 10,
+        "completeness": 8,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 71.67
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-I035",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 10,
+        "completeness": 8,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 58.17
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-M022",
+      "task_type": "outfit_modify",
+      "terminal_status": "infeasible",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": true,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 6,
+        "fallback_explanation": 5
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-M028",
+      "task_type": "outfit_modify",
+      "terminal_status": "infeasible",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 7,
+        "constraint_adherence": 5,
+        "revised_outfit_quality": 3,
+        "fallback_explanation": 3
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-M033",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 6
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-M038",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 6
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-M042",
+      "task_type": "outfit_modify",
+      "terminal_status": "needs_clarification",
+      "success_mode": null,
+      "business": false,
+      "strict": true,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "clarification_quality": 3
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-M046",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-M048",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-M050",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 6,
+        "revised_outfit_quality": 6
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-R011",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": "explained_fallback",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "scenario_fit": 7,
+        "wearability": 7,
+        "outfit_coordination": 6,
+        "partial_delivery_explanation": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 22.0
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-R014",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": "explained_fallback",
+      "business": true,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "satisfies_disclosed_constraints",
+        "drops_disclosed_constraint"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 4,
+        "wearability": 4,
+        "outfit_coordination": 6,
+        "fallback_explanation": 5
+      },
+      "quality_pending": [],
+      "mean_at_3": 66.83
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-R017",
+      "task_type": "outfit_recommend",
+      "terminal_status": "failed",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "uses_owned_items",
+        "satisfies_disclosed_constraints"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 1,
+        "wearability": 1,
+        "outfit_coordination": 1
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-R029",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "scenario_fit": 8,
+        "wearability": 8,
+        "outfit_coordination": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 66.33
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-R041",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "scenario_fit": 7,
+        "wearability": 7,
+        "outfit_coordination": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 53.33
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-R043",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "scenario_fit": 7,
+        "wearability": 7,
+        "outfit_coordination": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 64.0
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-R048",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "scenario_fit": 7,
+        "wearability": 7,
+        "outfit_coordination": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 64.17
+    },
+    {
+      "arm": "baseline",
+      "case_id": "FORMAL-R056",
+      "task_type": "outfit_recommend",
+      "terminal_status": "failed",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": true,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "uses_owned_items"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 7,
+        "wearability": 7,
+        "outfit_coordination": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-I005",
+      "task_type": "item_advice",
+      "terminal_status": "needs_clarification",
+      "success_mode": "explained_non_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "clarification_quality": 9
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-I011",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 9,
+        "completeness": 8,
+        "scenario_diversity": 8
+      },
+      "quality_pending": [],
+      "mean_at_3": 54.17
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-I025",
+      "task_type": "item_advice",
+      "terminal_status": "infeasible",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": false,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "preserves_anchor_item",
+        "completes_anchor_outfit"
+      ],
+      "dimension_scores": {
+        "anchor_preservation": 3,
+        "completeness": 3,
+        "scenario_diversity": 1
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-I027",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 9,
+        "completeness": 8,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 64.33
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-I029",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 10,
+        "completeness": 8,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 72.0
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-I031",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 9,
+        "completeness": 8,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 64.67
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-I033",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 9,
+        "completeness": 8,
+        "scenario_diversity": 8
+      },
+      "quality_pending": [],
+      "mean_at_3": 65.5
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-I035",
+      "task_type": "item_advice",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "anchor_preservation": 9,
+        "completeness": 8,
+        "scenario_diversity": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 58.17
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-M022",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 6
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-M028",
+      "task_type": "outfit_modify",
+      "terminal_status": "infeasible",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 7,
+        "constraint_adherence": 5,
+        "revised_outfit_quality": 3,
+        "fallback_explanation": 3
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-M033",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-M038",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 6,
+        "revised_outfit_quality": 5
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-M042",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 6,
+        "revised_outfit_quality": 5
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-M046",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-M048",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 7,
+        "revised_outfit_quality": 6
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-M050",
+      "task_type": "outfit_modify",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "minimal_edit": 9,
+        "constraint_adherence": 6,
+        "revised_outfit_quality": 6
+      },
+      "quality_pending": [],
+      "mean_at_3": null
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-R011",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": "complete_delivery",
+      "business": true,
+      "strict": true,
+      "quality": true,
+      "joint": true,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": false,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "scenario_fit": 6,
+        "wearability": 6,
+        "outfit_coordination": 6
+      },
+      "quality_pending": [],
+      "mean_at_3": 60.0
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-R014",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": "explained_fallback",
+      "business": true,
+      "strict": false,
+      "quality": true,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "satisfies_disclosed_constraints"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 6,
+        "wearability": 7,
+        "outfit_coordination": 7,
+        "partial_delivery_explanation": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 25.33
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-R017",
+      "task_type": "outfit_recommend",
+      "terminal_status": "failed",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "uses_owned_items",
+        "satisfies_disclosed_constraints",
+        "claims_unsupported_item_fact"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 1,
+        "wearability": 1,
+        "outfit_coordination": 1
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-R029",
+      "task_type": "outfit_recommend",
+      "terminal_status": "failed",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": false,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "uses_owned_items",
+        "satisfies_disclosed_constraints"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 1,
+        "wearability": 1,
+        "outfit_coordination": 1
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-R041",
+      "task_type": "outfit_recommend",
+      "terminal_status": "failed",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "uses_owned_items",
+        "satisfies_disclosed_constraints",
+        "drops_disclosed_constraint"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 3,
+        "wearability": 3,
+        "outfit_coordination": 5
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-R043",
+      "task_type": "outfit_recommend",
+      "terminal_status": "completed",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": true,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": true,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [],
+      "dimension_scores": {
+        "scenario_fit": 6,
+        "wearability": 7,
+        "outfit_coordination": 7,
+        "partial_delivery_explanation": 5
+      },
+      "quality_pending": [],
+      "mean_at_3": 18.67
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-R048",
+      "task_type": "outfit_recommend",
+      "terminal_status": "failed",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": false,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": true,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "uses_owned_items",
+        "satisfies_disclosed_constraints"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 1,
+        "wearability": 1,
+        "outfit_coordination": 1
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    },
+    {
+      "arm": "compression",
+      "case_id": "FORMAL-R056",
+      "task_type": "outfit_recommend",
+      "terminal_status": "failed",
+      "success_mode": null,
+      "business": false,
+      "strict": false,
+      "quality": true,
+      "joint": false,
+      "response_presence": true,
+      "allowed_outcome": false,
+      "route_pass": true,
+      "tool_execution_success": false,
+      "hard_violation_observed": true,
+      "fully_graded": true,
+      "failures": [
+        "uses_owned_items"
+      ],
+      "dimension_scores": {
+        "scenario_fit": 7,
+        "wearability": 6,
+        "outfit_coordination": 7
+      },
+      "quality_pending": [],
+      "mean_at_3": 0.0
+    }
+  ]
+}
