@@ -35,6 +35,10 @@ from styleforge.agentic.context.assembler import ContextAssembler
 from styleforge.agentic.context.grounding import required_searchable_kinds
 from styleforge.agentic.context.guard import ContextGuard
 from styleforge.agentic.context.prompt_assembler import PromptAssembler, PromptBundle
+from styleforge.agentic.context.rolling_compaction import (
+    CONTEXT_COMPACTOR_AGENT,
+    RollingContextCompactor,
+)
 from styleforge.agentic.context.visibility import ContextVisibilityPolicy
 from styleforge.agentic.hooks.manager import HookManager
 from styleforge.agentic.runtime.capability_registry import CapabilityRegistry
@@ -186,6 +190,7 @@ class AgentRuntime:
         hooks: HookManager | None = None,
         visibility: ContextVisibilityPolicy | None = None,
         guard: ContextGuard | None = None,
+        context_compactor: RollingContextCompactor | None = None,
         agent_instruction_versions: dict[str, str] | None = None,
         memory_retriever: Any | None = None,
         max_model_calls: int | None = None,
@@ -215,6 +220,10 @@ class AgentRuntime:
         self.protocol_errors_by_agent: dict[str, int] = {}
         self.protocol_errors_by_code: dict[str, int] = {}
         self.protocol_error_examples: list[dict[str, Any]] = []
+        self.context_compaction_attempts = 0
+        self.context_compaction_used_llm = 0
+        self.context_compaction_fallbacks = 0
+        self.context_compaction_summary_calls = 0
         self.max_model_calls = (
             max(1, int(max_model_calls)) if max_model_calls is not None else None
         )
@@ -246,6 +255,7 @@ class AgentRuntime:
             agent_instruction_versions=agent_instruction_versions,
         )
         self.guard = guard or ContextGuard()
+        self.context_compactor = context_compactor or RollingContextCompactor()
         self.tool_runtime = ToolRuntime(
             registry,
             hooks,
@@ -401,6 +411,74 @@ class AgentRuntime:
             "examples": list(self.protocol_error_examples),
         }
 
+    @property
+    def compaction_usage(self) -> dict[str, Any]:
+        """Request-local LLM context-compaction usage and fallbacks."""
+        return {
+            "attempts": self.context_compaction_attempts,
+            "used_llm": self.context_compaction_used_llm,
+            "fallbacks": self.context_compaction_fallbacks,
+            "summary_calls": self.context_compaction_summary_calls,
+        }
+
+    def _maybe_compact_context(
+        self,
+        agent: str,
+        state: dict[str, Any],
+        bundle: PromptBundle,
+        guard: ContextGuard,
+    ) -> PromptBundle:
+        """Run the LLM rolling compactor only when the C layer is over budget.
+
+        Reserving the summary calls *and* one foreground call keeps compaction
+        from spending the budget the agent itself needs to answer. Any
+        compactor fallback returns the original bundle so ``guard.check`` can
+        apply its deterministic hard-budget safety net.
+        """
+
+        runtime_budget = guard.runtime_budget(bundle)
+        if runtime_budget <= 0 or len(bundle.runtime_context) <= runtime_budget:
+            return bundle
+        summary_calls = self.context_compactor.max_summary_calls
+        allow_model_call = self.can_afford_calls(
+            summary_calls + 1,
+            agents=(CONTEXT_COMPACTOR_AGENT,) * summary_calls + (agent,),
+        )
+        started_at = perf_counter()
+        with self.llm_scope(CONTEXT_COMPACTOR_AGENT):
+            outcome = self.context_compactor.compact_if_needed(
+                bundle,
+                agent=agent,
+                state=state,
+                llm=self.llm,
+                runtime_budget=runtime_budget,
+                allow_model_call=allow_model_call,
+            )
+        self.context_compaction_attempts += 1
+        self.context_compaction_summary_calls += outcome.summary_calls
+        if outcome.used_llm:
+            self.context_compaction_used_llm += 1
+        else:
+            self.context_compaction_fallbacks += 1
+        observability.record_operation(
+            "context_compaction",
+            success=True,
+            degraded=not outcome.used_llm,
+            duration_ms=(perf_counter() - started_at) * 1000.0,
+            component="context_compactor",
+            agent=agent,
+            run_id=str(state.get("run_id") or ""),
+            strategy="llm_rolling_summary" if outcome.used_llm else "guard_fallback",
+            fallback_reason=outcome.fallback_reason,
+            summary_calls=outcome.summary_calls,
+            summarized_sections=len(outcome.summarized_sections),
+            kept_recent_sections=len(outcome.kept_recent_sections),
+            revision=outcome.revision,
+            before_chars=outcome.before_chars,
+            after_chars=outcome.after_chars,
+        )
+        return outcome.bundle
+
     # -- the one model call -------------------------------------------------
 
     def call(
@@ -456,6 +534,7 @@ class AgentRuntime:
                 agent=agent,
                 signal_count=bundle.security_report.signal_count,
             )
+        bundle = self._maybe_compact_context(agent, state, bundle, self.guard)
         guard = self.guard.check(bundle)
         if guard.bundle is None:
             observability.record_operation(
