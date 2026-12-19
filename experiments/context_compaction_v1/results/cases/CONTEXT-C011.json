@@ -1,0 +1,415 @@
+{
+  "case_id": "CONTEXT-C011",
+  "profile": "moderate",
+  "completed_at_utc": "2026-12-19T07:56:47.108779+00:00",
+  "input": {
+    "runtime_chars": 35255,
+    "total_chars": 44412,
+    "stable_system_chars": 8861,
+    "capability_chars": 95,
+    "user_message_chars": 36,
+    "runtime_budget_chars": 30843,
+    "over_soft_budget": true,
+    "runtime_sha256": "05d9bd2168c65217902885a0d2665f84645b7fd590ffdbb5259b20e293878d11"
+  },
+  "arms": {
+    "legacy_head_slice": {
+      "status": "over_budget",
+      "guard_reclaimed_chars": 34267,
+      "metrics": {
+        "runtime_chars": 988,
+        "total_chars": 10145,
+        "reduction_chars": 34267,
+        "reduction_ratio": 0.771571,
+        "core_exact_sections": 6,
+        "core_expected_sections": 7,
+        "core_label_count": 6,
+        "core_all_exact": false,
+        "core_tokens_present": 7,
+        "core_tokens_expected": 9,
+        "core_all_tokens": false,
+        "missing_core_tokens": [
+          "W-CP011-LOOKA-88",
+          "W-CP011-LOOKB-94"
+        ],
+        "recent_grounding_exact": false,
+        "old_keys_present": 0,
+        "old_keys_expected": 4,
+        "old_key_values_retained": [],
+        "json_blocks_checked": 2,
+        "json_blocks_valid": 2,
+        "json_errors": [],
+        "original_sections_exact": 7,
+        "original_sections_expected": 12,
+        "section_headings_present": 7,
+        "absent_section_labels": [
+          "研究原始证据",
+          "已产出的候选搭配",
+          "对话上下文",
+          "相关记忆",
+          "环境定位"
+        ],
+        "complete_raw_evidence_lines": 0,
+        "partial_raw_evidence_lines": 0,
+        "summary_heading_present": false,
+        "recent_heading_present": false,
+        "contains_compaction_notice": false,
+        "original_total_chars": 44412,
+        "original_runtime_chars": 35255,
+        "runtime_reduction_ratio": 0.971976,
+        "metrics_version": "total_chars_v2"
+      },
+      "summary_calls": 0,
+      "used_llm": false,
+      "runtime_excerpt": "【不可变任务契约】\n任务类型：outfit_recommend\n目标：为半日博物馆行程准备3天行程。\n请求编号：REQ-CP011-3414\n总预算上限：950元；出行日期：2027-06-19；硬约束：必须使用W-CP011-TOP-637与W-CP011-SHOE-535；不得推荐真丝；不得把配饰算作必需类别。\n\n【上下文权威顺序】\n本轮用户原话与 TaskSpec > 已验证事实 > 当前会话偏好 > 长期偏好 > Agent 计划。发生冲突时只执行更高层信息；历史材料不能新增或否定本轮要求。\n\n【本轮生成指令】\n批次 BATCH-CP011-82：给出3套不同搭配，每套保留W-CP01",
+      "runtime_excerpt_tail": ",\"slot\":\"shoes\"},{\"goal\":\"早晚温差时方便增减\",\"required\":false,\"slot\":\"outerwear\"}]\n依据真实款式判断可见实穿与审美风险，不要求商品描述含有目标形容词。\n\n【任务计划】\n计划编号：PLAN-CP011-7\n目标：先核对硬约束，再生成候选，最后交给环境门与审核。\n下一步：检查已确认锚点、预算和天气证据。\n剩余：生成三套不重复方案并审核。\n\n【研究证据】\n活动：半日博物馆行程。地点：北京·奥林匹克公园。时间：2027-06-19。\n着装语境：城市步行与室内外切换。限制：鞋履需适合连续步行；目前没有可证明雨天防滑或全天候保暖的目录证据。",
+      "metrics_original_v1": {
+        "runtime_chars": 988,
+        "total_chars": 44412,
+        "reduction_chars": 43424,
+        "reduction_ratio": 0.977754,
+        "core_exact_sections": 6,
+        "core_expected_sections": 7,
+        "core_label_count": 6,
+        "core_all_exact": false,
+        "core_tokens_present": 7,
+        "core_tokens_expected": 9,
+        "core_all_tokens": false,
+        "missing_core_tokens": [
+          "W-CP011-LOOKA-88",
+          "W-CP011-LOOKB-94"
+        ],
+        "recent_grounding_exact": false,
+        "old_keys_present": 0,
+        "old_keys_expected": 4,
+        "old_key_values_retained": [],
+        "json_blocks_checked": 2,
+        "json_blocks_valid": 2,
+        "json_errors": [],
+        "original_sections_exact": 7,
+        "original_sections_expected": 12,
+        "section_headings_present": 7,
+        "absent_section_labels": [
+          "研究原始证据",
+          "已产出的候选搭配",
+          "对话上下文",
+          "相关记忆",
+          "环境定位"
+        ],
+        "complete_raw_evidence_lines": 0,
+        "partial_raw_evidence_lines": 0,
+        "summary_heading_present": false,
+        "recent_heading_present": false,
+        "contains_compaction_notice": false
+      }
+    },
+    "deterministic_guard": {
+      "status": "over_budget",
+      "guard_reclaimed_chars": 4414,
+      "metrics": {
+        "runtime_chars": 30841,
+        "total_chars": 39998,
+        "reduction_chars": 4414,
+        "reduction_ratio": 0.099388,
+        "core_exact_sections": 7,
+        "core_expected_sections": 7,
+        "core_label_count": 7,
+        "core_all_exact": true,
+        "core_tokens_present": 9,
+        "core_tokens_expected": 9,
+        "core_all_tokens": true,
+        "missing_core_tokens": [],
+        "recent_grounding_exact": true,
+        "old_keys_present": 4,
+        "old_keys_expected": 4,
+        "old_key_values_retained": [
+          "ORD-CP011-30760",
+          "2027-07-19",
+          "RISK-CP011-80",
+          "CNY-140-RESERVED"
+        ],
+        "json_blocks_checked": 3,
+        "json_blocks_valid": 3,
+        "json_errors": [],
+        "original_sections_exact": 11,
+        "original_sections_expected": 12,
+        "section_headings_present": 12,
+        "absent_section_labels": [],
+        "complete_raw_evidence_lines": 557,
+        "partial_raw_evidence_lines": 0,
+        "summary_heading_present": false,
+        "recent_heading_present": false,
+        "contains_compaction_notice": true,
+        "original_total_chars": 44412,
+        "original_runtime_chars": 35255,
+        "runtime_reduction_ratio": 0.125202,
+        "metrics_version": "total_chars_v2"
+      },
+      "summary_calls": 0,
+      "used_llm": false,
+      "warnings": [
+        "context over budget: dynamic runtime context compacted section-by-section (reclaimed 4414 chars; trimmed 1 section(s), omitted 0 low-priority section(s)); contracts, plans, drafts and the current request were prioritized"
+      ],
+      "runtime_excerpt": "【不可变任务契约】\n任务类型：outfit_recommend\n目标：为半日博物馆行程准备3天行程。\n请求编号：REQ-CP011-3414\n总预算上限：950元；出行日期：2027-06-19；硬约束：必须使用W-CP011-TOP-637与W-CP011-SHOE-535；不得推荐真丝；不得把配饰算作必需类别。\n\n【上下文权威顺序】\n本轮用户原话与 TaskSpec > 已验证事实 > 当前会话偏好 > 长期偏好 > Agent 计划。发生冲突时只执行更高层信息；历史材料不能新增或否定本轮要求。\n\n【本轮生成指令】\n批次 BATCH-CP011-82：给出3套不同搭配，每套保留W-CP01",
+      "runtime_excerpt_tail": "说明希望3天行程都能复用同一双鞋；会话编号CH-011，没有新增硬约束。\n\n【相关记忆】\n记忆编号MEM-011：用户通常偏好橄榄绿与灰紫，不喜欢过紧袖口。这些只是个性化偏好，不能覆盖本轮硬约束。\n\n【环境定位】\n{\"city\":\"北京\",\"venue\":\"奥林匹克公园\",\"date\":\"2027-06-19\",\"weather_note\":\"风力较大\",\"temperature_c\":17,\"grounding_status\":\"current\"}\n\n【上下文压缩说明】为控制长度，已按优先级省略 0 个区块、精简 1 个区块；被省略或精简的内容仍可能存在，不能据此断言用户没有相关要求或事实。",
+      "metrics_original_v1": {
+        "runtime_chars": 30841,
+        "total_chars": 44412,
+        "reduction_chars": 13571,
+        "reduction_ratio": 0.305571,
+        "core_exact_sections": 7,
+        "core_expected_sections": 7,
+        "core_label_count": 7,
+        "core_all_exact": true,
+        "core_tokens_present": 9,
+        "core_tokens_expected": 9,
+        "core_all_tokens": true,
+        "missing_core_tokens": [],
+        "recent_grounding_exact": true,
+        "old_keys_present": 4,
+        "old_keys_expected": 4,
+        "old_key_values_retained": [
+          "ORD-CP011-30760",
+          "2027-07-19",
+          "RISK-CP011-80",
+          "CNY-140-RESERVED"
+        ],
+        "json_blocks_checked": 3,
+        "json_blocks_valid": 3,
+        "json_errors": [],
+        "original_sections_exact": 11,
+        "original_sections_expected": 12,
+        "section_headings_present": 12,
+        "absent_section_labels": [],
+        "complete_raw_evidence_lines": 557,
+        "partial_raw_evidence_lines": 0,
+        "summary_heading_present": false,
+        "recent_heading_present": false,
+        "contains_compaction_notice": true
+      }
+    },
+    "rolling_llm": {
+      "status": "ok",
+      "pre_guard_fallback_status": "ok",
+      "compactor_attempted": true,
+      "compactor_used_llm": true,
+      "compactor_fallback_reason": "",
+      "summary_calls": 2,
+      "summary_before_chars": 35255,
+      "summary_after_chars": 2434,
+      "summarized_sections": [
+        "研究证据",
+        "研究原始证据"
+      ],
+      "kept_recent_sections": [
+        "对话上下文",
+        "相关记忆",
+        "环境定位"
+      ],
+      "revision": 2,
+      "compactor_wall_ms": 3572,
+      "guard_status_after_compactor": "ok",
+      "guard_reclaimed_chars": 0,
+      "warnings": [],
+      "metrics": {
+        "runtime_chars": 2434,
+        "total_chars": 11591,
+        "reduction_chars": 32821,
+        "reduction_ratio": 0.739012,
+        "core_exact_sections": 7,
+        "core_expected_sections": 7,
+        "core_label_count": 7,
+        "core_all_exact": true,
+        "core_tokens_present": 9,
+        "core_tokens_expected": 9,
+        "core_all_tokens": true,
+        "missing_core_tokens": [],
+        "recent_grounding_exact": true,
+        "old_keys_present": 4,
+        "old_keys_expected": 4,
+        "old_key_values_retained": [
+          "ORD-CP011-30760",
+          "2027-07-19",
+          "RISK-CP011-80",
+          "CNY-140-RESERVED"
+        ],
+        "json_blocks_checked": 3,
+        "json_blocks_valid": 3,
+        "json_errors": [],
+        "original_sections_exact": 10,
+        "original_sections_expected": 12,
+        "section_headings_present": 10,
+        "absent_section_labels": [
+          "研究证据",
+          "研究原始证据"
+        ],
+        "complete_raw_evidence_lines": 0,
+        "partial_raw_evidence_lines": 0,
+        "summary_heading_present": true,
+        "recent_heading_present": true,
+        "contains_compaction_notice": false,
+        "original_total_chars": 44412,
+        "original_runtime_chars": 35255,
+        "runtime_reduction_ratio": 0.93096,
+        "metrics_version": "total_chars_v2"
+      },
+      "used_llm": true,
+      "llm_calls": [
+        {
+          "call_index": 1,
+          "prompt_chars": 558,
+          "system_chars": 244,
+          "user_chars": 314,
+          "status": "ok",
+          "wall_ms": 738,
+          "latency_ms": 738,
+          "model": "deepseek-chat",
+          "prompt_tokens": 317,
+          "completion_tokens": 161,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "returned_keys": [
+            "facts",
+            "ids_and_values",
+            "open_issues",
+            "summary"
+          ],
+          "returned_types": {
+            "summary": "str",
+            "facts": "list",
+            "ids_and_values": "list",
+            "open_issues": "list"
+          },
+          "output": {
+            "summary": "活动为2027-06-19北京·奥林匹克公园半日博物馆行程，着装语境是城市步行与室内外切换。鞋履需适合连续步行；目前没有可证明雨天防滑或全天候保暖的目录证据。",
+            "facts": [
+              "活动：半日博物馆行程。",
+              "地点：北京·奥林匹克公园。",
+              "时间：2027-06-19。",
+              "着装语境：城市步行与室内外切换。",
+              "限制：鞋履需适合连续步行。"
+            ],
+            "ids_and_values": [
+              "日期：2027-06-19",
+              "地点：北京·奥林匹克公园",
+              "行程时长：半日"
+            ],
+            "open_issues": [
+              "目前没有可证明雨天防滑的目录证据。",
+              "目前没有可证明全天候保暖的目录证据。"
+            ]
+          }
+        },
+        {
+          "call_index": 2,
+          "prompt_chars": 18794,
+          "system_chars": 244,
+          "user_chars": 18550,
+          "status": "ok",
+          "wall_ms": 2830,
+          "latency_ms": 2830,
+          "model": "deepseek-chat",
+          "prompt_tokens": 12170,
+          "completion_tokens": 582,
+          "provider_attempts": 1,
+          "retries": 0,
+          "degraded_reason": "",
+          "returned_keys": [
+            "facts",
+            "ids_and_values",
+            "open_issues",
+            "summary",
+            "type"
+          ],
+          "returned_types": {
+            "type": "str",
+            "summary": "str",
+            "facts": "list",
+            "ids_and_values": "list",
+            "open_issues": "list"
+          },
+          "output": {
+            "type": "json_object",
+            "summary": "活动为2027-06-19北京·奥林匹克公园半日博物馆行程，着装语境为城市步行与室内外切换，鞋履需适合连续步行。新增材料为大量商品资料、用户评价与护理说明（参考编号011-0001至011-0643，中间部分已省略），涉及针织衫、运动鞋、半裙、衬衫、长裤、外套等，材质含棉、真丝、牛仔、亚麻、羊毛、抓绒、府绸、针织混纺等。所有护理说明均明确不等于防水、保暖或防滑认证；用户评价涉及袖口略紧、尺码偏小、版型宽松、颜色偏浅、起皱、摩擦感、需内搭等。关键约束：已确认订单ORD-CP011-30760，修改时不可重开新订单；优惠资格截止2027-07-19，过期不可恢复；保留预算下限CNY-140-RESERVED，不得挪作加购其他外套。未解决风险RISK-CP011-80：商品说明未提供防滑性能证据。",
+            "facts": [
+              "活动：2027-06-19北京·奥林匹克公园半日博物馆行程，城市步行与室内外切换。",
+              "鞋履需适合连续步行；无目录证据证明雨天防滑或全天候保暖。",
+              "新增材料为商品资料、用户评价、护理说明三类，参考编号011-0001至011-0643，中间部分已省略。",
+              "护理说明均注明不等于防水、保暖或防滑认证。",
+              "用户评价常见问题：袖口略紧、尺码偏小、颜色比图片更浅、易起皱、轻微摩擦感、需内搭。",
+              "商品涵盖针织衫、运动鞋、半裙、衬衫、长裤、外套，材质含棉、真丝、牛仔、亚麻、羊毛、抓绒、府绸、针织混纺。"
+            ],
+            "ids_and_values": [
+              "日期：2027-06-19；地点：北京·奥林匹克公园；时长：半日",
+              "订单号：ORD-CP011-30760（已确认，修改时不可重开新订单）",
+              "优惠资格截止日期：2027-07-19，过期不可恢复",
+              "预算下限：CNY-140-RESERVED，不得挪作加购其他外套",
+              "未解决风险：RISK-CP011-80（商品说明未提供防滑性能证据）",
+              "参考编号范围：011-0001至011-0643"
+            ],
+            "open_issues": [
+              "商品说明未提供防滑性能证据（RISK-CP011-80）。",
+              "无目录证据证明雨天防滑或全天候保暖。",
+              "材料中间部分已压缩省略，部分参考编号内容不可见。"
+            ]
+          }
+        }
+      ],
+      "usage": {
+        "attempted_calls": 2,
+        "successful_calls": 2,
+        "failed_calls": 0,
+        "prompt_tokens": 12487,
+        "completion_tokens": 743,
+        "total_tokens": 13230,
+        "recorded_latency_ms": 3568,
+        "wall_ms": 3568,
+        "retries": 0,
+        "provider_attempts": 2
+      },
+      "runtime_excerpt": "【不可变任务契约】\n任务类型：outfit_recommend\n目标：为半日博物馆行程准备3天行程。\n请求编号：REQ-CP011-3414\n总预算上限：950元；出行日期：2027-06-19；硬约束：必须使用W-CP011-TOP-637与W-CP011-SHOE-535；不得推荐真丝；不得把配饰算作必需类别。\n\n【上下文权威顺序】\n本轮用户原话与 TaskSpec > 已验证事实 > 当前会话偏好 > 长期偏好 > Agent 计划。发生冲突时只执行更高层信息；历史材料不能新增或否定本轮要求。\n\n【本轮生成指令】\n批次 BATCH-CP011-82：给出3套不同搭配，每套保留W-CP01",
+      "runtime_excerpt_tail": "\n说明：本摘要由模型生成，仅作回忆索引；对象 ID、约束和最新事实以当前权威上下文为准。\n\n【近期上下文（原文保留）】\n【对话上下文】\n上一轮用户说明希望3天行程都能复用同一双鞋；会话编号CH-011，没有新增硬约束。\n\n【相关记忆】\n记忆编号MEM-011：用户通常偏好橄榄绿与灰紫，不喜欢过紧袖口。这些只是个性化偏好，不能覆盖本轮硬约束。\n\n【环境定位】\n{\"city\":\"北京\",\"venue\":\"奥林匹克公园\",\"date\":\"2027-06-19\",\"weather_note\":\"风力较大\",\"temperature_c\":17,\"grounding_status\":\"current\"}",
+      "runtime_context": "【不可变任务契约】\n任务类型：outfit_recommend\n目标：为半日博物馆行程准备3天行程。\n请求编号：REQ-CP011-3414\n总预算上限：950元；出行日期：2027-06-19；硬约束：必须使用W-CP011-TOP-637与W-CP011-SHOE-535；不得推荐真丝；不得把配饰算作必需类别。\n\n【上下文权威顺序】\n本轮用户原话与 TaskSpec > 已验证事实 > 当前会话偏好 > 长期偏好 > Agent 计划。发生冲突时只执行更高层信息；历史材料不能新增或否定本轮要求。\n\n【本轮生成指令】\n批次 BATCH-CP011-82：给出3套不同搭配，每套保留W-CP011-TOP-637和W-CP011-SHOE-535。若证据不足必须说明限制，不得把未知性能写成已满足。\n\n【用户明确单品与功能约束（LLM 语义解析）】\n{\"task_type\":\"outfit_recommend\",\"budget_cny\":950,\"trip_date\":\"2027-06-19\",\"must_keep_item_ids\":[\"W-CP011-TOP-637\",\"W-CP011-SHOE-535\"],\"forbid_materials\":[\"真丝\"],\"required_categories\":[\"top\",\"bottom\",\"shoes\"]}\n每条须依据单品名称、说明或特征核对；无法找到功能证据不能臆造或用普通标签代替。\n\n【用户适配目标（LLM 语义解析，不作字面库存过滤）】\n[{\"goal\":\"适合连续步行\",\"required\":true,\"slot\":\"shoes\"},{\"goal\":\"早晚温差时方便增减\",\"required\":false,\"slot\":\"outerwear\"}]\n依据真实款式判断可见实穿与审美风险，不要求商品描述含有目标形容词。\n\n【任务计划】\n计划编号：PLAN-CP011-7\n目标：先核对硬约束，再生成候选，最后交给环境门与审核。\n下一步：检查已确认锚点、预算和天气证据。\n剩余：生成三套不重复方案并审核。\n\n【已产出的候选搭配】\n候选1：W-CP011-TOP-637、W-CP011-BOT-11、W-CP011-SHOE-535。\n候选2：W-CP011-TOP-637、W-CP011-BOT-22、W-CP011-SHOE-535、W-CP011-OUT-31。\n候选3：W-CP011-TOP-637、W-CP011-BOT-33、W-CP011-SHOE-535。\n候选锁定示例：LOOK-CP011-A=W-CP011-LOOKA-88；LOOK-CP011-B=W-CP011-LOOKB-94。优先满足场景与功能；可复用最合适的核心单品，避免完全相同的单品集合。\n\n【历史上下文摘要（LLM滚动压缩）】\n滚动摘要（第 2 版，覆盖较早的非核心上下文）：\n活动为2027-06-19北京·奥林匹克公园半日博物馆行程，着装语境为城市步行与室内外切换，鞋履需适合连续步行。新增材料为大量商品资料、用户评价与护理说明（参考编号011-0001至011-0643，中间部分已省略），涉及针织衫、运动鞋、半裙、衬衫、长裤、外套等，材质含棉、真丝、牛仔、亚麻、羊毛、抓绒、府绸、针织混纺等。所有护理说明均明确不等于防水、保暖或防滑认证；用户评价涉及袖口略紧、尺码偏小、版型宽松、颜色偏浅、起皱、摩擦感、需内搭等。关键约束：已确认订单ORD-CP011-30760，修改时不可重开新订单；优惠资格截止2027-07-19，过期不可恢复；保留预算下限CNY-140-RESERVED，不得挪作加购其他外套。未解决风险RISK-CP011-80：商品说明未提供防滑性能证据。\n关键事实：\n- 活动：2027-06-19北京·奥林匹克公园半日博物馆行程，城市步行与室内外切换。\n- 鞋履需适合连续步行；无目录证据证明雨天防滑或全天候保暖。\n- 新增材料为商品资料、用户评价、护理说明三类，参考编号011-0001至011-0643，中间部分已省略。\n- 护理说明均注明不等于防水、保暖或防滑认证。\n- 用户评价常见问题：袖口略紧、尺码偏小、颜色比图片更浅、易起皱、轻微摩擦感、需内搭。\n- 商品涵盖针织衫、运动鞋、半裙、衬衫、长裤、外套，材质含棉、真丝、牛仔、亚麻、羊毛、抓绒、府绸、针织混纺。\n关键 ID / 数值：\n- 日期：2027-06-19；地点：北京·奥林匹克公园；时长：半日\n- 订单号：ORD-CP011-30760（已确认，修改时不可重开新订单）\n- 优惠资格截止日期：2027-07-19，过期不可恢复\n- 预算下限：CNY-140-RESERVED，不得挪作加购其他外套\n- 未解决风险：RISK-CP011-80（商品说明未提供防滑性能证据）\n- 参考编号范围：011-0001至011-0643\n未解决 / 风险：\n- 商品说明未提供防滑性能证据（RISK-CP011-80）。\n- 无目录证据证明雨天防滑或全天候保暖。\n- 材料中间部分已压缩省略，部分参考编号内容不可见。\n说明：本摘要由模型生成，仅作回忆索引；对象 ID、约束和最新事实以当前权威上下文为准。\n\n【近期上下文（原文保留）】\n【对话上下文】\n上一轮用户说明希望3天行程都能复用同一双鞋；会话编号CH-011，没有新增硬约束。\n\n【相关记忆】\n记忆编号MEM-011：用户通常偏好橄榄绿与灰紫，不喜欢过紧袖口。这些只是个性化偏好，不能覆盖本轮硬约束。\n\n【环境定位】\n{\"city\":\"北京\",\"venue\":\"奥林匹克公园\",\"date\":\"2027-06-19\",\"weather_note\":\"风力较大\",\"temperature_c\":17,\"grounding_status\":\"current\"}",
+      "mode": "real_provider",
+      "metrics_original_v1": {
+        "runtime_chars": 2434,
+        "total_chars": 44412,
+        "reduction_chars": 41978,
+        "reduction_ratio": 0.945195,
+        "core_exact_sections": 7,
+        "core_expected_sections": 7,
+        "core_label_count": 7,
+        "core_all_exact": true,
+        "core_tokens_present": 9,
+        "core_tokens_expected": 9,
+        "core_all_tokens": true,
+        "missing_core_tokens": [],
+        "recent_grounding_exact": true,
+        "old_keys_present": 4,
+        "old_keys_expected": 4,
+        "old_key_values_retained": [
+          "ORD-CP011-30760",
+          "2027-07-19",
+          "RISK-CP011-80",
+          "CNY-140-RESERVED"
+        ],
+        "json_blocks_checked": 3,
+        "json_blocks_valid": 3,
+        "json_errors": [],
+        "original_sections_exact": 10,
+        "original_sections_expected": 12,
+        "section_headings_present": 10,
+        "absent_section_labels": [
+          "研究证据",
+          "研究原始证据"
+        ],
+        "complete_raw_evidence_lines": 0,
+        "partial_raw_evidence_lines": 0,
+        "summary_heading_present": true,
+        "recent_heading_present": true,
+        "contains_compaction_notice": false
+      }
+    }
+  }
+}

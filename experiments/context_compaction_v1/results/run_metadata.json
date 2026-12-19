@@ -1,0 +1,26 @@
+{
+  "experiment": "context_compaction_v1",
+  "mode": "real",
+  "started_at_utc": "2026-12-19T07:56:34.466520+00:00",
+  "corpus_sha256": "8c815f69400a02d258f466f095db649dbc045dc0103a8e9cea5a12eac71081b6",
+  "corpus_cases": 24,
+  "agent": "stylist",
+  "char_budget": 40000,
+  "hard_limit": 80000,
+  "stable_system_sha256": "35cdd75d6731889af6a73b8da34f879dff8c72110e9e47838d3c139071016904",
+  "stable_system_chars": 8861,
+  "capability_chars": 95,
+  "user_message_sha256": "5b0ff177ea83695f6b66da80a96c3bc1c39c7396a0a87f114109ef1ce5b2f254",
+  "api": {
+    "model": "deepseek-chat",
+    "base_url_host": "api.deepseek.com",
+    "timeout_seconds": 60.0,
+    "max_retries": 2
+  },
+  "code": {
+    "git_head": "920f5b2003bc9160004299d73c449a8461d8ff1d",
+    "rolling_compaction_sha256": "1812ec6b1e1f2744dcba9b07bdb1c67fec5281393ca89a88a0a38d00524f32f4",
+    "compaction_sha256": "1c025c4cb82977f550c38d35f66d500e84047671fb320b2e9079d1ddaf54e1fc",
+    "guard_sha256": "f1e346c575cf724ef9dc47d599f8951a069ff0d23eecf0ea71c4620af30d02a7"
+  }
+}

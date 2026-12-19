@@ -2,3 +2,7 @@
 evals/cases/system_quality_v3.json text eol=lf
 evals/cases/system_quality_public_v4.json text eol=crlf
 evals/cases/security_holdout_v1.jsonl text eol=lf
+experiments/context_compaction_v1/README.md text eol=lf
+experiments/context_compaction_v1/data/** text eol=lf
+experiments/context_compaction_v1/results/** text eol=lf
+experiments/context_compaction_v1/scripts/** text eol=lf
