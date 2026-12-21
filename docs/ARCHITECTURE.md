@@ -101,6 +101,18 @@ ContextAssembler 在每次模型调用前重新组装上下文，ContextVisibili
 
 原始 Agent 轨迹不跨 Agent 共享。长上下文按事实层、会话层、记忆层和本轮输入分层压缩。
 
+### 4.3 定向修订的上下文压缩 V1
+
+该功能只处理批量搭配的定向修订。设置 `STYLEFORGE_STRUCTURED_CONTEXT=revision_evidence` 可查看带证据索引的完整输入，设置 `revision_evidence_table` 可在相同证据基础上启用可逆商品编码。默认值为 `off`。这两个模式不改变首轮搭配、审校或校验修复。
+
+1. **需求证据关联**。[批量推荐流程](../apps/api/styleforge/agentic/batch_recommendation.py)先应用用户约束，再按修订目标序号、替换类别和属性查找商品线索。[revision_links 与 category_guidance](../apps/api/styleforge/services/revision_evidence.py)区分旧商品和期望替代品，排除原单品，并补充被商品卡截断的描述片段。可见候选缺少线索时，最多补充 8 张卡。审校建议不自动成为用户硬约束，未找到证据的属性保留为未知。
+2. **可逆商品编码**。[StructuredContext](../apps/api/styleforge/agentic/context/structured_context.py) 通过 `encode_batch` 将重复字段改写为共享表头，将商品 UUID 映射为本轮 SFID 短编号。发送前用 `expand_card_references` 展开并核对原消息。[AgentRuntime](../apps/api/styleforge/agentic/runtime/agent_runtime.py) 在执行工具前通过 `restore_tool_ids` 还原声明的 ID 字段，未知短编号不能作为有效商品使用。
+3. **回退与边界**。有安全信号时跳过索引。编码失败时优先保留预算内的完整索引输入，增补版本都超预算时返回原组装流程。后续仍执行 [ContextGuard](../apps/api/styleforge/agentic/context/guard.py)。编码的可逆性保证可以恢复输入，模型的选品和表述仍需单独评测。
+
+**候选决策空间优化**仅用于[偏好选择实验](../experiments/structured_context_v1/choice_probe.py)。在已知全部标签和偏好优先级的任务中，实验保留各有优势或并列的候选，排除匹配偏好集合被其他合法候选严格包含的商品。真实搭配还要权衡未量化的风格、舒适度及跨单品组合，修订 V1 不执行这一步。
+
+详见[配对回放结果](../experiments/structured_context_v1/EVIDENCE_RESULTS.md)和[受控选择实验](../experiments/structured_context_v1/PROBE_RESULTS.md)。
+
 ## 5. 工具运行时
 
 请求先经过身份与资源检查。FastAPI 中间件调用 [authenticate](../apps/api/styleforge/security/principal.py)，用请求上下文保存主体。全局依赖核对路径和查询参数中的 `user_id`，任务和保存搭配的处理函数核对请求体。MCP 工具从传输上下文取身份。默认本机兼容模式允许切换用户，只有固定用户或 Bearer 模式提供用户绑定。

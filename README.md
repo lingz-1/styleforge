@@ -20,6 +20,16 @@ npm.cmd ci --prefix apps/web
 - 执行任务需要可用的语言模型。关闭模型时，`POST /tasks/execute` 返回 `503 / LLM_UNAVAILABLE`。衣柜管理与健康检查可独立使用。
 - 搜索和天气同时受任务选项、工具授权和部署策略约束。当前没有生产外部写入连接器。已知的授权和会话限制见 [HCP 验证](docs/HCP_VERIFICATION.md)。
 
+## 修订阶段的上下文压缩 V1
+
+批量搭配进入定向修订时，系统可以把每个替换要求关联到商品卡中的证据，再用共享表头和本轮短编号减少重复输入。默认关闭。设置 `STYLEFORGE_STRUCTURED_CONTEXT=revision_evidence_table` 启用，设为 `off` 关闭。首轮生成和审校不使用这个模式。
+
+在 **40 组归档修订配对回放**中，两版使用相同的证据索引和候选商品。压缩版的修订生成总 Token 从 552,229 降至 395,001，减少 **28.47%**。80 个修订目标的程序校验通过率从 **92.5%（74/80）提高至 97.5%（78/80）**。该指标只覆盖工具执行和修订约束。冻结规则后追加的 16 组中，两版均通过 31/33 个目标。
+
+另有 **600 次真实模型调用的受控实验**，分别考察信息位置、候选干扰和偏好比较。实验中的候选筛选策略没有在上述修订模式中启用。
+
+[架构与实现](docs/ARCHITECTURE.md) · [修订评测与统计口径](experiments/structured_context_v1/EVIDENCE_RESULTS.md) · [受控实验](experiments/structured_context_v1/PROBE_RESULTS.md) · [复算方法](docs/TESTING_AND_EVALUATION.md)
+
 ## 开发与验收
 
 [文档索引](docs/README.md) · [架构](docs/ARCHITECTURE.md) · [任务与响应](docs/EXTENDED_TASKS.md) · [数据与索引](docs/DATA_AND_MODELS.md) · [安全配置](docs/SECURITY_DEPLOYMENT.md)

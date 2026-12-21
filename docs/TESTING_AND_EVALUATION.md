@@ -1,5 +1,29 @@
 # 回归测试和评测
 
+## 上下文压缩 V1 指标复算
+
+在仓库根目录运行下列 PowerShell 命令即可复算[修订回放](../experiments/structured_context_v1/EVIDENCE_RESULTS.md)和[受控实验](../experiments/structured_context_v1/PROBE_RESULTS.md)的汇总数字，无需数据库、API 或本地原始归档。
+
+```powershell
+$dir = 'experiments/structured_context_v1'
+$rows = Import-Csv "$dir/revision_metrics.csv"
+$tokens = @{}
+foreach ($arm in 'full', 'compact') {
+    $group = $rows | Where-Object variant -eq $arm
+    $passed = ($group | Measure-Object valid -Sum).Sum
+    $targets = ($group | Measure-Object targets -Sum).Sum
+    $tokens[$arm] = ($group | Measure-Object prompt_tokens -Sum).Sum +
+                    ($group | Measure-Object completion_tokens -Sum).Sum
+    "$arm  $($group.Count) groups  $passed/$targets  $($tokens[$arm]) tokens"
+}
+'{0:F2}% saved' -f (100 * (1 - $tokens.compact / $tokens.full))
+(Import-Csv "$dir/probe_metrics.csv" | Measure-Object calls -Sum).Sum
+```
+
+预期完整组 74/80、552229 Token，压缩组 78/80、395001 Token，减少 28.47%。受控实验共 600 次成功调用，和两版修订回放分别统计。旧版滚动摘要的字符压缩率、工作流评测的成功率均使用其他样本和分母。
+
+仓库公开的是脱敏计数。逐条核验提示、执行工具或重做评分需要本地归档，具体依赖见各实验报告。两份统计表不含用户原文、商品描述、模型输出或密钥。
+
 ## 运行前选择测试库
 
 使用独立 PostgreSQL 测试库。以下命令假定当前环境已通过安全方式注入 `STYLEFORGE_TEST_DATABASE_DSN`。仅在测试窗口执行。导入 API 会初始化应用数据库，因此两个连接都要指向测试环境。
