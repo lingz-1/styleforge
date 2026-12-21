@@ -48,6 +48,94 @@ def _payload():
     }], "preference_order": [1]}
 
 
+@pytest.mark.parametrize("summary,expected", [
+    ("裙装便于行走，配色略显普通", True),
+    ("手提包难腾手", False),
+    ("手提包难以腾出双手", False),
+    ("久站舒适性有风险", False),
+    ("斜挎包不难腾手", True),
+    ("鞋底支撑未知", False),
+])
+def test_stable_review_flags_functional_risk(monkeypatch, summary, expected):
+    monkeypatch.setenv("STYLEFORGE_STABLE_REVIEW", "true")
+    env = Environment(None, [make_item("dress", "dress", "Real dress"),
+                             make_item("shoe", "shoes", "Real shoe")], EnvironmentFacts())
+    payload = _payload()
+    payload["reviews"][0]["evidence_summary"] = summary
+    llm = FakeLlm([payload])
+    harness = StyleForgeHarness(llm=llm, environment=env)
+    entry = {"outfit": env.snapshot_outfit("look", ["dress", "shoe"])}
+    reviews = harness.batch_recommendation._review_batch({"request": "搭配裙装"}, [entry], None)
+    assert reviews and reviews[0].approved is expected
+    assert llm.calls[0]["temperature"] == 0
+    assert "逐套使用同一判据" in llm.calls[0]["system"]
+    assert entry["_review_assessment"]["constraint_status"] == ("satisfied" if expected else "unknown")
+    trace = harness.batch_recommendation.review_diagnostics[0]["reviews"][0]["decision_trace"]
+    assert trace["model_approved"] and trace["final_approved"] is expected
+    assert trace["functional_caveat"] is not expected
+
+
+def test_scope_does_not_infer_two_free_hands_or_hidden_straps():
+    from types import SimpleNamespace
+    from styleforge.agentic.review_scope import hand_scope, carry_cues
+
+    assert hand_scope("站着跟唱和散场步行") == hand_scope("不用举灯牌")
+    assert "有举牌活动" in hand_scope("要举灯牌站很久")
+    assert "明确要求" in hand_scope("必须腾出双手")
+    bag = SimpleNamespace(name="crossbody bag", visual_description="手提包")
+    assert carry_cues(bag) == ["目录斜挎", "图示手提"]
+    bag.color_conflict = True
+    assert carry_cues(bag) == ["目录斜挎"]
+
+
+def test_research_label_preserves_restrictions_and_uncertainty():
+    from styleforge.agentic.agentic_contract import ResearchEvidence
+    from styleforge.agentic.context.prompt_assembler import _format_evidence
+    evidence = ResearchEvidence(practical_requirements=["建议提前试走", "尽量腾手"],
+                                restrictions=["禁止携带长柄伞"], uncertainties=["未核实场馆"])
+    raw = _format_evidence(evidence)
+    labeled = _format_evidence(evidence, label_research=True)
+    assert labeled.replace("研究整理（建议不新增硬性要求，用户明示条件和已核实限制仍须满足）", "实际需求") == raw
+    assert "限制：禁止携带长柄伞" in labeled
+    assert "未确认：未核实场馆" in labeled
+
+
+def test_review_scope_only_projects_grounded_required_goals():
+    from styleforge.agentic.review_scope import review_scope
+
+    goal = dict(priority="required", source_text="方便活动", evidence_basis="visible_assessment")
+    assert not review_scope("搭配", [], [], [goal])
+    assert not review_scope("方便活动", [], [], [dict(goal, priority="optional")])
+    assert review_scope("方便活动", [], [], [goal]) == {"要求及依据": [("方便活动", "visible_assessment")]}
+    assert review_scope("搭配", [], [1], []) == {"缺少明确要求的穿脱层次": [1]}
+
+
+def test_unconfirmed_comfort_respects_required_scope():
+    from styleforge.agentic.outfit_review import _unresolved_function
+    required = dict(priority="required", slot="outfit", source_text="舒服保暖")
+    texts = ["鞋履久站舒适度未确认"]
+    assert _unresolved_function(texts, [required])
+    assert not _unresolved_function(texts, [dict(required, priority="optional")])
+    assert not _unresolved_function(texts, [dict(required, source_text="色彩协调")])
+    assert not _unresolved_function(["舒适性已确认，配色偏暗"], [required])
+
+
+def test_layer_gap_only_for_explicit_required_goal():
+    from types import SimpleNamespace
+    from styleforge.agentic.outfit_review import _layer_gap
+
+    goal = dict(slot="outfit", priority="required", source_text="能层叠穿脱")
+    top = SimpleNamespace(item_id="one", item_type="top", name="普通卫衣")
+    coat = SimpleNamespace(item_id="two", item_type="outwear", name="外套")
+    assert _layer_gap([goal], [top])
+    assert _layer_gap([goal], [top, top])
+    assert not _layer_gap([goal], [top, coat])
+    assert not _layer_gap([dict(goal, priority="optional")], [top])
+    assert not _layer_gap([dict(goal, source_text="不用层叠穿脱")], [top])
+    coat.description = "带可拆卸内胆"
+    assert not _layer_gap([goal], [coat])
+
+
 def test_compact_review_round_trip_preserves_evidence_and_score_order():
     raw = _payload()
     normalized = normalize_compact_reviews(raw, [{"item_ids": ["dress", "shoe"]}])
@@ -63,6 +151,23 @@ def test_compact_review_round_trip_preserves_evidence_and_score_order():
     fields = _BATCH_CRITIC_SCHEMA["properties"]["reviews"]["items"]["properties"]
     assert fields["dimension_scores"]["minItems"] == 5
     assert fields["intent_checks"]["items"]["maxItems"] == 4
+
+
+def test_flattened_directive_preserves_every_field_and_input():
+    prefix = [1, [[0, "supported", [1], "长裙"]], "需要换鞋", [8, 7, 6, 5, 4],
+              False, ["鞋履不合适"], "替换鞋履"]
+    tail = [["one_piece"], ["footwear"], ["换低跟鞋"]]
+    candidates = [{"item_ids": ["dress", "shoe"]}]
+    raw = {"reviews": [prefix + tail]}
+    repairs = []
+    restored = normalize_compact_reviews(raw, candidates, wire_repairs=repairs)
+    assert restored == normalize_compact_reviews({"reviews": [prefix + [tail]]}, candidates)
+    assert repairs[0]["repair"] == "regroup_flat_directive"
+    assert len(raw["reviews"][0]) == 10
+    for malformed in (None, 1, "text", [None], [prefix + [[], ["bag"], []]],
+                      [prefix + [[], ["invalid"], ["换包"]]]):
+        with pytest.raises(ValueError):
+            normalize_compact_reviews({"reviews": malformed}, candidates)
 
 
 def test_numeric_directive_item_positions_are_bounded_and_normalized_to_slots():
@@ -305,7 +410,9 @@ def test_batch_critic_schema_is_present_in_real_model_input():
     assert '"supported"' in llm.calls[0]["system"]
 
 
-def test_batch_critic_schema_is_bounded_to_current_candidates_and_requirements():
+@pytest.mark.parametrize("mode", ["off", "review_compact", "review_rows", "review_named"])
+def test_batch_critic_schema_is_bounded_to_current_candidates_and_requirements(monkeypatch, mode):
+    monkeypatch.setenv("STYLEFORGE_STRUCTURED_CONTEXT", mode)
     environment = Environment(None, [make_item("dress", "dress", "Real dress"),
                                     make_item("shoe", "shoes", "Real shoe")], EnvironmentFacts())
     review = _payload()["reviews"][0]
@@ -332,7 +439,16 @@ def test_batch_critic_schema_is_bounded_to_current_candidates_and_requirements()
     schema = llm.calls[0]["json_schema"]
     review_array = schema["properties"]["reviews"]
     assert review_array["minItems"] == review_array["maxItems"] == 3
-    fields = review_array["items"]["properties"]
+    row = review_array["items"]
+    if mode in {"review_compact", "review_rows"}:
+        assert row["type"] == "array"
+        assert row["minItems"] == row["maxItems"] == 8
+        fields = dict(zip((
+            "candidate_index", "intent_checks", "evidence_summary", "dimension_scores",
+            "approved", "issues", "feedback", "revision_directive",
+        ), row["prefixItems"], strict=True))
+    else:
+        fields = row["properties"]
     assert fields["candidate_index"]["enum"] == [1, 2, 3]
     checks = fields["intent_checks"]
     assert checks["minItems"] == checks["maxItems"] == 2

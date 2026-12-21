@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, RootModel, ValidationError
 
 from styleforge.agentic.review_policy import review_assessment
+from styleforge.agentic.review_scope import decision_trace, review_scope
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime, ContextLimitError
 from styleforge.agentic.task_spec import task_spec_state
 from styleforge.agentic.tools.local_tools import AGENT_CRITIC_BATCH
@@ -27,6 +28,42 @@ from styleforge.services.requirement_evidence import (
     build_candidate_evidence_matrix,
 )
 from styleforge.services.outfit_delivery import review_text_has_functional_caveat
+
+
+def _required_sources(goals):
+    for goal in goals:
+        data = goal if isinstance(goal, dict) else goal.model_dump() if hasattr(goal, "model_dump") else {}
+        if data.get("priority") == "required":
+            yield data.get("slot"), str(data.get("source_text") or "")
+
+
+def _unresolved_function(texts, goals):
+    comfort = any(re.search(r"舒服|舒适|久站|久走", source) for _, source in _required_sources(goals))
+    for text in texts:
+        if re.search(
+            r"(?<!不)(?<!并非)难(?:以)?腾(?:出)?(?:双)?手|腾手(?:性|能力)?(?:不足|受限)|"
+            r"(?:久站|行走|久走|活动)(?:舒适性|安全性)?(?:有风险|受限)", text,
+        ):
+            return True
+        if comfort and re.search(
+            r"(?:舒适[度性]?|舒服)(?:仍|尚|还)?(?:未知|未确认|无法确认|不能确认|不确定|有风险|证据不足)", text,
+        ):
+            return True
+    return False
+
+
+def _layer_gap(goals, items):
+    """A removable layer needs an underlying garment or explicit convertible construction."""
+    if not any(slot == "outfit" and re.fullmatch(r"(?:能|可|方便|便于)?(?:层叠|分层|叠穿)穿脱", source)
+               for slot, source in _required_sources(goals)):
+        return False
+    layers = [i for i in items if infer_slot(i.item_type) in {"top", "one_piece", "outerwear"}]
+    if len({i.item_id for i in layers}) >= 2:
+        return False
+    return not any(re.search(
+        r"两件套|二件套|可拆卸内胆|可拆内胆|三合一|removable lin(?:er|ing)|3.in.1|two.piece",
+        f"{i.name} {getattr(i, 'description', '')}", re.I,
+    ) for i in layers)
 
 
 class ReviewFactCheck(BaseModel):
@@ -326,7 +363,9 @@ _REVIEW_WIRE_FIELDS = (
 )
 
 
-def _bounded_batch_critic_schema(candidate_count: int, requirement_count: int) -> dict[str, Any]:
+def _bounded_batch_critic_schema(
+    candidate_count: int, requirement_count: int, *, positional: bool = False,
+) -> dict[str, Any]:
     """Bind the provider contract to this exact review cohort."""
     if candidate_count < 1 or requirement_count < 1:
         raise ValueError("Batch review requires candidates and intent requirements")
@@ -347,6 +386,21 @@ def _bounded_batch_critic_schema(candidate_count: int, requirement_count: int) -
     preference["minItems"] = preference["maxItems"] = candidate_count
     preference["uniqueItems"] = True
     preference["items"] = {"type": "integer", "enum": candidate_indices}
+    if positional:
+        # Match the ordered rows specified in critic_batch.md without changing
+        # any leaf constraints, validation or the normalized storage format.
+        fields = review_items["properties"]
+        directive = fields["revision_directive"]["properties"]
+        fields["revision_directive"] = {
+            "type": "array", "minItems": 3, "maxItems": 3, "items": False,
+            "prefixItems": [directive[key] for key in (
+                "preserve_slots", "replace_slots", "replacement_goals",
+            )],
+        }
+        reviews["items"] = {
+            "type": "array", "minItems": 8, "maxItems": 8, "items": False,
+            "prefixItems": [fields[key] for key in _REVIEW_WIRE_FIELDS],
+        }
     return schema
 
 
@@ -358,6 +412,13 @@ def _intent_check_index(check: Any) -> int | None:
     return None
 
 
+def _review_rows(payload: dict[str, Any]) -> list:
+    rows = payload.get("reviews", [])
+    if not isinstance(rows, list) or any(not isinstance(r, (dict, list)) for r in rows):
+        raise ValueError("Critic reviews must be an array of objects or ordered rows")
+    return rows
+
+
 def normalize_compact_reviews(
     payload: dict[str, Any], candidates: list[dict[str, Any]], *, requirement_count: int | None = None,
     wire_repairs: list[dict[str, Any]] | None = None,
@@ -365,8 +426,19 @@ def normalize_compact_reviews(
     """Resolve checked positions before applying the existing ID validators."""
     normalized = dict(payload)
     reviews = []
-    for raw in payload.get("reviews") or []:
+    for raw in _review_rows(payload):
         if isinstance(raw, list):
+            # Some providers flatten the final three-array directive. Only
+            # regroup an unambiguous, fully typed tail; never infer missing data.
+            if (len(raw) == 10 and type(raw[0]) is int and isinstance(raw[6], str)
+                    and all(isinstance(v, list) for v in raw[7:])
+                    and all(isinstance(s, str) and s in _SLOT_VALUES for s in raw[7]+raw[8])
+                    and len(raw[7]) <= 7 and len(raw[8]) == len(raw[9]) <= 3
+                    and all(isinstance(s, str) and s.strip() for s in raw[9])):
+                if wire_repairs is not None:
+                    wire_repairs.append({"candidate_index": raw[0], "field": "revision_directive",
+                                         "repair": "regroup_flat_directive"})
+                raw = [*raw[:7], raw[7:]]
             if len(raw) != len(_REVIEW_WIRE_FIELDS):
                 type_signature = ",".join(type(value).__name__ for value in raw)
                 raise ValueError(
@@ -518,6 +590,17 @@ class BatchOutfitReviewer:
             f"原维度分={entry['review'].get('dimension_scores', {})}"
             for index, entry in enumerate(candidates, 1)
         ]
+        compact = getattr(getattr(self.runtime, "structured_context", None), "mode", "") == "repair_only"
+        allowed = []
+        if compact:
+            fixed = set(state.get("fixed_item_ids") or [])
+            for i, entry in enumerate(candidates):
+                items = entry["outfit"].items
+                protected = {infer_slot(item.item_type) for item in items if item.item_id in fixed}
+                protected.update(state.get("semantic_preserve_slots") or [])
+                slots = {infer_slot(item.item_type) for item in items} - protected
+                allowed.append(slots)
+                feedback[i] += "；该候选可替换清单=" + ",".join(sorted(slots))
         repair_state = {**state, "user_intent": intent, "batch_candidates": candidates,
                         "batch_review_context": {
                             "phase": "directive_repair", "intent_requirements": review_requirements(state, intent),
@@ -549,6 +632,7 @@ class BatchOutfitReviewer:
                 fixed_slots = {infer_slot(item.item_type) for item in entry["outfit"].items if item.item_id in fixed}
                 if row.action == "revise" and (
                     not slots or len(slots) != len(set(slots))
+                    or (compact and not set(slots) <= allowed[index - 1])
                     or len(slots) != len(directive.replacement_goals)
                     or any(not goal.strip() for goal in directive.replacement_goals)
                     or set(slots).intersection([*directive.preserve_slots, *fixed_slots,
@@ -586,6 +670,7 @@ class BatchOutfitReviewer:
     def review(
         self, state: dict[str, Any], candidates: list[dict[str, Any]], intent: Any,
         *, phase: str = "candidate_pool", retained=None, previous=None,
+        allow_protocol_repair: bool = True,
     ) -> list[ReviewResult] | None:
         """Repair review protocol once without regenerating any outfits.
 
@@ -618,6 +703,8 @@ class BatchOutfitReviewer:
                  if reviews is not None and entry.get("_review_fact_status") == "verified"}
         if len(valid) == len(candidates):
             return reviews
+        if not allow_protocol_repair:
+            return None
         if not self.runtime.can_afford_calls(1, agents=(self.agent,)):
             self.review_diagnostics[-1]["protocol_repair"] = "budget_skipped"
             return reviews
@@ -702,6 +789,8 @@ class BatchOutfitReviewer:
             "previous_item_sets": reference_sets(previous),
             "intent_requirements": review_requirements(state, intent),
         }
+        if phase == "style_advice" and state.get("style_brief"):
+            review_context["style_brief"] = state["style_brief"]
         if assignments:
             review_context["candidate_scenario_assignments"] = assignments
 
@@ -749,6 +838,22 @@ class BatchOutfitReviewer:
         }
         self.review_diagnostics.append(diagnostic)
         review_state = dict(state)
+        stable = self.agent == AGENT_CRITIC_BATCH and getattr(
+            getattr(self.runtime, "structured_context", None), "stable_review", False
+        )
+        gaps = [
+            i for i, entry in enumerate(candidates, 1)
+            if stable and _layer_gap(candidate_fit_goals(i), getattr(entry.get("outfit"), "items", None) or [])
+        ]
+        if stable and getattr(self.runtime.structured_context, "review_scope", False) and not assignments:
+            scope = review_scope(str(state.get("request") or ""), candidates, gaps,
+                                 state.get("semantic_fit_goals") or [])
+            if scope:
+                review_context["decision_scope"] = scope
+        traces = {}
+        if stable and getattr(self.runtime.structured_context, "mode", "") == "review_source":
+            # Keep the formatting option out of persisted business diagnostics.
+            review_context = {**review_context, "label_research": True}
         review_state.update(
             {
                 "user_intent": intent,
@@ -769,6 +874,9 @@ class BatchOutfitReviewer:
         )
         review_schema = _bounded_batch_critic_schema(
             len(candidates), len(review_context["intent_requirements"]),
+            positional=(self.agent == AGENT_CRITIC_BATCH and
+                        getattr(getattr(self.runtime, "structured_context", None), "mode", "")
+                        in {"review_rows", "review_compact"}),
         )
         bundle = self.runtime.assemble_bundle(self.agent, review_state, tools=[],
                                               output_schema=review_schema)
@@ -782,10 +890,11 @@ class BatchOutfitReviewer:
                 system=guarded.bundle.system_text,
                 user=guarded.bundle.model_user_message,
                 json_schema=review_schema,
+                **({"temperature": 0.0} if stable else {}),
             )
         requirement_count = len(review_context["intent_requirements"])
         dropped_checks = 0
-        for raw in payload.get("reviews", []):
+        for raw in _review_rows(payload):
             checks = (
                 raw.get("intent_checks") if isinstance(raw, dict)
                 else raw[1] if isinstance(raw, list) and len(raw) > 1
@@ -864,6 +973,8 @@ class BatchOutfitReviewer:
             errors: list[str] = []
             fact_status = "verified"
             constraint_errors = slot_choice_issues(present_slots, state.get("semantic_slot_choices"))
+            if index in gaps:
+                constraint_errors.append("明确要求层叠穿脱，但本套缺少可单独脱下并保留内搭的层次")
             if missing_slots:
                 constraint_errors.append("缺少明确必需类别：" + "、".join(missing_slots))
             entry["_review_fact_status"] = fact_status
@@ -904,12 +1015,14 @@ class BatchOutfitReviewer:
             result = self._neutral_degraded_review("；".join(errors)) if errors else review.as_review_result()
             if constraint_errors:
                 result = result.model_copy(update={"approved": False, "issues": [*result.issues, *constraint_errors]})
-            if (
-                result.approved
-                and review_text_has_functional_caveat(
-                    [review.feedback, review.evidence_summary, *review.issues]
+            texts = [review.feedback, review.evidence_summary, *review.issues]
+            caveat = review_text_has_functional_caveat(texts)
+            if stable:
+                caveat = caveat or _unresolved_function(
+                    [*texts, *(c.evidence for c in review.intent_checks or [])], candidate_fit_goals(index)
                 )
-            ):
+            caveat_veto = result.approved and caveat
+            if caveat_veto:
                 result = result.model_copy(update={
                     "approved": False,
                     "issues": [
@@ -930,9 +1043,11 @@ class BatchOutfitReviewer:
             entry["_review_assessment"] = review_assessment(
                 result, protocol_valid=not errors,
                 contradicted=bool(constraint_errors) or any(check.status == "contradicted" for check in review.intent_checks or []),
-                unknown=any(check.status == "unknown" for check in review.intent_checks or []),
+                unknown=(stable and caveat_veto) or any(check.status == "unknown" for check in review.intent_checks or []),
             ).model_dump()
             entry["_constraint_veto"] = review.approved and not result.approved and not errors
+            if stable:
+                traces[index] = decision_trace(review, errors, constraint_errors, caveat, result)
             entry["_review_evidence_summary"] = review.evidence_summary if not errors else ""
             result_reviews.append(result)
         diagnostic["reviews"] = [
@@ -940,6 +1055,7 @@ class BatchOutfitReviewer:
                 "candidate_index": review.candidate_index,
                 "approved": result_reviews[review.candidate_index - 1].approved,
                 "reported_approved": review.approved,
+                **({"decision_trace": traces[review.candidate_index]} if stable else {}),
                 "constraint_veto": candidates[review.candidate_index - 1]["_constraint_veto"],
                 "dimension_scores": review.dimension_scores.model_dump(),
                 "evidence_summary": review.evidence_summary[:500],

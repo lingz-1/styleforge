@@ -60,6 +60,8 @@ class PromptContext:
     batch_candidates: list[dict[str, Any]] = field(default_factory=list)
     batch_review_context: dict[str, Any] | None = None
     batch_revision_context: dict[str, Any] | None = None
+    revision_evidence_index: str = ""
+    revision_category_notes: dict[int, str] = field(default_factory=dict)
     working_draft: Any = None
     base_draft: Any = None
     thread_context: dict[str, Any] | None = None
@@ -76,6 +78,7 @@ class PromptContext:
     # and a complete (masked + latest raw) observation view. Defaults keep the
     # existing rolling recent-observation behavior byte-for-byte.
     state_projection_summary: str = ""
+    tool_free_projection: bool = False
     state_aware_observations: bool = False
 
 

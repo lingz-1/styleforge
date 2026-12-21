@@ -126,6 +126,18 @@ def _visual_payload(attributes: dict[str, Any]) -> tuple[dict[str, Any], float]:
     return {}, 0.0
 
 
+def visible_sleeve_length(attributes: dict[str, Any] | None) -> str:
+    """Read direct catalog labels or sufficiently confident photo attributes."""
+    if not isinstance(attributes, dict):
+        return ""
+    if "vision_analysis" not in attributes and "confidence" not in attributes:
+        return str(attributes.get("sleeve_length") or "").strip().lower()
+    visual, confidence = _visual_payload(attributes)
+    if not MIN_VISUAL_CONFIDENCE <= confidence <= 1:
+        return ""
+    return str(visual.get("sleeve_length") or "").strip().lower()
+
+
 def effective_catalog_facts(
     *,
     color: str,

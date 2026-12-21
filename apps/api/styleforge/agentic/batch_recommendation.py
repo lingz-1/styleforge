@@ -45,15 +45,18 @@ from styleforge.models.agentic_contract import (
     ReviewResult,
 )
 from styleforge.services.candidate_scoring import calibrate_context_score, score_harness_candidate
+from styleforge.services.catalog_attributes import visible_sleeve_length
 from styleforge.services.outfit_delivery import (
     is_constraint_safe_degraded_candidate as _constraint_safe_degraded_candidate,
 )
+from styleforge.services.revision_evidence import revision_links
 from styleforge.services.requirement_evidence import (
     ProductEvidenceRuntimeContext,
     select_product_evidence_candidates,
 )
 from styleforge.services.wardrobe_scope import diverse_items
 from styleforge.services.item_evidence import item_fact_text
+from styleforge.agentic.context.structured_context import expand_card_references
 from styleforge.orchestration.semantic_constraints import (
     item_satisfies_constraints,
     product_verification_terms,
@@ -288,6 +291,24 @@ def _rain_forecast(environment: Any) -> bool:
     return False
 
 
+def allow_dry_encoding(environment: Any, request: str) -> bool:
+    """Require an observed low precipitation probability and no rain requirement."""
+    weather = getattr(environment, "last_weather_facts", None)
+    if not weather or weather.status != "available" or weather.default_applied:
+        return False
+    if (_rain_forecast(environment) or is_rain_request(request)
+            or re.search(r"雨|防水|防泼|防滑|涉水|雪|waterproof|water[- ]resistant|snow", request, re.I)):
+        return False
+    if (weather.precipitation_probability_percent is not None
+            and not 0 <= weather.precipitation_probability_percent < 60):
+        return False
+    days = weather.days or [weather]
+    return all(
+        d.precipitation_probability_percent is not None
+        and 0 <= d.precipitation_probability_percent < 60 for d in days
+    )
+
+
 def _weather_penalty(item, cold, rainy):
     if cold and open_footwear_conflict(item):
         return 0.75
@@ -300,6 +321,83 @@ def _weather_penalty(item, cold, rainy):
     if cold and re.search(r"\bmini[- ]?(dress|skirt)\b|迷你裙|超短裙", text):
         return 0.45
     return 0
+
+
+def _activity_needs(request: str) -> tuple[bool, bool]:
+    """Soft ranking hints only. Explicit choices and pinned IDs keep precedence."""
+    text = re.sub(r"(?:不必|不用|无需|不需要|不想|不会|不要)(?:再|长时间)?(?:举灯牌|举牌|久站|走很久|站很久)", "", request)
+    hands = bool(re.search(r"举(?:着)?(?:灯牌|应援牌|牌子|牌)|腾出双手|解放双手|双手要空|hands[- ]free", text, re.I))
+    standing = bool(re.search(r"久站|站很久|站着|长时间站立|走很久|长时间步行|站立数小时", text))
+    return hands, standing
+
+
+def _removable_layer(request: str) -> bool:
+    if re.search(r"(?:不想|不穿|不带|不要|不用|不必|无需|别加|去掉)(?:任何|穿|带|加|再|做)?(?:外套|外层|外搭|叠穿|层叠|分层)", request):
+        return False
+    return bool(re.search(r"层叠穿脱|叠穿|分层穿搭|分层穿脱|可脱卸外搭|removable layers?", request, re.I))
+
+
+def _activity_reserve(pool, slot, cold, hands, standing):
+    """Keep alternatives in the existing per-slot quota, never assert product performance."""
+    ranked = []
+    for item in pool:
+        text = _item_text(item)
+        visual = str(getattr(item, "visual_description", "") or "").lower()
+        hints = text + " " + visual + " " + " ".join(map(str, getattr(item, "features", ()) or ()))
+        score = 0
+        if hands and slot == "bag":
+            if re.search(r"cross[- ]?body|backpack|斜挎|双肩", text):
+                score = 2
+        elif standing and slot == "footwear":
+            if _shoe_profile(item) != "heel" and not open_footwear_conflict(item):
+                score = 2 if re.search(r"sneaker|trainer|walking shoe|运动鞋|步行鞋", text) else 0
+        elif cold and slot in {"outerwear", "top", "bottom", "one_piece"}:
+            positive, risk = _cold_scene_item_signal(item, item_feature_evidence(item))
+            if not risk and not re.search(
+                r"半透|透视|镂空|七分|短袖|无袖|露腰|拖地|floor-length|cropped|sheer|sleeveless", hints
+            ):
+                score = positive + int("full-length" in hints or "长袖" in hints)
+        if score > 0:
+            ranked.append((score, item.item_id))
+    return [uid for _, uid in sorted(ranked, key=lambda pair: -pair[0])[:2]]
+
+
+def _cold_coverage_risk(item):
+    """Use visible coverage for ranking only, never as evidence of insulation."""
+    slot = infer_slot(item.item_type)
+    if slot not in {"top", "bottom", "one_piece", "outerwear"}:
+        return False
+    text = _item_text(item) + " " + str(getattr(item, "visual_description", "") or "").lower()
+    if slot == "bottom":
+        return bool(re.search(r"七分裤|五分裤|短裤|超短裙|露踝|\bcropped\b|\bcapri\b|\bshorts\b", text))
+    sleeve = visible_sleeve_length(getattr(item, "attributes", None))
+    return sleeve in {"short", "none", "elbow", "half", "three-quarter", "3/4"} or bool(
+        re.search(r"七分袖|五分袖|短袖|无袖|露肩|露腰|半透|镂空|背心|three[- ]quarter|3/4|sleeveless|"
+                  r"short[- ]sleeve|cropped|sheer|cut[- ]out", text + " " + sleeve)
+    )
+
+
+def _cold_fill_layers(layers, fixed, visible):
+    """Prefer evidenced coverage over repeated use of a short-sleeve layer."""
+    pinned = [item for item in layers if item.item_id in fixed]
+    if pinned:
+        return pinned
+    preferred = []
+    for item in layers:
+        sleeve = visible_sleeve_length(getattr(item, "attributes", None))
+        text = " ".join((
+            _item_text(item), str(getattr(item, "visual_description", "") or ""),
+            sleeve,
+            " ".join(map(str, getattr(item, "features", ()) or ())),
+        )).lower()
+        if _cold_coverage_risk(item) or re.search(r"three[- ]quarter|sleeveless|cropped|短袖|无袖", text):
+            continue
+        if sleeve in {"long", "full-length"} or re.search(
+            r"长袖|long[- ]sleeve|full[- ]length|羽绒|棉服|羊羔绒|puffer|parka|down jacket", text
+        ):
+            preferred.append(item)
+    # Preserve the original ranked pool if there is no stronger alternative.
+    return sorted(preferred, key=lambda item: item.item_id not in visible) or layers
 
 
 def _skirt_interest(request: str) -> bool:
@@ -437,6 +535,20 @@ class BatchRecommendationRunner:
         initial_facts = state.get("environment_facts")
         original_ids = [item.item_id for item in getattr(initial_facts, "request_candidates", [])]
         state["environment_facts"] = self._expanded_candidate_facts(state)
+        activity_hint = ""
+        if (getattr(getattr(self.runtime, "structured_context", None), "layering", False)
+                and _removable_layer(str(state.get("request") or "")) and not event.black_tie):
+            activity_hint += "逐套核对内搭和可单独脱下的外搭，单件衣物的层次设计不算叠穿；缺少合适外搭时说明限制。"
+        if getattr(getattr(self.runtime, "structured_context", None), "activity", False) and not event.black_tie:
+            hands, standing = _activity_needs(str(state.get("request") or ""))
+            if hands:
+                activity_hint += "需腾出双手时，未要求包可省略；若配包，优先有斜挎或双肩依据的款式。"
+            if standing:
+                activity_hint += "久站时优先包脚低跟运动鞋，避开拖地裤脚；不凭外观保证缓震或支撑。"
+            if (hands or standing) and _cold_forecast(self.environment):
+                activity_hint += "低温时逐套核对腰腹、脚踝与手臂覆盖；优先不透肤长袖、全长裤和保暖外套。"
+            if activity_hint:
+                activity_hint = "在用户要求及固定单品允许时：" + activity_hint
         generation_contexts: list[dict[str, Any]] = []
         round_diagnostics: list[dict[str, Any]] = []
         # A capsule must not be steered into novelty-first core blueprints.
@@ -505,6 +617,7 @@ class BatchRecommendationRunner:
                         f"本轮一次生成 {generation_count} 套完整候选供审校比较；最终只返回最佳 {target} 套。"
                         "优先保证场景适配，再保证方向差异。"
                         + event.review_rule()
+                        + activity_hint
                         + (f"用户不想穿的颜色：{', '.join(event.avoid)}。避免选用这些主色。"
                            if event.avoid else "")
                         + (f"优先用以下主题色单品呼应活动：{', '.join(event.colors)}。"
@@ -536,13 +649,16 @@ class BatchRecommendationRunner:
                 allow_protocol_retry=not bool(round_index),
             )
             if getattr(call, "bundle", None) is not None:
-                message = call.bundle.model_user_message
+                message = expand_card_references(call.bundle)
                 sent = [item.item_id for item in round_state["environment_facts"].request_candidates
                         if item_fact_text(item, description_limit=160) in message]
                 generation_contexts[-1].update(
                     prompt_card_ids=sent, prompt_card_count=len(sent),
                     missing_card_ids=[uid for uid in context_ids if uid not in sent],
                 )
+                usage = getattr(getattr(self.runtime, "structured_context", None), "rows", [])
+                if usage and usage[-1].get("applied") and usage[-1].get("projection_selected"):
+                    generation_contexts[-1]["structured_projection"] = dict(usage[-1])
             if call.protocol_error is not None:
                 round_diagnostic["status"] = "protocol_error"
                 feedback_parts = ["批量 Stylist 输出未通过协议校验"]
@@ -1174,6 +1290,9 @@ class BatchRecommendationRunner:
             for slot in quotas
         }
         prior_visible = {item.item_id for item in original} if reviewed else set()
+        hands, standing = (False, False)
+        if getattr(getattr(self.runtime, "structured_context", None), "activity", False):
+            hands, standing = _activity_needs(str(state.get("request") or ""))
         for slot in slot_order:
             quota = quotas.get(slot, 0)
             visible = sum(
@@ -1211,6 +1330,11 @@ class BatchRecommendationRunner:
                 family = "dress" if slot == "one_piece" else "skirt"
                 reserve = [item.item_id for item in pool if item.item_type == family
                            and item.item_id not in ordered][:2]
+            if (hands or standing) and not event.black_tie:
+                preferred = _activity_reserve(
+                    [item for item in pool if item.item_id not in ordered], slot, cold, hands, standing
+                )
+                reserve = list(dict.fromkeys([*preferred, *reserve]))[:2]
             if prior_visible and reserve and all(uid in prior_visible for uid in reserve):
                 # A repair should have an unseen option alongside its pinned baseline.
                 fresh = next((i.item_id for i in pool if i.item_id not in prior_visible
@@ -1235,6 +1359,21 @@ class BatchRecommendationRunner:
             if item.item_id not in ordered:
                 ordered.append(item.item_id)
         ordered = ordered[:context_limit]
+        # Add missing evidence after normal selection so no prior card is displaced.
+        retrieval = state.get("batch_revision_retrieval") or {}
+        if getattr(getattr(self.runtime, "structured_context", None), "mode", "") in (
+            "revision_evidence", "revision_evidence_table",
+        ):
+            additions = []
+            for aspect in retrieval.get("revision_evidence", []):
+                refs = aspect["item_ids"]
+                if refs and not any(uid in ordered for uid in refs):
+                    ordered.append(refs[0])
+                    additions.append(refs[0])
+                    if len(additions) >= 8:
+                        break
+            if retrieval:
+                retrieval["added_evidence_ids"] = additions
         ordered = [item.item_id for item in self.environment.wardrobe_items_for(ordered)
                    if item_satisfies_constraints(item, constraints)]
         # Reuse the authoritative snapshot projection (including color source)
@@ -1427,6 +1566,7 @@ class BatchRecommendationRunner:
         groups: list[list[Any]] = []
         bindings: list[tuple[int, int]] = []
         evidence_filters: list[dict[str, Any]] = []
+        revision_evidence = []
         for target_index, (entry, target) in enumerate(zip(entries, targets, strict=True)):
             outfit = entry.get("outfit")
             items = list(getattr(outfit, "items", None) or [])
@@ -1493,6 +1633,15 @@ class BatchRecommendationRunner:
                 })
                 if not group:
                     continue
+                if getattr(getattr(self.runtime, "structured_context", None), "mode", "") in (
+                    "revision_evidence", "revision_evidence_table",
+                ):
+                    # Never use inferred revision criteria as hard user constraints.
+                    for link in revision_links([{**target, "replacements": [replacement]}], group):
+                        revision_evidence.append({
+                            "target_index": target_index + 1, "slot": slot, "aspect": link.aspect,
+                            "item_ids": [uid for uid, _, _ in link.references][:12],
+                        })
                 goal_terms: list[str] = []
                 for fit_goal in fit_goals:
                     if str(self._value(fit_goal, "slot", "")) != slot:
@@ -1545,6 +1694,7 @@ class BatchRecommendationRunner:
             "targets": targets,
             "searches": retrieval_rows,
             "evidence_filters": evidence_filters,
+            **({"revision_evidence": revision_evidence} if revision_evidence else {}),
         }
 
     @staticmethod
@@ -1772,6 +1922,7 @@ class BatchRecommendationRunner:
         target: int,
         enforce_core_diversity: bool,
         excluded_signatures: set[tuple[str, ...]] | None = None,
+        allow_cold_ranking: bool = True,
     ) -> list[dict[str, Any]]:
         """Fill a bounded Agent slate from safe grounded cores without more LLM calls."""
         if len(existing) >= target:
@@ -1798,6 +1949,16 @@ class BatchRecommendationRunner:
         outerwear = by_slot.get("outerwear", [])
         if sun or windy:
             outerwear = [item for item in outerwear if not _exposed_layer(item)] or outerwear
+        rotate_layers = False
+        cold_fill = (allow_cold_ranking
+                and getattr(getattr(self.runtime, "structured_context", None), "cold_fill", False)
+                and outerwear and _cold_forecast(self.environment)
+                and not self._reuse_requested(state) and not event_guidance(state).black_tie)
+        if cold_fill:
+            visible = {i.item_id for i in getattr(state.get("environment_facts"), "request_candidates", [])}
+            layers = _cold_fill_layers(outerwear, set(self._fixed_ids(state)), visible)
+            rotate_layers = layers is not outerwear
+            outerwear = layers
         travel_bags = by_slot.get("bag", [])
         walking_travel = _is_walking_context(
             request,
@@ -1807,6 +1968,13 @@ class BatchRecommendationRunner:
             sun or windy or _cold_forecast(self.environment) or {"warm", "waterproof", "windproof"} & desired
             or any(marker in request.lower() for marker in ("外层", "外套", "coat", "outerwear"))
         )
+        if (getattr(getattr(self.runtime, "structured_context", None), "layering", False)
+                and _removable_layer(request) and not event_guidance(state).black_tie):
+            needs_outerwear = True
+            if not _cold_forecast(self.environment) and not self._fixed_ids(state):
+                outerwear = sorted(outerwear, key=lambda item: bool(re.search(
+                    r"puffer|padded|parka|down jacket|羽绒|棉服|厚重", _item_text(item)
+                )))
         if re.search(r"(?:不穿|不带|不要|不用|别加|去掉)(?:任何|穿|带|加)?(?:外套|外层|外搭)", request):
             needs_outerwear = False
         seen = {
@@ -1834,6 +2002,10 @@ class BatchRecommendationRunner:
         remaining_cores = [core for core in cores if not missing_required_slots(core, required_core)]
         event = event_guidance(state)
         self._rank_event_cores(remaining_cores, event)
+        if cold_fill and not self._fixed_ids(state):
+            risks = {item.item_id: _cold_coverage_risk(item)
+                     for pool in by_slot.values() for item in pool}
+            remaining_cores.sort(key=lambda core: sum(risks.get(i.item_id, False) for i in core))
         diversify = not walking_travel and not self._reuse_requested(state)
         if diversify and _skirt_interest(request):
             used = {str(uid) for entry in existing for uid in entry.get("item_ids", [])}
@@ -1879,6 +2051,7 @@ class BatchRecommendationRunner:
             else:
                 remaining_cores = remaining_cores * min(target, 3)
         variant_by_core: dict[tuple[str, ...], int] = {}
+        layer_offsets: dict[tuple[str, ...], int] = {}
         while remaining_cores:
             if seen_core and enforce_core_diversity:
                 core = max(
@@ -1903,7 +2076,11 @@ class BatchRecommendationRunner:
             selected = list(core)
             # Core alternatives cannot be concatenated (dress + separates).
             if outerwear and (needs_outerwear or active_transition or (meal and any(map(_exposed_top, core)))):
-                selected.append(outerwear[variant % len(outerwear)])
+                layer_index = variant
+                if rotate_layers:
+                    # Advance once per retry, even when a previous variant was rejected.
+                    layer_index += layer_offsets.setdefault(core_key, len(existing) + len(filled))
+                selected.append(outerwear[layer_index % len(outerwear)])
             if walking_travel and travel_bags and variant % 2 == 0:
                 # Optional support items yield distinct full-set variants when
                 # the only safe rain core must be reused. Required bags are
@@ -1984,6 +2161,15 @@ class BatchRecommendationRunner:
             )
             if len(existing) + len(filled) >= target:
                 break
+        if cold_fill and len(existing) + len(filled) < target and not self._fixed_ids(state):
+            # A small closet may require an alternate layer for a valid distinct set.
+            # Retry once with the same constraints and the cached original pool.
+            baseline = self._deterministic_fill(
+                state, existing, target=target, enforce_core_diversity=enforce_core_diversity,
+                excluded_signatures=excluded_signatures, allow_cold_ranking=False,
+            )
+            if len(baseline) > len(filled):
+                return baseline
         return filled
 
     def _candidate_core_pool(

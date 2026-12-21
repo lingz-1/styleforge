@@ -1535,6 +1535,9 @@ class MultiTaskWorkflow:
             "agent_tools": tool_usage,
             "agent_protocol": protocol_usage,
             "state_projection": state_projection_usage,
+            **({"structured_context": rows} if (rows := [
+                row for outcome in outcome_list for row in outcome.get("_structured_context", [])
+            ]) else {}),
             "master_plans": [
                 dict(outcome["master_plan"])
                 for outcome in outcome_list
@@ -1912,6 +1915,8 @@ class MultiTaskWorkflow:
                     outcome["_tool_usage"] = harness.tool_usage
                     outcome["_protocol_usage"] = harness.protocol_usage
                     outcome["_state_projection_usage"] = harness.state_projection_usage
+                    if getattr(harness, "structured_context_usage", None):
+                        outcome["_structured_context"] = harness.structured_context_usage
                     usage_entries.append(harness.llm_usage)
                     outcomes.append(outcome)
             diagnostics = self._task_diagnostics(outcomes)
@@ -2872,6 +2877,8 @@ class MultiTaskWorkflow:
             outcome["_tool_usage"] = harness.tool_usage
             outcome["_protocol_usage"] = harness.protocol_usage
             outcome["_state_projection_usage"] = harness.state_projection_usage
+            if getattr(harness, "structured_context_usage", None):
+                outcome["_structured_context"] = harness.structured_context_usage
             # H3a: expose the layered preference view the Stylist actually
             # saw so the front end renders the bounded context (环境定位
             # + 分层偏好 + 对话上下文) instead of the full profile dump.
@@ -3099,6 +3106,8 @@ class MultiTaskWorkflow:
             outcome["_tool_usage"] = harness.tool_usage
             outcome["_protocol_usage"] = harness.protocol_usage
             outcome["_state_projection_usage"] = harness.state_projection_usage
+            if getattr(harness, "structured_context_usage", None):
+                outcome["_structured_context"] = harness.structured_context_usage
             diagnostics = self._task_diagnostics(outcome)
             compatibility_retrieval = dict(
                 (extension_facts.get("facts") or {}).get("compatibility_evidence")

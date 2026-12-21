@@ -22,14 +22,22 @@ def feature_sources(item: Any) -> dict[str, list[str]]:
 
 def feature_evidence_text(item: Any) -> str:
     sources = feature_sources(item)
+    return _render_features(*_feature_fields(sources))
+
+
+def _feature_fields(sources: dict[str, list[str]]) -> tuple[str, str, str]:
     return (
-        f"catalog_features={','.join(sources['catalog']) or '-'};"
-        f"visual_features={','.join(sources['visual']) or '-'};"
-        f"visual_hints(非功能证据)={','.join(sources['visual_hints']) or '-'}"
+        ",".join(sources["catalog"]) or "-",
+        ",".join(sources["visual"]) or "-",
+        ",".join(sources["visual_hints"]) or "-",
     )
 
 
-def item_fact_text(item: Any, *, description_limit: int | None = None) -> str:
+def _render_features(catalog: str, visual: str, hints: str) -> str:
+    return f"catalog_features={catalog};visual_features={visual};visual_hints(非功能证据)={hints}"
+
+
+def item_fact_fields(item: Any, *, description_limit: int | None = None) -> tuple[str, ...]:
     description = str(getattr(item, "description", "") or "").replace("\n", " ")
     if description_limit is not None:
         description = description[:description_limit]
@@ -44,11 +52,51 @@ def item_fact_text(item: Any, *, description_limit: int | None = None) -> str:
         confidence = getattr(item, "attribute_confidence", None)
     layers = getattr(getattr(item, "structure", None), "allowed_layers", None) or []
     layer_text = ",".join(str(getattr(layer, "value", layer)) for layer in layers)
+    features = feature_sources(item)
     return (
-        f"{item.item_id} | {item.item_type} | {item.name} | {item.color} | "
-        + (f"allowed_layers={layer_text} | " if layer_text else "")
-        + f"color_source={getattr(item, 'color_source', 'catalog')};"
-        + ("color_conflict=true（配色请核对实物）;" if conflict else "")
-        + f"color_confidence={confidence} | {feature_evidence_text(item)} | {description}"
-        + (f" | visual_description(图像推断，非功能保证)={visual_description}" if visual_description else "")
+        str(item.item_id),
+        str(item.item_type),
+        str(item.name),
+        str(item.color),
+        layer_text,
+        str(getattr(item, "color_source", "catalog")),
+        "true（配色请核对实物）" if conflict else "",
+        str(confidence),
+        *_feature_fields(features),
+        description,
+        visual_description,
     )
+
+
+def render_item_fields(fields: tuple[str, ...]) -> str:
+    (
+        uid,
+        kind,
+        name,
+        color,
+        layer_text,
+        source,
+        conflict,
+        confidence,
+        catalog,
+        visual,
+        hints,
+        description,
+        visual_description,
+    ) = fields
+    return (
+        f"{uid} | {kind} | {name} | {color} | "
+        + (f"allowed_layers={layer_text} | " if layer_text else "")
+        + f"color_source={source};"
+        + (f"color_conflict={conflict};" if conflict else "")
+        + f"color_confidence={confidence} | {_render_features(catalog, visual, hints)} | {description}"
+        + (
+            f" | visual_description(图像推断，非功能保证)={visual_description}"
+            if visual_description
+            else ""
+        )
+    )
+
+
+def item_fact_text(item: Any, *, description_limit: int | None = None) -> str:
+    return render_item_fields(item_fact_fields(item, description_limit=description_limit))

@@ -15,7 +15,7 @@ from copy import deepcopy
 from typing import Any
 
 from styleforge.agentic.agentic_contract import StyleForgeState
-from styleforge.agentic.batch_recommendation import BatchRecommendationRunner
+from styleforge.agentic.batch_recommendation import BatchRecommendationRunner, allow_dry_encoding
 from styleforge.agentic.context.evidence_store import EvidenceStore
 from styleforge.agentic.context.guard import ContextGuard
 from styleforge.agentic.context.state_projection import (
@@ -103,6 +103,10 @@ class StyleForgeHarness:
             max_single_model_call_seconds=max_single_model_call_seconds,
         )
         self.evidence_store = EvidenceStore()
+        if self.runtime.structured_context.mode == "dry_weather":
+            self.runtime.structured_context.weather_allowed = lambda request: allow_dry_encoding(
+                environment, request
+            )
         self.batch_recommendation = BatchRecommendationRunner(self.runtime, environment)
         self.direct_styling_graph = build_direct_styling_graph(
             self.runtime,
@@ -143,6 +147,10 @@ class StyleForgeHarness:
     def state_projection_usage(self) -> dict[str, Any]:
         """Deterministic SRCC projection/recovery counters (opt-in)."""
         return self.runtime.state_projection_usage
+
+    @property
+    def structured_context_usage(self) -> list[dict[str, Any]]:
+        return list(self.runtime.structured_context.rows)
 
     def _prepare_state(self, state: StyleForgeState) -> dict[str, Any]:
         prepared = {**state, **task_spec_state(state.get("task_spec"))}

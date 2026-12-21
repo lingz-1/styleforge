@@ -17,7 +17,7 @@ control is not allowed to.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from time import perf_counter
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -36,6 +36,7 @@ from styleforge.agentic.context.assembler import ContextAssembler
 from styleforge.agentic.context.grounding import required_searchable_kinds
 from styleforge.agentic.context.guard import ContextGuard
 from styleforge.agentic.context.prompt_assembler import PromptAssembler, PromptBundle
+from styleforge.agentic.context.structured_context import StructuredContext, restore_tool_ids
 from styleforge.agentic.context.rolling_compaction import (
     CONTEXT_COMPACTOR_AGENT,
     RollingContextCompactor,
@@ -47,7 +48,6 @@ from styleforge.agentic.runtime.external_write_approval import ExternalWriteAppr
 from styleforge.agentic.runtime.tool_runtime import ToolRuntime
 from styleforge.common.errors import ErrorCode
 
-logger = logging.getLogger(__name__)
 from styleforge.common.observability import observability
 from styleforge.llm.client import (
     LlmUnavailable,
@@ -56,6 +56,7 @@ from styleforge.llm.client import (
     llm_request_deadline,
 )
 
+logger = logging.getLogger(__name__)
 
 class ContextLimitError(RuntimeError):
     """The ContextGuard refused the model call (CONTEXT_LIMIT) — never faked."""
@@ -259,6 +260,7 @@ class AgentRuntime:
             agent_instruction_versions=agent_instruction_versions,
         )
         self.guard = guard or ContextGuard()
+        self.structured_context = StructuredContext()
         self.context_compactor = context_compactor or RollingContextCompactor()
         # Opt-in SRCC group D. None preserves the existing recent-observations
         # prompt and rolling-compaction behavior.
@@ -744,11 +746,54 @@ class AgentRuntime:
     ) -> PromptBundle:
         """Assemble the prompt for one agent (frozen #15) — no guard applied."""
         context = self.assembler.assemble(agent, state)
-        if self.state_projector is not None:
-            context = self.state_projector.project(agent, state, context)
         if tools is None:
             tools = self.registry.runtime_available(agent, self.runtime_capabilities)
-        return self.prompt_assembler.build(agent, context, tools, output_schema=output_schema)
+        if self.state_projector is not None:
+            context = self.state_projector.project(agent, state, context)
+        if (self.structured_context.mode == "repair_only" and agent == "critic_batch"
+                and set((output_schema or {}).get("properties", {})) == {"repairs"}
+                and (state.get("batch_review_context") or {}).get("phase") == "directive_repair"):
+            return self.prompt_assembler.build(
+                agent, context, tools, output_schema=output_schema, directive_only=True,
+            )
+        is_review = agent == "critic_batch" and "reviews" in (output_schema or {}).get("properties", {})
+        stable_review = is_review and self.structured_context.stable_review
+        if is_review and (self.structured_context.mode == "review_named" or stable_review):
+            bundle = self.prompt_assembler.build(
+                agent, context, tools, output_schema=output_schema,
+                named_reviews=self.structured_context.mode == "review_named", stable_review=stable_review,
+            )
+        else:
+            bundle = self.prompt_assembler.build(agent, context, tools, output_schema=output_schema)
+        if (self.structured_context.mode in {"review_positions", "review_structures"} and is_review
+                and not tools and not bundle.security_report.signal_count
+                and (context.batch_review_context or {}).get("phase") == "candidate_pool"
+                and not (context.batch_review_context or {}).get("protocol_feedback")
+                and (self.structured_context.mode != "review_structures" or "构型" not in bundle.model_user_message)):
+            compact = self.prompt_assembler.build(
+                agent, context, tools, output_schema=output_schema,
+                review_positions=self.structured_context.mode == "review_positions",
+                review_structures=self.structured_context.mode == "review_structures",
+                stable_review=stable_review,
+            )
+            if (compact.security_report == bundle.security_report
+                    and len(compact.model_user_message) < len(bundle.model_user_message)):
+                return compact
+        research = None
+        if (self.structured_context.mode in {"apply", "shadow"} and agent == "research_synthesizer"
+                and not tools and context.state_aware_observations):
+            # Keep raw dependencies, errors, the state snapshot and protocol messages.
+            raw = [item for item in context.tool_observations
+                   if not (item.get("observation_ref") and "archived_chars" in item)]
+            reduced = replace(context, tool_observations=raw, tool_free_projection=True)
+            research = self.prompt_assembler.build(agent, reduced, tools, output_schema=output_schema)
+        return self.structured_context.select(
+            agent, context, bundle, getattr(self.guard, "char_budget", 0), research=research,
+            state=state,
+            rebuild=lambda projected: self.prompt_assembler.build(
+                agent, projected, tools, output_schema=output_schema, stable_review=stable_review
+            ),
+        )
 
     def execute_tool(
         self,
@@ -831,6 +876,11 @@ class AgentRuntime:
             tools=bundle.tools,
             tool_choice=tool_choice,
         )
+        if agent == "stylist_batch" and bundle.item_aliases:
+            try:
+                tool_blocks = restore_tool_ids(tool_blocks, bundle.item_aliases)
+            except ValueError:
+                return None, [], "单品编号无效，请仅使用本轮候选中的编号"
         decision, error = _parse_decision(decision_text, decision_model)
         if error is not None and decision is None and tool_blocks:
             # A tool-calling provider may return an empty assistant text when the

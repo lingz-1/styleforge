@@ -226,6 +226,38 @@ def select_product_evidence_candidates(
     )
 
 
+def visible_product_evidence(
+    items: Sequence[Any], fit_goals: Sequence[Any], original: ProductEvidenceRuntimeContext,
+) -> ProductEvidenceRuntimeContext | None:
+    """Recheck the final visible snapshots with the Critic's catalog-only matcher."""
+    parsed = _parsed_product_goals(fit_goals, strict=True)
+    if len(parsed) != len(original.groups):
+        return None
+    groups = []
+    visible = []
+    for (index, goal), group in zip(parsed, original.groups):
+        if (group.requirement_id != f"fit_goal_{index + 1}" or group.slot != goal.slot
+                or group.source_text != goal.source_text):
+            return None
+        citations = {}
+        for item in items:
+            matches = _item_goal_citations(item, goal)
+            if matches:
+                citations[item.item_id] = matches[0]
+        # Keep the retrieval order for previously selected items.
+        ids = tuple(dict.fromkeys([uid for uid in group.item_ids if uid in citations] + list(citations)))
+        groups.append(group.model_copy(update={
+            "status": "supported" if ids else "unknown", "item_ids": ids,
+            "evidence": tuple(citations[uid] for uid in ids),
+        }))
+        visible.extend(ids)
+    return ProductEvidenceRuntimeContext(
+        groups=tuple(groups), pinned_item_ids=original.pinned_item_ids,
+        visible_item_ids=tuple(dict.fromkeys(visible)),
+        unresolved_requirement_ids=tuple(g.requirement_id for g in groups if not g.item_ids),
+    )
+
+
 def build_candidate_evidence_matrix(
     *,
     candidate_index: int,
@@ -298,4 +330,5 @@ __all__ = [
     "RequirementEvidenceRow",
     "build_candidate_evidence_matrix",
     "select_product_evidence_candidates",
+    "visible_product_evidence",
 ]
