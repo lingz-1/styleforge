@@ -71,7 +71,7 @@ def test_llm_semantic_router_is_the_structured_production_router() -> None:
     assert "只指定衣橱中的一个品类或候选池" in llm.calls[0]["system"]
     assert "low heel/block heel/flat 只证明跟型" in llm.calls[0]["system"]
     assert "comfort/cushion/support/padded/insole" in llm.calls[0]["system"]
-    fit_goal_schema = llm.calls[0]["json_schema"]["properties"]["fit_goals"]["items"]
+    fit_goal_schema = llm.calls[0]["json_schema"]["anyOf"][0]["properties"]["fit_goals"]["items"]
     assert "capability" in fit_goal_schema["required"]
     assert "warmth" in fit_goal_schema["properties"]["capability"]["enum"]
 

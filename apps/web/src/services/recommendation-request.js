@@ -72,7 +72,27 @@ export async function waitForPersistedTask({
     try {
       const response = await getTaskRequest(userId, idempotencyKey)
       const task = response.data || {}
+      if (!isCurrent()) return null
+      if ((task.user_id && task.user_id !== userId) ||
+          (task.idempotency_key && task.idempotency_key !== idempotencyKey)) {
+        return { status: 'failed', error: '恢复结果与当前请求不匹配' }
+      }
       if (task.response) return { status: 'completed', payload: task.response }
+      // The workflow commits before the HTTP wrapper stores its full response.
+      // Recover the same terminal snapshot as POST replay, without resubmitting.
+      if (task.run_id && task.result &&
+          ['completed', 'infeasible', 'needs_clarification'].includes(task.status)) {
+        return {
+          status: 'completed',
+          payload: {
+            run_id: task.run_id, user_id: userId, request: task.request,
+            task_type: task.task_type, status: task.status, result: task.result,
+            context_pack: task.context_pack, diagnostics: task.diagnostics,
+            image_endpoint_template: '/items/{item_id}/image',
+            recovered_from_task_run: true,
+          },
+        }
+      }
       if (task.status === 'failed') {
         return { status: 'failed', error: task.error_message || '任务执行失败' }
       }

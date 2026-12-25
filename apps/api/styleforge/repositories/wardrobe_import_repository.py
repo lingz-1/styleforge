@@ -272,7 +272,7 @@ def commit_import_rows(
         item_id = str(existing_item_id or str(uuid.uuid4()))
         existing_catalog = connection.execute(
             "SELECT image_filename, relative_image_path, image_status, embedding_status "
-            "FROM catalog_items WHERE item_id = %s",
+            "FROM catalog_items WHERE item_id = %s FOR UPDATE",
             (item_id,),
         ).fetchone()
         features = tuple(

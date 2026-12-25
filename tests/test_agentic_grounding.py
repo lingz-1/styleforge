@@ -390,11 +390,14 @@ def _import_api(db_dsn: str, monkeypatch) -> dict:
 def test_persist_clarification_pending_field_writes_cache(db_dsn, monkeypatch) -> None:
     context = _import_api(db_dsn, monkeypatch)
     api = context["api"]
+    with api.database_session(db_dsn) as conn:
+        sid = api.create_chat_session(conn, user_id="u")["session_id"]
+        api.set_chat_session_context(conn, "u", sid, {"thread_grounding": {"activity": "观看《风声》"}})
     written: dict = {}
     monkeypatch.setattr(
         api,
         "get_session_outfit_cache",
-        lambda client, sid: {"thread_grounding": {"activity": "观看《风声》"}},
+        lambda client, sid: {"thread_grounding": {"activity": "旧缓存"}},
     )
     monkeypatch.setattr(
         api, "set_session_outfit_cache", lambda client, sid, ctx, ttl: written.update(ctx)
@@ -408,7 +411,7 @@ def test_persist_clarification_pending_field_writes_cache(db_dsn, monkeypatch) -
         }
     }
     api._persist_clarification_pending_field(
-        TaskExecutionInput(user_id="u", session_id="sess-1", request="下半年去看风声音乐剧怎么穿"),
+        TaskExecutionInput(user_id="u", session_id=sid, request="下半年去看风声音乐剧怎么穿"),
         payload,
     )
     assert written["thread_grounding"]["pending_field"] == "destination_city"
@@ -418,13 +421,16 @@ def test_persist_clarification_pending_field_writes_cache(db_dsn, monkeypatch) -
 def test_persist_skips_completed_outcome(db_dsn, monkeypatch) -> None:
     context = _import_api(db_dsn, monkeypatch)
     api = context["api"]
+    with api.database_session(db_dsn) as conn:
+        sid = api.create_chat_session(conn, user_id="u")["session_id"]
+        api.set_chat_session_context(conn, "u", sid, {"thread_grounding": {"activity": "观看《风声》"}})
     written: dict = {}
     monkeypatch.setattr(api, "get_session_outfit_cache", lambda client, sid: {})
     monkeypatch.setattr(
         api, "set_session_outfit_cache", lambda client, sid, ctx, ttl: written.update(ctx)
     )
     api._persist_clarification_pending_field(
-        TaskExecutionInput(user_id="u", session_id="sess-1", request="帮我搭一套"),
+        TaskExecutionInput(user_id="u", session_id=sid, request="帮我搭一套"),
         {"agentic_outcome": {"status": "completed"}},
     )
     assert written == {}
@@ -433,6 +439,9 @@ def test_persist_skips_completed_outcome(db_dsn, monkeypatch) -> None:
 def test_persist_handles_list_outcome_modify_path(db_dsn, monkeypatch) -> None:
     context = _import_api(db_dsn, monkeypatch)
     api = context["api"]
+    with api.database_session(db_dsn) as conn:
+        sid = api.create_chat_session(conn, user_id="u")["session_id"]
+        api.set_chat_session_context(conn, "u", sid, {"thread_grounding": {"activity": "观看《风声》"}})
     written: dict = {}
     monkeypatch.setattr(api, "get_session_outfit_cache", lambda client, sid: {})
     monkeypatch.setattr(
@@ -448,7 +457,7 @@ def test_persist_handles_list_outcome_modify_path(db_dsn, monkeypatch) -> None:
         ]
     }
     api._persist_clarification_pending_field(
-        TaskExecutionInput(user_id="u", session_id="sess-1", request="什么时候去？"),
+        TaskExecutionInput(user_id="u", session_id=sid, request="什么时候去？"),
         payload,
     )
     assert written["thread_grounding"]["pending_field"] == "date"

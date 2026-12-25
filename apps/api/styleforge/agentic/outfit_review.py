@@ -827,6 +827,16 @@ class BatchOutfitReviewer:
             review_context["fixed_item_ids"] = list(state["fixed_item_ids"])
         if state.get("task_type") == "outfit_modify" and state.get("base_draft") is not None:
             original = state["base_draft"].outfit
+            # Preserve the router's scope even when there are no product evidence rows.
+            scope = []
+            for goal in state.get("semantic_fit_goals") or []:
+                row = goal if isinstance(goal, dict) else goal.model_dump()
+                if row.get("slot") and row.get("evidence_basis"):
+                    scope.append({key: row.get(key) for key in (
+                        "source_text", "slot", "goal", "priority", "evidence_basis",
+                    )})
+            if scope:
+                review_context["modify_fit_goals"] = scope
             review_context["original_items"] = [item.model_dump(mode="json") for item in original.items]
             review_context["preserved_item_ids"] = [item.item_id for item in original.items
                                                     if infer_slot(item.item_type) in (state.get("semantic_preserve_slots") or [])]

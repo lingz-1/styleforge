@@ -1,6 +1,6 @@
 """Dimensioned preference model (replaces the retired ``user_memories`` table).
 
-A preference is one row keyed by ``(user_id, dimension, attribute, value)`` with
+A preference is keyed by ``(user_id, dimension, attribute, value, scope)`` with
 aggregated ``polarity``, ``confidence``, support/contradiction counters and a
 lifecycle. The counters are fed by ``services.memory_aggregator`` from
 ``preference_evidence`` rows; this module only persists and reads the model.
@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from styleforge.repositories.database import Connection, Row
+from styleforge.repositories.preference_scope import lock_user, normalize_scope, scope_key
 
 LIFECYCLES = ("short_term", "long_term_candidate", "long_term")
 DECAY_POLICIES = ("none", "slow", "normal")
@@ -38,7 +39,7 @@ def _row_to_preference(row: Row) -> dict[str, Any]:
         "value": row["value"],
         "polarity": row["polarity"],
         "lifecycle": row["lifecycle"],
-        "scope": json.loads(row["scope_json"]) if row["scope_json"] else {},
+        "scope": normalize_scope(json.loads(row["scope_json"] or "{}")),
         "confidence": row["confidence"],
         "support_score": row["support_score"],
         "contradiction_score": row["contradiction_score"],
@@ -70,15 +71,19 @@ def get_preference_by_key(
     dimension: str,
     attribute: str,
     value: str,
+    *,
+    scope: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Fetch one preference by its unique key, or ``None``."""
+    """When scope is omitted, prefer the global row for legacy callers."""
     row = connection.execute(
         f"""
         SELECT {_SELECT_COLUMNS}
         FROM preference_model
         WHERE user_id = %s AND dimension = %s AND attribute = %s AND value = %s
+          AND (%s OR scope_json = %s)
+        ORDER BY (scope_json = %s) DESC, updated_at DESC, preference_id DESC LIMIT 1
         """,
-        (user_id, dimension, attribute, value),
+        (user_id, dimension, attribute, value, scope is None, scope_key(scope), scope_key(None)),
     ).fetchone()
     return _row_to_preference(row) if row is not None else None
 
@@ -106,7 +111,7 @@ def list_preferences(
     *,
     include_inactive: bool = False,
     lifecycle: str | None = None,
-    limit: int = 100,
+    limit: int | None = 100,
 ) -> list[dict[str, Any]]:
     """Active preferences newest-first, optionally filtered by lifecycle."""
     if lifecycle is not None:
@@ -163,6 +168,7 @@ def upsert_preference(
     _validate_lifecycle(lifecycle)
     if decay_policy not in DECAY_POLICIES:
         raise ValueError(f"invalid decay_policy: {decay_policy}")
+    lock_user(connection, user_id)
     timestamp = _now()
     observed_at = last_observed_at or timestamp
     cursor = connection.execute(
@@ -173,10 +179,9 @@ def upsert_preference(
             contradiction_count, source_summary_json, decay_policy,
             last_observed_at, expires_at, active, created_at, updated_at
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1, %s, %s)
-        ON CONFLICT (user_id, dimension, attribute, value) DO UPDATE SET
+        ON CONFLICT (user_id, dimension, attribute, value, scope_json) DO UPDATE SET
             polarity = excluded.polarity,
             lifecycle = excluded.lifecycle,
-            scope_json = excluded.scope_json,
             confidence = excluded.confidence,
             support_score = excluded.support_score,
             contradiction_score = excluded.contradiction_score,
@@ -197,7 +202,7 @@ def upsert_preference(
             value,
             polarity,
             lifecycle,
-            json.dumps(scope or {}, ensure_ascii=False),
+            scope_key(scope),
             float(confidence),
             float(support_score),
             float(contradiction_score),
@@ -214,16 +219,38 @@ def upsert_preference(
     return _row_to_preference(cursor.fetchone())
 
 
+def forget_boundary(
+    connection: Connection,
+    user_id: str,
+    dimension: str,
+    attribute: str,
+    value: str,
+    scope: dict[str, Any],
+) -> str:
+    """Return the earliest excluded cutoff for derived behavior signals."""
+    row = connection.execute(
+        """
+        SELECT forgotten_at FROM preference_model
+        WHERE user_id = %s AND dimension = %s AND attribute = %s AND value = %s
+          AND scope_json = %s
+        """,
+        (user_id, dimension, attribute, value.strip().lower(), scope_key(scope)),
+    ).fetchone()
+    return row["forgotten_at"] if row else ""
+
+
 def soft_forget(
     connection: Connection,
     user_id: str,
     preference_id: int,
 ) -> bool:
     """Soft-delete one preference (revivable if observed again)."""
+    lock_user(connection, user_id)
+    timestamp = _now()
     cursor = connection.execute(
-        "UPDATE preference_model SET active = 0, updated_at = %s "
+        "UPDATE preference_model SET active = 0, updated_at = %s, forgotten_at = %s "
         "WHERE user_id = %s AND preference_id = %s",
-        (_now(), user_id, preference_id),
+        (timestamp, timestamp, user_id, preference_id),
     )
     return cursor.rowcount > 0
 
@@ -235,5 +262,6 @@ __all__ = [
     "get_preference",
     "list_preferences",
     "upsert_preference",
+    "forget_boundary",
     "soft_forget",
 ]

@@ -6,7 +6,6 @@ import importlib
 import sys
 from types import SimpleNamespace
 
-from styleforge.agentic.context.assembler import PromptContext
 from styleforge.agentic.context.guard import ContextGuard
 from styleforge.agentic.context.prompt_assembler import PromptBundle
 from styleforge.agentic.context.rolling_compaction import RollingContextCompactor
@@ -15,7 +14,6 @@ from styleforge.agentic.context.state_projection import (
     GET_OUTFIT_VERSION_TOOL,
     SEARCH_SESSION_HISTORY_TOOL,
     GetOutfitVersionInput,
-    GetObservationInput,
     InMemoryObservationArchive,
     InMemoryOutfitHistory,
     ObservationRecord,

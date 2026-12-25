@@ -9,7 +9,9 @@ the post-run memory extraction.
 from __future__ import annotations
 
 import importlib
+import json
 import sys
+import pytest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -24,9 +26,11 @@ from tests.helpers import make_item
 from tests.llm.fake_llm import FakeLlm
 
 
+@pytest.mark.parametrize("stream_first", [False, True])
 def test_execute_and_read_extended_task_over_http(
     db_dsn: str,
     monkeypatch,
+    stream_first: bool,
 ) -> None:
     database_path = db_dsn
     monkeypatch.setenv("STYLEFORGE_DATABASE_DSN", database_path)
@@ -128,6 +132,40 @@ def test_execute_and_read_extended_task_over_http(
         assert "semantic_artifacts_available" in retrieval_health
         assert "model_loaded" in retrieval_health
         assert database_path not in str(health.json())
+
+        if stream_first:
+            calls = []
+
+            async def provider(message):
+                calls.append(message)
+                yield message[:3]
+                raise TimeoutError("private")
+
+            monkeypatch.delenv("STYLEFORGE_NATIVE_ANSWER_STREAM", raising=False)
+            from types import SimpleNamespace
+            monkeypatch.setattr(api, "llm_client_from_settings",
+                                lambda _: SimpleNamespace(stream_approved=provider))
+            assert api._public_stream_provider(False) is None
+            request = {"user_id": "api-user", "request": "American Vintage 风格应该怎么穿？",
+                       "idempotency_key": "extended-task-1"}
+            for attempt in range(2):
+                streamed = client.post("/tasks/execute/stream?native_stream=true", json=request)
+                assert streamed.headers["content-type"].startswith("text/event-stream")
+                frames = streamed.text.strip().split("\n\n")
+                assert "event: result" in frames[-1], frames[-1]
+                public = json.loads(frames[-1].split("data: ", 1)[1])
+                assert not {"trace", "context_pack", "diagnostics", "agentic_outcome"} & public.keys()
+                text = "".join(json.loads(frame.split("data: ", 1)[1])
+                               for frame in frames if "event: delta" in frame)
+                assert text == public["result"]["summary"]
+                assert calls == [text]
+                recovered = client.get("/task-requests/api-user/extended-task-1?public_only=true")
+                assert recovered.json()["response"] == public
+                if attempt == 0:
+                    # Includes memory extraction, which is outside foreground usage.
+                    calls_after_execution = llm.call_count
+                else:
+                    assert llm.call_count == calls_after_execution
 
         response = client.post(
             "/tasks/execute",

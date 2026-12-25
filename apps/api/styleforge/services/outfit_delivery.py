@@ -388,6 +388,15 @@ def finalize_task_result(task_type: str, result: dict[str, Any]) -> dict[str, An
             kept = filter_deliverable_outfits(alternatives, review_required=True)
             ensure_unique_outfit_ids(kept, prefix="look")
             finalized["alternatives"] = kept
+            if len(kept) < original_count or (
+                not kept and finalized.get("status") in {"completed", "infeasible"}
+            ):
+                # Rebuild public change lists from deliverable alternatives only.
+                for field in ("added_item_ids", "replaced_item_ids", "locked_item_ids"):
+                    finalized[field] = list(dict.fromkeys(
+                        item for row in kept for item in (row.get(field) or [])
+                    ))
+                finalized["source_outfit_ids"] = [row.get("source_outfit_id", "") for row in kept]
             if kept:
                 finalized["current_outfit_id"] = str(kept[0].get("outfit_id") or "")
                 strict_count = sum(row.get("delivery_tier") == "strict_pass" for row in kept)
@@ -396,10 +405,14 @@ def finalize_task_result(task_type: str, result: dict[str, Any]) -> dict[str, An
                 finalized["delivery_status"] = "strict" if strict_count else "degraded_usable"
                 if len(kept) < original_count:
                     finalized["message"] = f"已保留 {len(kept)} 套通过审核的修改方案。"
-            elif finalized.get("status") == "completed":
-                finalized["status"] = "infeasible"
-                finalized["current_outfit_id"] = ""
-                finalized["message"] = "没有通过审核的可交付修改方案，当前搭配保持不变。"
+            elif finalized.get("status") in {"completed", "infeasible"}:
+                finalized.pop("delivery_status", None)
+                finalized["strict_alternative_count"] = 0
+                finalized["usable_alternative_count"] = 0
+                if finalized["status"] == "completed":
+                    finalized["status"] = "infeasible"
+                    finalized["current_outfit_id"] = ""
+                    finalized["message"] = "没有通过审核的可交付修改方案，当前搭配保持不变。"
     elif task_type == "item_advice":
         samples = finalized.get("sample_outfits")
         if isinstance(samples, list):

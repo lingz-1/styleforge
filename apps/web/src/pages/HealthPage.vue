@@ -17,6 +17,7 @@
         <small>{{ refreshCaption }}</small>
       </div>
     </header>
+    <TaskRecovery />
 
     <section v-if="loadError" class="error-banner" role="alert">
       <div>
@@ -199,6 +200,7 @@
 </template>
 
 <script setup>
+import TaskRecovery from "../components/TaskRecovery.vue"
 import { apiFetch } from '../services/auth.js'
 
 async function saveMetrics() {

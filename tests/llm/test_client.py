@@ -418,3 +418,33 @@ def test_chat_tools_degrades_when_tools_unsupported() -> None:
     assert diagnostics.provider_attempts == 2
     # The fallback call dropped the tools parameter.
     assert completions.requests[-1].get("tools") is None
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+def test_workflow_thinking_override_is_per_client_and_survives_fallback(disabled):
+    responses = _FakeCompletions(["{}", "{}"], fail_response_format=True, fail_tools=True)
+    client = DeepSeekClient(api_key="test", disable_thinking=disabled,
+                            client_factory=lambda **kw: _FakeChat(responses))
+    client._request_chat("system", "text", 0)
+    client._request_tools("system", "text", [SimpleNamespace(to_openai_dict=lambda: {})], "auto", 0)
+    assert len(responses.requests) == 4
+    for request in responses.requests:
+        if disabled:
+            assert request["extra_body"] == {"thinking": {"type": "disabled"}}
+        else:
+            assert "extra_body" not in request
+
+
+def test_workflow_thinking_switch_does_not_change_judge(monkeypatch):
+    from styleforge.llm.client import workflow_client_from_settings, llm_client_from_settings
+
+    settings = SimpleNamespace(deepseek_api_key="test", deepseek_model="test",
+                               deepseek_timeout=10, deepseek_max_retries=0,
+                               deepseek_base_url="https://example.invalid")
+    monkeypatch.setenv("STYLEFORGE_WORKFLOW_DISABLE_THINKING", "1")
+    assert workflow_client_from_settings(settings)._generation_options == {
+        "extra_body": {"thinking": {"type": "disabled"}}
+    }
+    assert llm_client_from_settings(settings)._generation_options == {}
+    monkeypatch.delenv("STYLEFORGE_WORKFLOW_DISABLE_THINKING")
+    assert workflow_client_from_settings(settings)._generation_options == {}

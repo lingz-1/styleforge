@@ -99,7 +99,7 @@ def complete_analysis(
     )
 
     row = connection.execute(
-        "SELECT attributes_json FROM catalog_items WHERE item_id = %s",
+        "SELECT attributes_json FROM catalog_items WHERE item_id = %s FOR UPDATE",
         (item_id,),
     ).fetchone()
     current: dict[str, Any] = {}
@@ -123,6 +123,8 @@ def complete_analysis(
         "UPDATE catalog_items SET attributes_json = %s WHERE item_id = %s",
         (json.dumps(current, ensure_ascii=False), item_id),
     )
+    from styleforge.repositories.lookup_profile import refresh_profiles
+    refresh_profiles(connection, [item_id])
 
 
 def fail_analysis(

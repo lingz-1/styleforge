@@ -30,6 +30,36 @@
       class="block"
     />
 
+    <template v-if="payload.task_type === 'wardrobe_lookup'">
+      <section v-for="group in lookupGroups" :key="group.title" class="block">
+        <h3>{{ group.title }} · {{ group.items.length }} 件</h3>
+        <div class="image-grid">
+          <button v-for="item in group.items" :key="item.item_id" type="button"
+                  class="image-cell clickable" @click="emit('select-item', item.item_id)">
+            <el-image :src="itemImage(item.item_id)" fit="cover" />
+            {{ item.name || item.item_id }}
+            <div v-for="(detail, index) in item.conditions" :key="index">
+              {{ detail.condition }} · {{ detail.status === 'conflict' ? '证据冲突，待确认' : conditionLabels[detail.state] }}
+              <small v-if="detail.status === 'conflict'">
+                {{ detail.evidence.map(e => e.values.join('、')).join(' / ') }}
+              </small>
+              <span v-if="detail.state === 'different' && detail.values">（{{ detail.values.join('、') }}）</span>
+            </div>
+          </button>
+        </div>
+      </section>
+    </template>
+    <section v-if="needsClarification && result.anchor_candidates?.length" class="block">
+      <p>选择一件单品，再发送补充说明</p>
+      <div class="image-grid">
+        <button v-for="item in result.anchor_candidates" :key="item.item_id" type="button"
+                class="image-cell clickable" @click="emit('select-item', item.item_id)">
+          <el-image :src="itemImage(item.item_id)" fit="cover" />
+          {{ item.color }} {{ item.name || item.item_id }}
+        </button>
+      </div>
+    </section>
+
     <section v-if="isRecommend && weatherFacts" class="weather-facts block">
       <div class="weather-main">
         <span class="weather-label">天气上下文 · {{ weatherSourceLabel }}</span>
@@ -395,10 +425,15 @@ async function report(eventType, outfit, arg = null) {
   }
 }
 
-const TASK_LABELS = { outfit_recommend: '穿搭推荐', outfit_modify: '局部修改', style_advice: '风格知识', item_advice: '单品搭配', wardrobe_compatibility: '衣橱兼容性', wardrobe_gap: '衣橱缺口' }
+const TASK_LABELS = { wardrobe_lookup: '衣橱查找', outfit_recommend: '穿搭推荐', outfit_modify: '局部修改', style_advice: '风格知识', item_advice: '单品搭配', wardrobe_compatibility: '衣橱兼容性', wardrobe_gap: '衣橱缺口' }
 const SLOT_LABELS = { top: '上衣', bottom: '下装', footwear: '鞋履', outerwear: '外套', one_piece: '连衣裙', bag: '包袋', accessory: '配饰' }
 
 const result = computed(() => props.payload?.result || {})
+const conditionLabels = { matched: '符合', different: '不同', unknown: '待确认' }
+const lookupGroups = computed(() => [
+  { title: '精确匹配', items: result.value.exact_items || [] },
+  { title: '相似推荐', items: result.value.similar_items ?? result.value.items ?? [] },
+].filter(group => group.items.length))
 const tips = computed(() => gapTips(result.value))
 const lookupItems = (ids) => {
   const cards = [...Object.values(result.value.compatible_items_by_slot || {}).flat(), ...(result.value.similar_wardrobe_items || [])]

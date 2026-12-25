@@ -46,6 +46,8 @@ def test_projection_masks_old_observations_deterministically_without_state_mutat
     observations = [
         _observation("search_wardrobe", "旧查询：item-coat 的完整候选列表 " + "甲" * 200),
         _observation("search_web", "旧外部结果 " + "乙" * 200),
+        _observation("search_knowledge", "稍后的知识库结果 " + "丙" * 40),
+        _observation("search_weather", "稍后的天气结果 " + "丁" * 40),
         _observation("search_knowledge", "最新知识库结果：通勤剪裁"),
     ]
     original_observations = deepcopy(observations)
@@ -58,7 +60,7 @@ def test_projection_masks_old_observations_deterministically_without_state_mutat
 
     assert state == original_state
     assert observations == original_observations
-    assert len(projected.tool_observations) == 3
+    assert len(projected.tool_observations) == 5
     assert projected.state_aware_observations is True
     first = projected.tool_observations[0]
     assert first["observation_ref"].startswith("obs_")
@@ -66,7 +68,9 @@ def test_projection_masks_old_observations_deterministically_without_state_mutat
     assert first["archived_chars"] > 200
     assert first["referenced_active_ids"] == ["item-coat"]
     assert "旧外部结果" not in projected.tool_observations[1]["observation"]
-    assert projected.tool_observations[2]["observation"].startswith("最新知识库结果")
+    assert projected.tool_observations[2]["observation"].startswith("稍后的知识库结果")
+    assert projected.tool_observations[3]["observation"].startswith("稍后的天气结果")
+    assert projected.tool_observations[4]["observation"].startswith("最新知识库结果")
 
     brief = projected.state_projection_summary
     assert "保留黑色外套" in brief
@@ -79,6 +83,27 @@ def test_projection_masks_old_observations_deterministically_without_state_mutat
     assert [item["observation_ref"] for item in projected.tool_observations] == [
         item["observation_ref"] for item in again.tool_observations
     ]
+
+
+def test_batched_tool_results_keep_a_usable_recent_window():
+    """A model may execute parallel tools before seeing their results.
+
+    Keeping only the last result hid the other retrievals from that same batch
+    and made the model repeat them in the real-model SRCC experiment.
+    """
+    state = _state(working_draft=None, current_item_ids=[], current_outfit_id="")
+    observations = [
+        _observation("search_web", f"结果{i}") for i in range(6)
+    ]
+    projector = StateContextProjector()
+    projected = projector.project(
+        "research", state, PromptContext(tool_observations=deepcopy(observations))
+    )
+    rows = projected.tool_observations
+    assert [row["observation"] for row in rows[-3:]] == ["结果3", "结果4", "结果5"]
+    assert all("已归档" in row["observation"] for row in rows[:3])
+    assert projector.usage()["kept_raw_latest"] == 3
+    assert projector.usage()["masked_observations"] == 3
 
 
 def test_active_unmaterialized_dependency_and_unresolved_failure_remain_raw():
@@ -120,12 +145,16 @@ def test_old_failure_masked_after_later_same_tool_success():
     observations = [
         _observation("search_web", "旧的失败详情", error_code="TOOL_UNAVAILABLE"),
         _observation("search_web", "后来已成功获得的活动日期和地点"),
+        _observation("search_knowledge", "后续的知识库结果"),
+        _observation("search_wardrobe", "后续的衣橱结果"),
     ]
     context = PromptContext(tool_observations=deepcopy(observations))
     projected = StateContextProjector().project("research", state, context)
     assert projected.tool_observations[0]["status"] == "error"
     assert "旧的失败详情" not in projected.tool_observations[0]["observation"]
     assert projected.tool_observations[1]["observation"] == "后来已成功获得的活动日期和地点"
+    assert projected.tool_observations[2]["observation"] == "后续的知识库结果"
+    assert projected.tool_observations[3]["observation"] == "后续的衣橱结果"
 
 
 def test_recovery_is_exact_field_selective_paginated_and_owner_scoped():
@@ -267,6 +296,8 @@ def test_harness_projection_is_opt_in_and_recovery_runs_without_a_model_call():
     old = "旧衣橱结果 item-coat 原文 " + "丙" * 120
     state = _state(tool_observations=[
         _observation("search_wardrobe", old),
+        _observation("search_knowledge", "中间的普通结果一"),
+        _observation("search_knowledge", "中间的普通结果二"),
         _observation("search_web", "搜索失败不过最新观察仍原样保留", error_code="TOOL_UNAVAILABLE"),
     ])
     bundle = harness.runtime.assemble_bundle("stylist", state)

@@ -274,6 +274,7 @@ class ClothingAttributes(BaseModel):
     features: list[str] = Field(default_factory=list)
     description: str = ""
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    field_confidence: dict[str, float] = Field(default_factory=dict)
     raw_response: str = ""
 
     @model_validator(mode="before")
@@ -301,6 +302,12 @@ class ClothingAttributes(BaseModel):
                 payload[field] = [str(v) for v in value]
             else:
                 payload[field] = []
+        scores = payload.get("field_confidence")
+        payload["field_confidence"] = {
+            k: float(v) for k, v in scores.items()
+            if k in {"primary_color","color","pattern","fit","material","subtype","sleeve_length","season","occasion","style"}
+            and type(v) in (int,float) and 0 <= v <= 1
+        } if isinstance(scores,dict) else {}
         if "confidence" in payload:
             confidence = payload["confidence"]
             try:
@@ -366,6 +373,9 @@ def build_analysis_prompt() -> str:
         "string. Every list field (COLORS, STYLE, SEASON, OCCASION, "
         "CULTURAL_ORIGIN, FEATURES) must be a JSON array, even a single-item "
         "one; NEVER a string.\n"
+        "FIELD_CONFIDENCE: estimate each populated field independently from 0 to 1. "
+        "Use low confidence for uncertain material, fit and hidden details. Do not infer fiber composition. "
+        "Use keys primary_color, pattern, fit, sleeve_length, material, subtype, season, occasion, style.\n"
         "Output this exact JSON structure (a single object, NOT wrapped in an "
         "array):\n"
         '{"type":"TYPE","subtype":"","primary_color":"COLOR","colors":["COLOR1"],'
@@ -374,7 +384,7 @@ def build_analysis_prompt() -> str:
         '"occasion":["OCCASION1"],"cultural_origin":["none"],"silhouette":"",'
         '"neckline":"","collar":"","sleeve_length":"","length":"","brand":"",'
         '"condition":"","features":[],"description":"一句中文描述",'
-        '"confidence":0.0}'
+        '"field_confidence":{},"confidence":0.0}'
     )
 
 
@@ -460,5 +470,6 @@ def attributes_to_dict(attributes: ClothingAttributes) -> dict[str, Any]:
         "condition": attributes.condition,
         "features": attributes.features,
         "description": attributes.description,
+        "field_confidence": attributes.field_confidence,
         "confidence": attributes.confidence,
     }

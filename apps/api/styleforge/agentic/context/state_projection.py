@@ -1,8 +1,8 @@
 """SRCC: deterministic state projection, recovery and history tools.
 
 This module deliberately contains no model call and no free-form summary.  It
-reads authoritative task state, keeps the latest tool observation verbatim,
-and replaces older observations in the prompt with small, stable references.
+reads authoritative task state, keeps the most recent tool observations
+verbatim, and replaces older observations in the prompt with small, stable references.
 The original observations remain available to the *owning agent in the same
 user/session* (or request-local run without identity) through the local
 ``get_observation`` tool.
@@ -20,7 +20,6 @@ import hashlib
 import json
 import logging
 import re
-from datetime import datetime, timezone
 from typing import Any, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,6 +36,13 @@ from styleforge.agentic.runtime.tool_runtime import (
     ToolContext,
 )
 from styleforge.common.errors import ErrorCode
+
+# One model turn may execute several pending tool calls before the next model
+# call. Keeping only one result makes the preceding results in that same batch
+# disappear from the next prompt, so the model can retry them until its budget
+# runs out. Keep the same small recent window as the pre-SRCC prompt: still
+# bounded, while a batch of normal retrievals remains usable without recovery.
+RECENT_ACTUAL_OBSERVATIONS = 3
 
 logger = logging.getLogger(__name__)
 
@@ -734,9 +740,10 @@ class StateContextProjector:
                 and not later_success
             )
 
-            keep_raw = index == latest_actual or bool(unresolved_material) or unresolved_failure
+            recent_actual = index in actual_indices[-RECENT_ACTUAL_OBSERVATIONS:]
+            keep_raw = recent_actual or bool(unresolved_material) or unresolved_failure
             if keep_raw:
-                if index == latest_actual:
+                if recent_actual:
                     self._usage["kept_raw_latest"] += 1
                 elif unresolved_material:
                     self._usage["kept_raw_dependency"] += 1

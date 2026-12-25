@@ -94,6 +94,7 @@ class ExtensionState(TypedDict, total=False):
     user_intent: Any
     task_spec: dict[str, Any]
     task_preferences: list[Any]
+    raw_preferences: list[Any]
     task_state: Any
     plan: Any
     thread_context: dict | None
@@ -347,7 +348,18 @@ def make_extension_closing(runtime: AgentRuntime):
                 return failed
             return shipped
 
+        # Closing and its repairs bypass the ordinary ReAct prompt builder.
+        # Keep this role's view local to the call, never in shared graph state.
+        if "raw_preferences" in state:
+            memories = runtime.assembler.assemble("extension", state).memories
+            state = {**state, "task_preferences": memories}
         task_type = agent1.task_type
+        if task_type is TaskType.STYLE_ADVICE:
+            # Replace any legacy, unfiltered snapshot before deterministic fallback.
+            agent1 = agent1.model_copy(update={"facts": {
+                **agent1.facts,
+                "preference_facts": state.get("task_preferences") or [],
+            }})
         schema = _closing_schema(task_type)
         bundle = _closing_prompt_bundle(state, facts, schema, completion_rule_for(agent1))
         guard = runtime.guard.check(bundle)
@@ -364,7 +376,7 @@ def make_extension_closing(runtime: AgentRuntime):
                 "可另写 usage 说明如何落地；不得仅写泛称、编造颜色或把知识条目的示例当成已有衣物。"
                 "遇到 color_conflict=true 时，目录与图像颜色不一致，按款式说明用法并提示核对实物，"
                 "不可依赖争议颜色配色。color_source=visual_inference 时颜色只代表图片推断。"
-                "principles 和 summary 必须回应本次请求及已确认偏好；"
+                "principles 和 summary 必须回应本次请求，仅在给定场景和同件商品条件下参考偏好；"
                 "若 facts.style_outfit_structurally_possible=true，sample_outfits 必须返回 1–3 套"
                 "可直接执行的完整组合：连衣裙与鞋，或上装、下装与鞋；可加真实配饰，不能只罗列单品。"
                 "每套写 outfit_id、item_ids、reasoning，指出真实版型、颜色或风格依据；不重复整套。"

@@ -28,12 +28,33 @@ def _evidence(
     }
 
 
+def _simulate_legacy_delivery(connection, user_id: str) -> None:
+    # Current writes reject replays immediately. Simulate a legacy duplicate.
+    connection.execute(
+        "UPDATE preference_evidence SET origin_id = 'message:1' WHERE user_id = %s",
+        (user_id,),
+    )
+
+
+def test_consolidation_keeps_latest_explicit_correction(db_dsn: str) -> None:
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as connection:
+        for polarity, strength in [("negative", 0.9), ("positive", 0.9), ("negative", 0.5)]:
+            item = _evidence("shirt", strength, polarity)
+            apply_evidence(connection, "u", [dict(item, source="explicit_statement")])
+        consolidate_session(connection, "u")
+        pref = get_preference_by_key(connection, "u", "garment", "category", "shirt")
+        assert pref["polarity"] == "negative"
+        assert pref["source_summary"]["current_samples"] == 1
+
+
 def test_consolidation_dedupes_and_recomputes(db_dsn: str) -> None:
     initialize_database(db_dsn)
     with database_session(db_dsn) as connection:
         apply_evidence(connection, "u", [_evidence("shirt", 0.4)])
         apply_evidence(connection, "u", [_evidence("shirt", 0.9)])
         assert len(preference_evidence_repository.list_evidence(connection, "u")) == 2
+        _simulate_legacy_delivery(connection, "u")
 
         result = consolidate_session(connection, "u")
         assert result["deduped"] == 1
@@ -68,7 +89,7 @@ def test_consolidation_keeps_distinct_claims(db_dsn: str) -> None:
         result = consolidate_session(connection, "u")
         # Different keys are never merged.
         assert result["deduped"] == 0
-        assert result["recomputed"] == 2
+        assert result["recomputed"] == 0
         assert len(preference_evidence_repository.list_evidence(connection, "u")) == 2
 
 
@@ -79,14 +100,14 @@ def test_consolidation_is_idempotent_on_rerun(db_dsn: str) -> None:
         apply_evidence(connection, "u", [_evidence("shirt", 0.4)])
         apply_evidence(connection, "u", [_evidence("shirt", 0.9)])
 
+        _simulate_legacy_delivery(connection, "u")
         first = consolidate_session(connection, "u")
         assert first["deduped"] == 1
         assert first["recomputed"] == 1
 
         second = consolidate_session(connection, "u")
         assert second["deduped"] == 0
-        # The affected key is still recomputed, but with the surviving evidence.
-        assert second["recomputed"] == 1
+        assert second["recomputed"] == 0
         pref = get_preference_by_key(connection, "u", "garment", "category", "shirt")
         assert pref["support_count"] == 1
         assert pref["support_score"] == pytest.approx(0.9)
@@ -98,6 +119,7 @@ def test_consolidation_is_scoped_to_its_user(db_dsn: str) -> None:
     with database_session(db_dsn) as connection:
         apply_evidence(connection, "u1", [_evidence("shirt", 0.4), _evidence("shirt", 0.9)])
         apply_evidence(connection, "u2", [_evidence("coat", 0.6)])
+        _simulate_legacy_delivery(connection, "u1")
 
         result = consolidate_session(connection, "u1")
         assert result["deduped"] == 1
@@ -118,9 +140,10 @@ def test_consolidation_never_merges_opposite_polarities(db_dsn: str) -> None:
             _evidence("shirt", 0.5, polarity="positive"),
             _evidence("shirt", 0.5, polarity="negative"),
         ])
+        _simulate_legacy_delivery(connection, "u")
         result = consolidate_session(connection, "u")
         assert result["deduped"] == 0
-        assert result["recomputed"] == 1
+        assert result["recomputed"] == 0
         remaining = preference_evidence_repository.list_evidence(connection, "u")
         assert len(remaining) == 2
         pref = get_preference_by_key(connection, "u", "garment", "category", "shirt")

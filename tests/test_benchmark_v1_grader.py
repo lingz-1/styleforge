@@ -10,6 +10,36 @@ from evals.benchmark_v1.pilot.oracle_grader import (
 from styleforge.core.categories import infer_slot
 
 
+def test_non_delivery_does_not_earn_edit_credit() -> None:
+    for status in ("needs_clarification", "infeasible"):
+        context = GradeContext(
+            case={"task_type": "outfit_modify", "oracle": {"allowed_outcomes": [status]}},
+            artifacts={}, execution={}, final_payload={"status": status}, result={},
+            closet_items=(), owned_ids=frozenset(), slot_by_id={}, outfits=(), state=None,
+        )
+        quality = _task_quality(context)
+        for key in ("target_slot_success", "non_target_preservation", "minimal_edit_rate"):
+            assert quality[key] is None
+
+
+def test_modify_delivery_quality_excludes_clarification_and_waits_for_judges() -> None:
+    def row(usable, passed):
+        return dict(task_type="outfit_modify", fully_graded=passed is not None,
+                    delivery={"usable_delivery_success": usable},
+                    task_quality={"task_dimension_pass": passed})
+
+    def summary(*rows):
+        return aggregate_grades(list(rows))["by_task"]["outfit_modify"]
+
+    clarification = row(None, True)
+    assert summary(clarification)["delivery_quality_pass_rate"] is None
+    result = summary(clarification, row(True, False), row(True, True))
+    assert result["usable_delivery_count"] == result["delivery_quality_graded_count"] == 2
+    assert result["delivery_quality_pass_count"] == 1
+    assert result["delivery_quality_pass_rate"] == 0.5
+    assert summary(row(True, True), row(True, None))["delivery_quality_pass_rate"] is None
+
+
 def test_gap_recall_is_inapplicable_without_frozen_reference_set() -> None:
     context = GradeContext(
         case={"task_type": "wardrobe_gap"},

@@ -178,3 +178,12 @@ def test_multi_look_item_advice_reserves_one_bounded_repair_round() -> None:
     assert plan.max_model_calls == 7
     assert plan.max_elapsed_seconds == 45.0
     assert plan.reason == "multi_look_item_advice_with_bounded_revision"
+
+
+def test_modify_timeout_honors_configuration_within_plan_limits():
+    for configured, single, elapsed in [(5, 5, 30), (15, 15, 30), (22, 22, 44), (60, 30, 60)]:
+        plan = compile_master_plan(task_type="outfit_modify", modify_call_timeout=configured)
+        assert (plan.max_single_model_call_seconds, plan.max_elapsed_seconds) == (single, elapsed)
+    stopped = compile_master_plan(task_type="outfit_modify", needs_clarification=True,
+                                  modify_call_timeout=60)
+    assert stopped.max_model_calls == stopped.max_elapsed_seconds == 0

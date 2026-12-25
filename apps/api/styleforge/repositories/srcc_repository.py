@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import nullcontext
 import json
 from typing import Any
 
@@ -173,12 +174,15 @@ class PostgresSRCCStore:
         task_type: str = "",
         request: str = "",
         source_run_id: str = "",
+        transaction_connection=None,
     ) -> OutfitVersionRecord | None:
         if not user_id or not session_id or not outfit_id:
             return None
         snapshot_json, content_hash = _content_hash(snapshot)
         lock_key = f"{user_id}\x1f{session_id}\x1f{outfit_id}"
-        with database_session(self.dsn) as connection:
+        session = (nullcontext(transaction_connection) if transaction_connection is not None
+                   else database_session(self.dsn))
+        with session as connection:
             connection.execute(
                 "SELECT pg_advisory_xact_lock(hashtext(%s))",
                 (lock_key,),

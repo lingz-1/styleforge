@@ -25,6 +25,25 @@ test('formats completed request duration for the chat result', () => {
   assert.equal(formatElapsedDuration(undefined), '')
 })
 
+test('recovers terminal snapshots before the response envelope is available', async () => {
+  const snapshot = { run_id: 'r', status: 'needs_clarification', result: { message: '哪一套？' } }
+  const output = await waitForPersistedTask({
+    getTaskRequest: async () => ({ data: snapshot }),
+    userId: 'owner', idempotencyKey: 'original', timeoutMs: 100, intervalMs: 0,
+  })
+  assert.equal(output.payload.status, 'needs_clarification')
+  assert.equal(output.payload.recovered_from_task_run, true)
+  assert.equal(output.payload.result.message, '哪一套？')
+})
+
+test('rejects a response for a different idempotency key', async () => {
+  const output = await waitForPersistedTask({
+    getTaskRequest: async () => ({ data: { idempotency_key: 'other', response: {} } }),
+    userId: 'owner', idempotencyKey: 'original',
+  })
+  assert.equal(output.status, 'failed')
+})
+
 test('recovers a timed-out task by idempotency key', async () => {
   let calls = 0
   const recovered = await waitForPersistedTask({

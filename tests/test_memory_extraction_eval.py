@@ -162,7 +162,8 @@ def test_evaluate_pipeline_with_scripted_llm() -> None:
     """The extractor consumes the scripted responses; metrics aggregate per case."""
     cases = load_cases(CASES_PATH)
     script = [_evidence() for _ in cases]
-    # mem-01: one exact hit so the pipeline produces a true positive.
+    # The original evaluation labels include one-off requests and split
+    # garments. Keep them intact and explicitly check the stricter policy.
     script[0] = _evidence(_claim("garment", "category", "衬衫", polarity="positive"))
     # mem-02: the three expected negatives, all exact.
     script[1] = _evidence(
@@ -172,12 +173,19 @@ def test_evaluate_pipeline_with_scripted_llm() -> None:
     )
     # mem-13: a habit-fit claim, exact.
     script[12] = _evidence(_claim("garment", "fit", "宽松", polarity="positive"))
-    llm = ScriptedExtensionLlm(script)
-    actual = [extract_language_evidence(llm, case["request"]) for case in cases]
+    clients = [ScriptedExtensionLlm([response]) for response in script]
+    actual = [
+        extract_language_evidence(client, case["request"])
+        for client, case in zip(clients, cases, strict=True)
+    ]
     assert len(actual) == len(cases)
-    assert len(llm.calls) == len(cases)
-    # mem-01 hits its first expected claim -> tp >= 1 and no fp.
-    assert match_case(actual[0], cases[0]["expected_evidence"])["tp"] == 1
-    # mem-02 (index 1) matches all three expected negatives exactly.
+    assert actual[0] == [] and not clients[0].calls
+    assert len(clients[1].calls) == len(clients[12].calls) == 1
+    assert [(row["value"], row["polarity"]) for row in actual[1]] == [
+        ("裤子", "negative"), ("修身", "negative"),
+    ]
+    assert actual[1][0]["scope"]["conditions"] == {"color": "黑色"}
     mem02 = match_case(actual[1], cases[1]["expected_evidence"])
-    assert mem02["tp"] == 3 and mem02["fp"] == 0 and mem02["fn"] == 0
+    assert mem02["tp"] == 2 and mem02["fp"] == 0 and mem02["fn"] == 1
+    assert actual[12][0]["value"] == "宽松"
+    assert actual[12][0]["scope"]["conditions"] == {"category": "裤子"}

@@ -2,9 +2,8 @@
   <div>
     <el-page-header content="偏好记忆 · 长期偏好管理" />
     <p class="hint">
-      系统会从你的提问与行为（采纳、换掉、反馈）中自动沉淀「证据」，再聚合为维度化偏好模型。
-      这里是模型的当前假设：可手动添加、修正或遗忘。记忆会按需提供给造型工作流
-      的上下文，跨对话保持一致；被遗忘后若再次观察到会重新复活。
+      系统会根据你明确表达的穿搭喜好和采纳、替换、反馈等操作更新偏好。带条件的偏好只在相应场景生效。
+      遗忘后，旧证据不再参与计算。之后的新表达或操作可以形成新的偏好。
     </p>
 
     <el-card class="mt">
@@ -16,7 +15,6 @@
           v-model="form.attribute"
           class="attr"
           filterable
-          allow-create
           default-first-option
           placeholder="属性"
         >
@@ -50,7 +48,6 @@
           v-model="editForm.attribute"
           class="attr"
           filterable
-          allow-create
           default-first-option
         >
           <el-option v-for="a in attributesFor(editForm.dimension)" :key="a.value" :label="a.label" :value="a.value" />
@@ -68,7 +65,8 @@
       </div>
       <div v-else class="memory-row">
         <span class="dimension-tag">{{ dimensionLabel(memory.dimension) }}</span>
-        <strong class="claim">{{ memory.attribute }} = {{ memory.value }}</strong>
+        <strong class="claim">{{ fieldLabel(memory.attribute) }} · {{ memory.value }}</strong>
+        <span class="counts">{{ scopeLabel(memory.scope) }}</span>
         <span class="polarity-tag" :class="memory.polarity">
           {{ memory.polarity === 'positive' ? '偏好' : '回避' }}
         </span>
@@ -103,6 +101,7 @@ const DIMENSIONS = [
 const ATTRIBUTES = {
   style: [
     { value: 'style', label: '风格' },
+    { value: 'occasion', label: '场景' },
     { value: 'formality', label: '正式度' },
     { value: 'color', label: '色系' },
     { value: 'fit', label: '版型' },
@@ -115,6 +114,7 @@ const ATTRIBUTES = {
     { value: 'color', label: '色系' },
     { value: 'brand', label: '品牌' },
     { value: 'length', label: '长度' },
+    { value: 'detail', label: '细节' },
   ],
   appearance: [
     { value: 'color_combination', label: '配色' },
@@ -154,6 +154,20 @@ const lifecycleLabel = (value) => LIFECYCLE_LABELS[value] || value
 const decayLabel = (value) => DECAY_LABELS[value] || value
 
 const attributesFor = (dimension) => ATTRIBUTES[dimension] || ATTRIBUTES.style
+
+const labels = Object.fromEntries(Object.values(ATTRIBUTES).flat().map(a => [a.value, a.label]))
+const fieldLabel = key => labels[key] || ({ item: '单品', evaluation_weight: '评分权重' })[key] || key
+const seasons = { spring: '春季', summer: '夏季', autumn: '秋季', winter: '冬季' }
+
+function scopeLabel(scope = {}) {
+  const parts = [
+    (scope.seasons || []).map(s => seasons[s] || s).join('或'),
+    (scope.occasions || []).join('或'),
+    scope.formality,
+    ...Object.entries(scope.conditions || {}).map(([key, value]) => fieldLabel(key) + '为' + value),
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : '不限场景'
+}
 
 function onDimensionChange() {
   // Keep the attribute default aligned with the chosen dimension.

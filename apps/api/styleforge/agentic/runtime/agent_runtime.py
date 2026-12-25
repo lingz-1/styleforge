@@ -26,6 +26,8 @@ from typing import Any, Callable, Iterator, Type
 
 from pydantic import BaseModel, ValidationError
 
+from styleforge.common.task_events import progress
+
 from styleforge.agentic.agentic_contract import (
     ExtensionDecision,
     ResearchDecision,
@@ -107,12 +109,28 @@ class _CountingLlm:
         self._begin(operation, agent)
         started_at = perf_counter()
         try:
-            with llm_request_deadline(self._timeout_for_call()):
-                outcome = callback(*args, **kwargs)
+            from styleforge.common.resilience import MODELS, active, check_active
+            check_active()
+            seconds = self._timeout_for_call()
+            guard = active.get()
+            with llm_request_deadline(seconds):
+                try:
+                    def invoke():
+                        if seconds is None:
+                            return callback(*args, **kwargs)
+                        return MODELS.run(lambda: callback(*args, **kwargs), seconds)
+
+                    if guard and guard.breakers:
+                        outcome = guard.breakers.get(("agent", agent)).call(invoke)
+                    else:
+                        outcome = invoke()
+                except (TimeoutError, ConnectionError) as exc:
+                    raise LlmUnavailable("model call unavailable") from exc
         except Exception as error:
             duration_ms = (perf_counter() - started_at) * 1000.0
             self._finish(operation, agent, duration_ms, None, error)
-            retryable = isinstance(error, (LlmUnavailable, TimeoutError, ConnectionError))
+            from styleforge.common.resilience import classify
+            retryable = classify(error).retryable
             observability.record_operation(
                 "llm_call",
                 success=False,
@@ -526,6 +544,7 @@ class AgentRuntime:
         decision_model: Type[BaseModel],
         allow_protocol_retry: bool = True,
     ) -> AgentCallResult:
+        progress(agent)
         started_at = perf_counter()
 
         def observed(result: AgentCallResult) -> AgentCallResult:
@@ -616,15 +635,16 @@ class AgentRuntime:
                 retryable=False,
             ))
         except LlmUnavailable as error:
+            from styleforge.common.resilience import classify
             # A transient provider failure (network blip, overload) is not a
             # logic error in the Agent: report it as a recoverable protocol
             # error so the graph re-enters (bounded by the frozen #21 protocol
             # budget) instead of crashing the whole run.
             return observed(
                 AgentCallResult(
-                    protocol_error=f"provider unavailable: {error}",
+                    protocol_error="provider unavailable",
                     error_code=ErrorCode.LLM_UNAVAILABLE.value,
-                    retryable=True,
+                    retryable=classify(error).retryable,
                 )
             )
         if parse_error is not None:
@@ -810,6 +830,8 @@ class AgentRuntime:
         tool arguments or graph state.
         """
         started_at = perf_counter()
+        from styleforge.common.resilience import check_active
+        check_active()
         result = self.tool_runtime.execute(
             name,
             arguments,

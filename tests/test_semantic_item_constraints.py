@@ -63,7 +63,7 @@ def test_all_tasks_use_one_llm_call_for_constraints(task_type):
         assert route.extracted["item_constraints"] == [_constraint()]
     assert route.extracted["required_slots"] == ["footwear"]
     assert llm.call_count == 1
-    assert "item_constraints" in llm.calls[0]["json_schema"]["required"]
+    assert "item_constraints" in llm.calls[0]["json_schema"]["anyOf"][0]["required"]
 
 
 def test_router_rejects_invented_requirement_source():

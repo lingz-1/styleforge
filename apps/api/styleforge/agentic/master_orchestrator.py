@@ -53,6 +53,7 @@ def compile_master_plan(
     needs_clarification: bool = False,
     infeasible_reason: str = "",
     batch_enabled: bool = True,
+    modify_call_timeout: float = 15.0,
 ) -> MasterExecutionPlan:
     """Compile an authoritative semantic route into bounded agent work.
 
@@ -87,6 +88,8 @@ def compile_master_plan(
             reason=infeasible_reason,
         )
     if task_type == "outfit_modify":
+        # Reserve time for both styling and review within the plan's hard limits.
+        call_seconds = min(30.0, max(0.05, modify_call_timeout))
         return MasterExecutionPlan(
             task_type=task_type,
             mode="direct_styling",
@@ -94,6 +97,8 @@ def compile_master_plan(
             target_candidates=1,
             # Three stylist calls, one review and one bounded protocol repair.
             max_model_calls=5,
+            max_single_model_call_seconds=call_seconds,
+            max_elapsed_seconds=max(30.0, 2 * call_seconds),
             reason="modify_current_outfit_without_manager_replanning",
         )
     if task_type == "outfit_recommend":

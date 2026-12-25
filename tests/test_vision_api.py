@@ -244,6 +244,7 @@ def test_create_photo_item_persists_attributes(db_dsn, monkeypatch) -> None:
 
 
 def test_create_photo_item_defaults_attributes_to_empty(db_dsn, monkeypatch) -> None:
+    monkeypatch.setenv("STYLEFORGE_VISION_ENABLED", "false")
     api = _import_api(db_dsn, monkeypatch)
 
     with TestClient(api.app) as client:
@@ -332,3 +333,29 @@ def test_order_import_flow_still_works(db_dsn, monkeypatch) -> None:
         )
     assert commit.status_code == 200
     assert commit.json()["committed_item_count"] == 1
+
+
+def test_auto_vision_enrichment_and_failure_fallback(db_dsn, monkeypatch):
+    api = _import_api(db_dsn, monkeypatch)
+    fake = FakeVisionClient({
+        "type": "shirt", "primary_color": "gray", "confidence": .94,
+        "pattern": "striped", "field_confidence": {"pattern": .9},
+    })
+    monkeypatch.setattr(api, "vision_client_from_settings", lambda _: fake)
+    monkeypatch.setattr("styleforge.services.wardrobe_item_service.embed_personal_items", lambda **kw: {})
+    payload = dict(filename="tee.png", content_base64=_b64(_photo_bytes()), item_type="top", name="black tee")
+    with TestClient(api.app) as client:
+        first = client.post("/wardrobes/u1/items/photo", json=payload)
+        assert first.status_code == 201
+        item = first.json()["item"]
+        assert item["lookup_profile"]["color"]["status"] == "conflict"
+        assert item["lookup_profile"]["pattern"]["status"] == "confirmed"
+        assert item["attributes"]["vision_analysis"]["status"] == "completed"
+        fake.error = VisionUnavailable("service unavailable")
+        second = client.post("/wardrobes/u1/items/photo", json=payload)
+        assert second.status_code == 201
+        saved = second.json()["item"]
+        assert saved["attributes"]["vision_analysis"]["status"] == "failed"
+        assert saved["lookup_profile"]["color"]["source"] == "title"
+        client.post("/wardrobes/u1/items/photo", json={**payload, "attributes": item["attributes"]})
+        assert len(fake.calls) == 2

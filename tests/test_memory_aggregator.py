@@ -33,6 +33,40 @@ def _evidence(
     }
 
 
+@pytest.mark.parametrize("count,expected", [(3, "short_term"), (6, "long_term_candidate")])
+def test_recent_opposition_demotes_once(db_dsn, count, expected):
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as conn:
+        apply_evidence(conn, "u", [_evidence("category", "coat") for _ in range(count)])
+        apply_evidence(conn, "u", [_evidence("category", "coat", "negative", 0.1) for _ in range(3)])
+        for _ in range(2):
+            pref = recompute_preference(conn, "u", "garment", "category", "coat")
+            assert pref["polarity"] == "positive"
+            assert pref["lifecycle"] == expected
+
+
+def test_explicit_correction_after_thousand_rows(db_dsn):
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as conn:
+        conn.execute("""
+            INSERT INTO preference_evidence
+                (user_id, dimension, attribute, value, polarity, strength, scope_json, source, created_at)
+            SELECT 'u', 'garment', 'category', 'coat', 'positive', 0.5, '{}', 'behavior',
+                   '2020-01-01T00:00:00+00:00' FROM generate_series(1, 1000)
+        """)
+        apply_evidence(conn, "u", [_evidence("category", "coat", "negative", source="explicit_statement")])
+        pref = get_preference_by_key(conn, "u", "garment", "category", "coat")
+        assert (pref["support_count"], pref["contradiction_count"]) == (1000, 1)
+        assert pref["polarity"] == "negative"
+        assert pref["lifecycle"] == "long_term"
+        apply_evidence(conn, "u", [_evidence("category", "coat", strength=0.1)])
+        pref = get_preference_by_key(conn, "u", "garment", "category", "coat")
+        assert pref["polarity"] == "negative"
+        assert pref["source_summary"]["current_samples"] == 2
+        assert pref["source_summary"]["samples"] == 1002
+        assert pref["lifecycle"] == "long_term"
+
+
 def test_apply_evidence_builds_preference_row(db_dsn: str) -> None:
     initialize_database(db_dsn)
     with database_session(db_dsn) as connection:

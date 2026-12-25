@@ -67,6 +67,11 @@ def outfit_context_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
     result = payload.get("result")
     if not isinstance(result, dict):
         return {"current_outfit_id": "", "current_item_ids": []}
+    if task_type == "multi_task":
+        for part in reversed(result.get("tasks") or []):
+            outfit = outfit_context_from_payload(part)
+            if outfit.get("current_item_ids"):
+                return outfit
     if task_type == TaskType.OUTFIT_RECOMMEND.value:
         structured = result.get("structured_result")
         recommendations = None
@@ -214,6 +219,7 @@ def trim_message_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "task_type": payload.get("task_type", ""),
         "status": payload.get("status", ""),
         "result": payload.get("result"),
+        **({"turn_budget": payload["turn_budget"]} if payload.get("turn_budget") else {}),
     }
 
 

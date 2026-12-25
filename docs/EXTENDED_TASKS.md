@@ -11,9 +11,11 @@
 | `outfit_recommend` | 推荐 | 在当前用户衣柜中选取可追溯的候选，经过约束与质量检查 |
 | `outfit_modify` | 局部修改 | 根据当前搭配、目标槽位和锁定单品修改草稿 |
 | `style_advice` | Extension | 结合风格证据和可用衣物给出建议 |
-| `item_advice` | Extension | 围绕锚点单品选择搭配。结构化输出连续失败时可使用已有事实，结果标记为 `deterministic_grounded_fallback` |
+| `item_advice` | Extension → Closing（内部按条件调用批量 Critic） | 围绕锚点单品选择搭配。使用已验证事实生成的兜底结果标记为 `deterministic_grounded_fallback`，其中的示例同样参与审核 |
 | `wardrobe_compatibility` | Extension | 评估瞬态新品与衣柜的兼容性，任务本身不会把新品写入衣柜 |
 | `wardrobe_gap` | Extension | 分析整体或指定目标下的缺口，允许没有已确认缺口 |
+
+单品造型在任务状态为 `completed` 且 `sample_outfits` 非空时触发[示例审核](../apps/api/styleforge/agentic/agents/extension/item_review.py)。结果级 `review_status` 默认值为 `not_requested`，触发审核后可为 `completed`、`partial` 或 `unavailable`。审核完成仍可能包含未通过的示例，判断某套是否通过应检查该示例的 `review_status` 是否为 `approved`。
 
 [StyleForgeHarness](../apps/api/styleforge/agentic/harness.py) 组装工具注册表和 Agent 运行时。Master 按任务选择执行计划，Research 按需补充事实。模型调用次数受路由、工具使用、重试和提前结束影响，不能按固定三次计费。缺少可用模型时，生产入口返回服务不可用。
 

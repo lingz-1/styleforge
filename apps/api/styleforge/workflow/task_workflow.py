@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from copy import copy, deepcopy
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from contextvars import ContextVar
+from contextvars import Context, ContextVar
+from datetime import datetime, timezone
+from hashlib import sha256
+from uuid import uuid4
 from dataclasses import replace as dataclass_replace
 from pathlib import Path
-from threading import Lock
+from threading import BoundedSemaphore, Lock
 from time import perf_counter
 from typing import Any
 
@@ -21,6 +25,9 @@ from styleforge.agentic.context.grounding import (
 )
 from styleforge.agentic.context.memory_context import PreferenceRetriever
 from styleforge.agentic.context.prompt_security import scan_prompt_injection
+from styleforge.agentic.modify_comparison import (
+    evidence_shortlist, rank_replacements, replacement_evidence_note,
+)
 from styleforge.agentic.intent_constraints import (
     explicit_modify_target_slots,
     missing_required_slots,
@@ -53,6 +60,10 @@ from styleforge.models.context import ContextPack
 from styleforge.models.task import CandidateItem, TaskExecutionInput
 from styleforge.models.task_session import TaskPhase, task_session_from_context
 from styleforge.models.task_results import validate_task_result
+from styleforge.orchestration.supervisor import MasterIntent, worker_route, resume_state, turn_context
+from styleforge.llm.turn_budget import TurnBudget, budget
+from styleforge.workflow.master_turn import execute_plan
+from styleforge.common.resilience import Breakers, active, classify, run_agent
 from styleforge.orchestration.task_router import TaskRoute, TaskType
 from styleforge.orchestration.semantic_router import LlmTaskRouter, SemanticRouteOutcome
 from styleforge.orchestration.semantic_constraints import (
@@ -112,6 +123,7 @@ from styleforge.tools.extension_analysis import analyze_extension_task
 logger = logging.getLogger(__name__)
 _SEMANTIC_ROUTING_CALLS: ContextVar[int] = ContextVar("styleforge_semantic_routing_calls", default=0)
 
+_MEMORY_SLOTS = BoundedSemaphore(32)
 _MEMORY_EXECUTOR = ThreadPoolExecutor(
     max_workers=2,
     thread_name_prefix="styleforge-memory",
@@ -923,6 +935,7 @@ class MultiTaskWorkflow:
         self.database_path = database_path
         self.knowledge_root = knowledge_root.resolve()
         self.llm_client = llm_client
+        self.agent_breakers = Breakers()
         self.wardrobe_retriever = wardrobe_retriever
         self.web_search_provider = web_search_provider
         self.weather_provider = weather_provider
@@ -1089,7 +1102,9 @@ class MultiTaskWorkflow:
         """Return the semantic route without its usage diagnostics."""
         return self._route_with_session_and_usage(task_input, session_context)[0]
 
-    def _extract_memories(self, task_input: TaskExecutionInput) -> None:
+    def _extract_memories(
+        self, task_input: TaskExecutionInput, *, observed_at=None, origin_id=None,
+    ) -> None:
         """Distill preference evidence via LLM and aggregate it; failures swallowed."""
         # A turn-scoped request stays in ThreadPreferenceView and never
         # promotes to the cross-session user profile.
@@ -1100,7 +1115,10 @@ class MultiTaskWorkflow:
             if not evidence:
                 return
             with database_session(self.database_path) as connection:
-                apply_evidence(connection, task_input.user_id, evidence)
+                apply_evidence(
+                    connection, task_input.user_id, evidence,
+                    observed_at=observed_at, origin_id=origin_id,
+                )
         except Exception as error:
             # Memory extraction is best-effort and must never fail a task run.
             logger.warning(
@@ -1111,16 +1129,51 @@ class MultiTaskWorkflow:
 
     def _process_memories(self, task_input: TaskExecutionInput) -> bool:
         """Run memory extraction inline for tests or schedule it for serving."""
+        # A planner's paraphrase is not a statement by the user.
+        if (turn_context.get() or {}).get("worker"):
+            return False
         if _scope_gate(task_input.request) or self.llm_client is None:
             return False
+        from styleforge.repositories.task_recovery import current_ticket
+
+        ticket = current_ticket.get()
+        origin = ticket.job_id if ticket else str(uuid4())
+        digest = sha256(task_input.request.encode()).hexdigest()
+        observed = datetime.now(timezone.utc).isoformat()
+
+        def run_memory() -> None:
+            timeout = min(30.0, getattr(self, "agent_model_call_timeout_seconds", 20.0))
+            token = budget.set(TurnBudget(calls=2, tokens=24000, seconds=timeout))
+            try:
+                with llm_request_deadline(timeout):
+                    self._extract_memories(
+                        task_input, observed_at=observed, origin_id=f"language:{origin}:{digest}",
+                    )
+            finally:
+                budget.reset(token)
+
         if not self.defer_memory_extraction:
-            self._extract_memories(task_input)
+            Context().run(run_memory)
             return False
-        future = _MEMORY_EXECUTOR.submit(self._extract_memories, task_input)
+        slots = _MEMORY_SLOTS
+        if not slots.acquire(blocking=False):
+            observability.record_operation(
+                "memory_queue_full", success=False, degraded=True, component="memory"
+            )
+            return False
+        try:
+            future = _MEMORY_EXECUTOR.submit(Context().run, run_memory)
+        except RuntimeError:
+            slots.release()
+            observability.record_operation(
+                "memory_queue_closed", success=False, degraded=True, component="memory"
+            )
+            return False
         with self._memory_futures_lock:
             self._memory_futures.add(future)
 
         def discard(completed: Future[Any]) -> None:
+            slots.release()
             with self._memory_futures_lock:
                 self._memory_futures.discard(completed)
 
@@ -1158,6 +1211,8 @@ class MultiTaskWorkflow:
         context_pack: dict[str, Any] | None,
     ) -> None:
         """Persist a failed run without ever masking the original exception."""
+        if active.get() is not None and active.get().stop.is_set():
+            return
         try:
             with database_session(self.database_path) as connection:
                 fail_task_run(
@@ -1186,7 +1241,16 @@ class MultiTaskWorkflow:
             workflow = copy(self)
             workflow.web_search_provider = None
             workflow.weather_provider = None
-        return workflow._execute_scoped(task_input, session_context=session_context)
+        pool = TurnBudget()
+        token = budget.set(pool)
+        try:
+            with llm_request_deadline(120):
+                output = workflow._execute_scoped(task_input, session_context=session_context)
+            if isinstance(output, dict) and output.get("run_id"):
+                output["turn_budget"] = pool.snapshot()
+            return output
+        finally:
+            budget.reset(token)
 
     def _execute_scoped(
         self,
@@ -1255,9 +1319,14 @@ class MultiTaskWorkflow:
                     signal_count=len(security_categories),
                     categories=sorted(security_categories),
                 )
-            route, route_usage = self._route_with_session_and_usage(
-                task_input, session_context
-            )
+            cached = worker_route.get()
+            resume = resume_state.get()
+            if cached is not None:
+                route = cached
+            elif resume and not (turn_context.get() or {}).get("worker"):
+                route = TaskRoute(MasterIntent.MULTI, "master", 1.0, "resume", (), resume["plan"])
+            else:
+                route, route_usage = self._route_with_session_and_usage(task_input, session_context)
             with database_session(self.database_path) as connection:
                 run_id = start_task_run(
                     connection,
@@ -1267,14 +1336,28 @@ class MultiTaskWorkflow:
                     idempotency_key=task_input.idempotency_key,
                     request_fingerprint=request_fingerprint,
                 )
+            if active.get() is not None:
+                active.get().run_id = run_id
             with observability_context(run_id=run_id):
                 routing_token = _SEMANTIC_ROUTING_CALLS.set(int(route_usage.get("logical_calls") or 0))
                 try:
-                    result = self._execute_started_run(
-                        task_input, route, run_id, session_context,
-                    )
+                    def dispatch():
+                        return self._execute_started_run(task_input, route, run_id, session_context)
+                    if active.get() is not None or route.task_type == MasterIntent.MULTI:
+                        result = dispatch()
+                    else:
+                        result = run_agent(self, route.task_type.value, dispatch, run_id)
                 finally:
                     _SEMANTIC_ROUTING_CALLS.reset(routing_token)
+                if (
+                    route.task_type == MasterIntent.MULTI and result.get("status") == "completed"
+                    and not (result.get("result") or {}).get("degraded")
+                ):
+                    scheduled = self._process_memories(task_input)
+                    result["llm_usage"] = self._usage_payload(
+                        (result.get("llm_usage") or {}).get("foreground") or {},
+                        memory_scheduled=scheduled,
+                    )
                 if route_usage:
                     result["llm_call_count"] = int(result.get("llm_call_count", 0)) + int(route_usage.get("logical_calls") or 0)
                     existing_usage = result.get("llm_usage") or {}
@@ -1306,7 +1389,7 @@ class MultiTaskWorkflow:
                 "task_run",
                 success=False,
                 duration_ms=(perf_counter() - started_at) * 1000.0,
-                retryable=isinstance(error, (LlmUnavailable, TimeoutError, ConnectionError)),
+                retryable=classify(error).retryable,
                 error_code=code,
                 component="task_workflow",
                 run_id=run_id,
@@ -1332,6 +1415,15 @@ class MultiTaskWorkflow:
         run_id: str,
         session_context: dict[str, Any] | None,
     ) -> dict[str, Any]:
+        if isinstance(route.task_type, MasterIntent):
+            response = execute_plan(self, task_input, route, session_context, _semantic_route_usage, _merge_llm_usage)
+            with database_session(self.database_path) as connection:
+                finish_task_run(connection, run_id=run_id, status=response["status"],
+                                context_pack={}, result=response["result"],
+                                diagnostics={"master": route.to_dict()})
+            return {**response, "run_id": run_id, "user_id": task_input.user_id,
+                    "request": task_input.request, "task_type": route.task_type.value,
+                    "context_pack": {}, "diagnostics": {}, "route": route.to_dict()}
         try:
             initial_context = self.context_builder.build(task_input, route)
         except Exception as error:
@@ -1727,7 +1819,9 @@ class MultiTaskWorkflow:
         success. Completed alternatives are persisted to candidate_outfits so a
         later turn can re-anchor on the new outfit_id.
         """
-        context_json = initial_context.model_dump(mode="json")
+        context_json = initial_context.model_dump(
+            mode="json", exclude={"user_context": {"preferences": {"memory_profile"}}},
+        )
         harnesses: list[StyleForgeHarness] = []
         try:
             if self.llm_client is None:
@@ -1841,6 +1935,7 @@ class MultiTaskWorkflow:
                     plan = compile_master_plan(
                         task_type=TaskType.OUTFIT_MODIFY.value,
                         target_candidates=1,
+                        modify_call_timeout=self.agent_model_call_timeout_seconds,
                         needs_clarification=bool(route.extracted.get("needs_clarification")),
                         infeasible_reason=preflight_reason,
                     )
@@ -1855,6 +1950,14 @@ class MultiTaskWorkflow:
                     base_snapshot = environment.snapshot_outfit(
                         target.get("outfit_id") or "base",
                         target_item_ids,
+                    )
+                    fit_goals = list(route.extracted.get("fit_goals") or [])
+                    ranked = rank_replacements(
+                        facts.request_candidates or [], base_snapshot.items, semantic_target_slots,
+                        semantic_request, fit_goals,
+                    )
+                    facts.request_candidates = evidence_shortlist(
+                        ranked, semantic_target_slots, fit_goals,
                     )
                     modify_state = {
                             "run_id": run_id,
@@ -1940,7 +2043,7 @@ class MultiTaskWorkflow:
                 )
             if status == "completed":
                 self._persist_agentic_candidate(task_input, result)
-            memory_scheduled = self._process_memories(task_input)
+            memory_scheduled = status == "completed" and self._process_memories(task_input)
         except Exception as error:
             if harnesses:
                 error.llm_usage = _merge_llm_usage([getattr(harness, "llm_usage", {}) for harness in harnesses])
@@ -2159,6 +2262,13 @@ class MultiTaskWorkflow:
             else:
                 reason = candidate_reason
         if not alternatives:
+            if any((candidate.get("_review_assessment") or {}).get("protocol_status") == "invalid"
+                   for candidate in outcome.get("candidates") or []):
+                return validate_task_result(TaskType.OUTFIT_MODIFY, {
+                    "status": "infeasible", "current_outfit_id": base_id,
+                    "target_slot": "", "alternatives": [],
+                    "message": "本次未能完成搭配审校，已保留原搭配。请稍后重试。",
+                })
             if reason == "session_regression":
                 support = outcome.get("base_fit_goal_support") or {}
                 support_rows = [
@@ -2389,6 +2499,8 @@ class MultiTaskWorkflow:
         message = f"已按你的要求生成 {len(alternatives)} 个修改方案"
         if delivery_status == "degraded_usable":
             message = f"找到 {len(alternatives)} 个替代方案。" + alternatives[0]["degraded_reason"]
+        elif len(alternatives) == 1:
+            message = alternatives[0]["reasoning"]
         return validate_task_result(
             TaskType.OUTFIT_MODIFY,
             {
@@ -2522,6 +2634,11 @@ class MultiTaskWorkflow:
         if not delivery.deliverable:
             return None, "delivery_gate_failed"
         degraded_reason = self._candidate_degraded_reason(candidate)
+        if delivery.tier == "strict_pass" and added:
+            reasoning += replacement_evidence_note(
+                [item for item in getattr(outfit, "items", []) if item.item_id in added],
+                outcome.get("semantic_fit_goals") or [],
+            )
         if delivery.tier == "degraded_usable":
             kept = list(dict.fromkeys(
                 slot_labels[slot] for uid in locked
@@ -2587,7 +2704,9 @@ class MultiTaskWorkflow:
         workflow_started_at = perf_counter()
         phase_started_at = workflow_started_at
         phase_timings_ms: dict[str, float] = {}
-        context_json = initial_context.model_dump(mode="json")
+        context_json = initial_context.model_dump(
+            mode="json", exclude={"user_context": {"preferences": {"memory_profile"}}},
+        )
         harness: StyleForgeHarness | None = None
         memory_scheduled = False
         try:
@@ -2871,6 +2990,8 @@ class MultiTaskWorkflow:
                     candidate["_semantic_relaxation_issues"] = relaxation_violations
             outcome["mcp_calls"] = list(environment.mcp_call_traces)
             weather_facts = environment.last_weather_facts
+            if os.getenv("STYLEFORGE_LOOKUP_COVERAGE", "").lower() == "true":
+                outcome["web_search_has_hits"] = environment.web_search_has_hits
             model_calls = harness.model_calls
             foreground_usage = harness.llm_usage
             outcome["_llm_usage"] = foreground_usage
@@ -2993,7 +3114,9 @@ class MultiTaskWorkflow:
         Requires an LLM: no model → ``LlmUnavailable`` (503); extension tasks
         do not claim a deterministic semantic fallback.
         """
-        context_json = initial_context.model_dump(mode="json")
+        context_json = initial_context.model_dump(
+            mode="json", exclude={"user_context": {"preferences": {"memory_profile"}}},
+        )
         harness: StyleForgeHarness | None = None
         memory_scheduled = False
         try:
@@ -3117,6 +3240,9 @@ class MultiTaskWorkflow:
                 diagnostics["compatibility_retrieval"] = compatibility_retrieval
             result = self._agentic_extension_to_result(task_input, outcome)
             result = finalize_task_result(route.task_type.value, result)
+            candidates = extension_facts["facts"].get("anchor_candidates") or []
+            if len(candidates) > 1 and result.get("status") == "needs_clarification":
+                result["anchor_candidates"] = candidates[:12]
             status = str(result.get("status", "infeasible"))
             with database_session(self.database_path) as connection:
                 finish_task_run(
@@ -3127,7 +3253,7 @@ class MultiTaskWorkflow:
                     result=result,
                     diagnostics=diagnostics,
                 )
-            memory_scheduled = self._process_memories(task_input)
+            memory_scheduled = status == "completed" and self._process_memories(task_input)
         except Exception as error:
             if harness is not None:
                 error.llm_usage = getattr(harness, "llm_usage", {})
@@ -3476,7 +3602,26 @@ class MultiTaskWorkflow:
                     "其他组合重复或无法确认满足你的要求，"
                     "因此只展示可用的搭配"
                 )
-        if available_outfit_count >= target_outfit_count:
+        # A complete outfit slate does not verify a requested external lookup.
+        lookup_gap = ""
+        if usable_outfit_count and outcome.get("web_search_has_hits") is False:
+            request = re.sub(
+                r"(?:不用|无需|不要|不必|别|不需要)(?:再)?(?:联网|上网)?(?:查|搜|核实|确认|结合)[^，。！？\n]*",
+                "", task_input.request,
+            )
+            if re.search(
+                r"(?:联网|上网)(?:查|搜)|(?:查(?:询|一下)?|核实|确认|搜索|结合)[^。！？\n]{0,48}"
+                r"(?:入场|观众提示|场馆|活动信息|活动规则|应援注意事项|官方公告|着装要求|携带规定)", request
+            ):
+                lookup_gap = "联网检索未获得可核实的资料，相关要求仍需以官方公告为准"
+                if re.search(r"演唱会|音乐节|应援", request):
+                    lookup_gap = (
+                        "联网检索未获得本场活动的官方信息。配色仅为造型建议，未核实官方应援色。"
+                        "出发前请核对主办方的入场时间、包袋尺寸和应援物携带规定，"
+                        "现场举牌时请避免遮挡他人视线"
+                    )
+                unmet_constraints.append(lookup_gap)
+        if available_outfit_count >= target_outfit_count and not lookup_gap:
             satisfaction_status = "fully_satisfied"
         elif usable_outfit_count > 0:
             satisfaction_status = "partially_satisfied"
@@ -3603,6 +3748,8 @@ class MultiTaskWorkflow:
         if evidence:
             from styleforge.agentic.event_guidance import event_guidance
             detail = event_guidance(outcome).outfit_advice(task_input.request) + detail
+        if lookup_gap and lookup_gap not in detail:
+            detail += "。" + lookup_gap + "。"
         return {
             **base,
             "status": terminal_status,

@@ -16,7 +16,7 @@ from uuid import uuid4
 
 from styleforge.orchestration.task_router import TaskType
 
-OUTFIT_TASK_TYPES = (TaskType.OUTFIT_RECOMMEND.value, TaskType.OUTFIT_MODIFY.value)
+OUTFIT_TASK_TYPES = (TaskType.OUTFIT_RECOMMEND.value, TaskType.OUTFIT_MODIFY.value, "multi_task")
 
 
 def _now() -> str:
@@ -113,6 +113,14 @@ def get_chat_session(
     return _row_to_session(row) if row is not None else None
 
 
+def lock_session_revision(connection: Connection, user_id: str, session_id: str) -> int | None:
+    row = connection.execute(
+        "SELECT context_revision FROM chat_sessions WHERE session_id=%s AND user_id=%s FOR UPDATE",
+        (session_id, user_id),
+    ).fetchone()
+    return int(row["context_revision"]) if row else None
+
+
 def get_chat_session_context(
     connection: Connection,
     user_id: str,
@@ -142,7 +150,7 @@ def set_chat_session_context(
     cursor = connection.execute(
         """
         UPDATE chat_sessions
-        SET context_json = %s, updated_at = %s
+        SET context_json = %s, updated_at = %s, context_revision = context_revision + 1
         WHERE session_id = %s AND user_id = %s
         """,
         (

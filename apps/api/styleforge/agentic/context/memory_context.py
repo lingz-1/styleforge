@@ -76,12 +76,15 @@ def _entry_terms(entry: dict[str, Any]) -> list[str]:
         if isinstance(value, str) and value.strip():
             terms.append(value.strip().lower())
     scope = entry.get("scope") or {}
-    for key in ("occasions", "formality", "style", "category"):
+    for key in ("occasions", "seasons", "formality", "style", "category"):
         value = scope.get(key)
         if isinstance(value, str) and value.strip():
             terms.append(value.strip().lower())
         elif isinstance(value, list):
             terms.extend(str(item).lower() for item in value if item)
+    conditions = scope.get("conditions") or {}
+    if isinstance(conditions, dict):
+        terms.extend(str(value).lower() for value in conditions.values() if value)
     return terms
 
 
@@ -99,8 +102,10 @@ def _preference_key(entry: dict[str, Any]) -> tuple[Any, ...]:
         str(entry.get("value") or entry.get("content") or ""),
         str(entry.get("polarity") or ""),
         str(scope.get("type") or ""),
-        tuple(str(item) for item in scope.get("occasions") or ()),
+        tuple(sorted(str(item) for item in scope.get("occasions") or ())),
         str(scope.get("formality") or ""),
+        tuple(sorted(str(item) for item in scope.get("seasons") or ())),
+        tuple(sorted((scope.get("conditions") or {}).items())),
     )
 
 
@@ -134,17 +139,23 @@ class PreferenceRetriever:
             raw = [
                 item for item in raw
                 if str(item.get("attribute") or item.get("dimension") or "") not in overridden
+                and not overridden.intersection((item.get("scope") or {}).get("conditions") or {})
             ]
         if not raw:
             return []
         request_text = str(state.get("request") or "")
-        signature = {"practical_context": request_text} if request_text.strip() else None
+        signature = {"practical_context": request_text}
+        for key in ("season", "occasion", "formality"):
+            if state.get(key):
+                signature[key] = state[key]
         pack = resolve_pack(
             raw,
             request_signature=signature,
             agent_role=agent,
             session_signals=(state.get("thread_context") or {}).get("session_signals"),
             now=self._now,
+            # Rank the complete eligible pool before enforcing any Top-K cap.
+            bucket_limit=None,
         )
         flat: list[dict[str, Any]] = []
         seen: set[tuple[Any, ...]] = set()
@@ -154,13 +165,14 @@ class PreferenceRetriever:
         for layer in _LAYER_ORDER:
             entries = list(pack.get(layer) or [])
             ranked = sorted(
-                entries,
-                key=lambda item: self._score(item, request_text),
+                ((self._score(item, request_text), item) for item in entries),
+                key=lambda pair: pair[0],
                 reverse=True,
             )
-            for entry in ranked[:_LAYER_CAPS[layer]]:
-                if self._score(entry, request_text) < _MIN_SCORE:
-                    continue
+            count = 0
+            for score, entry in ranked:
+                if score < _MIN_SCORE:
+                    break
                 key = _preference_key(entry)
                 if key in seen:
                     continue
@@ -168,6 +180,9 @@ class PreferenceRetriever:
                 flat.append({**entry, "layer": layer, "layer_label": _LAYER_LABELS[layer]})
                 if len(flat) >= role_limit:
                     return flat
+                count += 1
+                if count >= _LAYER_CAPS[layer]:
+                    break
         return flat
 
     # -- scoring ------------------------------------------------------------
@@ -187,7 +202,7 @@ class PreferenceRetriever:
         terms = _entry_terms(entry)
         if not terms:
             return 0.15
-        if any(term and term in request_text for term in terms):
+        if any(term and term in request_text.lower() for term in terms):
             return 1.0
         scope = entry.get("scope") or {}
         if scope.get("type") == "contextual":
