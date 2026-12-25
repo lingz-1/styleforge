@@ -288,6 +288,7 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
         ),
         "by_task": {
             task: {
+                **(_modify_delivery_summary(rows) if task == "outfit_modify" else {}),
                 "case_count": len(rows),
                 "route_status_accuracy": sum(
                     bool(row.get("route_status_accuracy")) for row in rows
@@ -322,6 +323,23 @@ def aggregate_grades(grades: list[Mapping[str, Any]]) -> dict[str, Any]:
             for task, rows in sorted(task_groups.items())
         },
         "heterogeneous_quality_metrics_merged": False,
+    }
+
+
+def _modify_delivery_summary(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
+    """Separate usable outfit deliveries from judged clarification replies."""
+    delivered = [row for row in rows
+                 if (row.get("delivery") or {}).get("usable_delivery_success") is True]
+    scores = [(row.get("task_quality") or {}).get("task_dimension_pass")
+              for row in delivered if row.get("fully_graded")]
+    known = [score for score in scores if isinstance(score, bool)]
+    return {
+        "usable_delivery_count": len(delivered),
+        "delivery_quality_graded_count": len(known),
+        "delivery_quality_pass_count": sum(known),
+        "delivery_quality_pass_rate": (
+            sum(known) / len(delivered) if delivered and len(known) == len(delivered) else None
+        ),
     }
 
 
@@ -791,21 +809,18 @@ def _outfit_quality(context: GradeContext, contract: Mapping[str, Any]) -> dict[
 
 def _modify_quality(context: GradeContext) -> dict[str, Any]:
     terminal = str(context.final_payload.get("status") or "")
-    if terminal in {"needs_clarification", "infeasible"}:
+    if terminal in {"needs_clarification", "infeasible"} or not context.outfits:
         return {
-            "target_slot_success": terminal in set((context.case.get("oracle") or {}).get("allowed_outcomes") or []),
-            "non_target_preservation": 1.0,
-            "minimal_edit_rate": 1.0,
+            "target_slot_success": None,
+            "non_target_preservation": None,
+            "minimal_edit_rate": None,
             "revised_outfit_quality": None,
         }
     target = _target_slot(context)
     current = _current_ids(context)
     locked = _locked_non_target_ids(context, current)
-    if not context.outfits:
-        preservation = 0.0 if locked else 1.0
-    else:
-        preservation = sum(len(locked & _ids(row)) / len(locked) if locked else 1.0
-                           for row in context.outfits) / len(context.outfits)
+    preservation = sum(len(locked & _ids(row)) / len(locked) if locked else 1.0
+                       for row in context.outfits) / len(context.outfits)
     if _is_full_outfit_target(target):
         target_changed = bool(context.outfits and any(
             _ids(row) != current for row in context.outfits

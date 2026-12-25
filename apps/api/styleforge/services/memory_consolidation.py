@@ -1,28 +1,12 @@
-"""Session-end consolidation of preference evidence.
-
-The scheme wants the past to stay reproducible, so consolidation *never*
-summarizes raw evidence into prose; instead it (1) de-duplicates evidence that
-records the same claim at different strengths, and (2) re-runs the idempotent
-aggregator over every affected preference key so counters and lifecycle match
-the surviving evidence. This keeps the model self-consistent without a
-background job — callers invoke it when a chat session ends.
-"""
+"""Repair legacy duplicate deliveries without collapsing independent events."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from styleforge.repositories import preference_evidence_repository
+from styleforge.repositories.preference_scope import lock_user, scope_key
 from styleforge.services.memory_aggregator import recompute_preference
-
-
-def _dedupe_key(evidence: dict[str, Any]) -> tuple[str, str, str, str]:
-    return (
-        evidence.get("dimension") or "",
-        evidence.get("attribute") or "",
-        evidence.get("value") or "",
-        evidence.get("polarity") or "",
-    )
 
 
 def consolidate_session(
@@ -32,38 +16,38 @@ def consolidate_session(
     *,
     limit: int = 1000,
 ) -> dict[str, Any]:
-    """De-duplicate a user's evidence and recompute the affected preferences.
+    """Only identical claims from the same identifiable event can be merged.
 
-    Returns ``{"deduped": int, "recomputed": int}``. ``session_id`` is accepted
-    for future session-scoped filtering; evidence is currently de-duplicated
-    per user.
+    Origin IDs identify deliveries across sessions. Anonymous observations are
+    independent, even when their contents are identical.
     """
+    lock_user(connection, user_id)
     rows = preference_evidence_repository.list_evidence(connection, user_id, limit=limit)
-    best: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    best: dict[tuple[Any, ...], dict[str, Any]] = {}
+    affected: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    removed = 0
     for row in rows:
-        key = _dedupe_key(row)
-        current = best.get(key)
-        if current is None or row["strength"] > current["strength"]:
-            best[key] = row
+        if not row["origin_id"] and row["event_id"] is None:
+            continue
+        key = (row["dimension"], row["attribute"], row["value"], scope_key(row["scope"]))
+        identity = row["origin_id"] or row["event_id"]
+        delivery = (*key, row["polarity"], row["source"], identity)
+        previous = best.get(delivery)
+        if previous is None:
+            best[delivery] = row
+            continue
+        # Preserve the strongest observation, preferring the original on ties.
+        if row["strength"] >= previous["strength"]:
+            best[delivery], duplicate = row, previous
+        else:
+            duplicate = row
+        preference_evidence_repository.delete_evidence(connection, duplicate["evidence_id"])
+        affected[key] = row["scope"]
+        removed += 1
 
-    removed: set[int] = set()
-    for row in rows:
-        keeper = best[_dedupe_key(row)]
-        if row["evidence_id"] != keeper["evidence_id"]:
-            removed.add(row["evidence_id"])
-
-    for evidence_id in removed:
-        preference_evidence_repository.delete_evidence(connection, evidence_id)
-
-    affected: dict[tuple[str, str, str], None] = {}
-    for row in best.values():
-        affected[
-            (row.get("dimension") or "", row["attribute"], row["value"])
-        ] = None
-    for (dimension, attribute, value) in affected:
-        recompute_preference(connection, user_id, dimension, attribute, value)
-
-    return {"deduped": len(removed), "recomputed": len(affected)}
+    for (dimension, attribute, value, _), scope in affected.items():
+        recompute_preference(connection, user_id, dimension, attribute, value, scope=scope)
+    return {"deduped": removed, "recomputed": len(affected)}
 
 
 __all__ = ["consolidate_session"]

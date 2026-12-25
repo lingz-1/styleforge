@@ -130,6 +130,12 @@ def test_literal_design_details_become_auditable_style_evidence() -> None:
     assert "layered" in item_feature_evidence(shell)
 
 
+def test_platform_or_shaft_height_does_not_imply_a_high_heel() -> None:
+    for text in ("Heel measures 25mm / 1 inch with a 10mm / 0.5 inch platform.",
+                 "Heel height: 0.5 inch. Shaft measures 120mm.", "0.5 inch heel"):
+        assert "high_heels" not in item_feature_evidence(make_item("low", "shoes", "Boot", description=text))
+
+
 def test_numeric_heel_measurements_are_recognized_as_high_heels() -> None:
     millimetres = make_item(
         "heel-mm",

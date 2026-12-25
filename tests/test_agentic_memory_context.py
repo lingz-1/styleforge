@@ -313,3 +313,55 @@ def test_stylist_prompt_carries_layered_preferences() -> None:
     assert "【偏好上下文】" in bundle.model_user_message
     assert "【长期偏好】" in bundle.model_user_message
     assert "黑色" in bundle.model_user_message
+
+
+def test_rank_complete_pool_before_confidence_truncation() -> None:
+    raw = [_pref(value=f"无关{i}", confidence=0.99) for i in range(12)]
+    raw.append(_pref(value="阔腿裤", confidence=0.75))
+    out = _retriever().retrieve("stylist", {"request": "推荐阔腿裤", "raw_preferences": raw})
+    assert len(out) == 4
+    assert out[0]["value"] == "阔腿裤"
+
+
+def test_duplicates_do_not_consume_layer_slots() -> None:
+    raw = [_pref(value="黑色") for _ in range(5)] + [_pref(value="白色")]
+    out = _retriever().retrieve("stylist", {"raw_preferences": raw})
+    assert [item["value"] for item in out] == ["黑色", "白色"]
+
+
+def test_bound_garment_requires_matching_scope_and_keeps_prompt_qualifiers() -> None:
+    scope = {
+        "type": "contextual", "occasions": ["通勤", "面试"], "seasons": ["autumn"],
+        "formality": "formal", "conditions": {"color": "黄色", "material": "毛绒"},
+    }
+    raw = [_pref(dimension="garment", attribute="category", value="上衣", scope=scope)]
+    for text in (
+        "秋天正式约会", "春天正式通勤", "正式面试", "秋天通勤", "秋天非正式通勤",
+        "秋天正式通勤穿蓝色上衣", "秋天正式通勤穿黄色裤子", "秋天正式通勤穿真丝上衣",
+        "秋天正式通勤不要黄色上衣", "秋天正式通勤不想穿毛绒上衣",
+    ):
+        assert not _retriever().retrieve("stylist", {"request": text, "raw_preferences": raw})
+    state = {"request": "秋季正式上班怎么穿", "raw_preferences": raw}
+    out = _retriever().retrieve("stylist", state)
+    assert len(out) == 1
+    rendered = _format_memories(out)
+    for term in ("上衣", "黄色", "毛绒", "autumn", "通勤", "formal", "同件商品"):
+        assert term in rendered
+    state["thread_context"] = {
+        "thread_preferences": {"preferences": [{"attribute": "color", "value": "蓝色"}]},
+    }
+    assert not _retriever().retrieve("stylist", state)
+
+
+def test_different_combinations_with_same_anchor_are_distinct() -> None:
+    raw = [
+        _pref(
+            dimension="garment", attribute="category", value="上衣",
+            scope={"type": "contextual", "seasons": ["autumn"], "conditions": {"color": color}},
+        )
+        for color in ("黄色", "白色")
+    ]
+    out = _retriever().retrieve(
+        "stylist", {"request": "帮我搭一套", "season": "fall", "raw_preferences": raw},
+    )
+    assert len(out) == 2

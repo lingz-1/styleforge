@@ -93,6 +93,8 @@ class Settings:
     vision_max_retries: int = 1
     vision_max_tokens: int = 4096
     vision_thinking_budget: int = 2048
+    vision_backup: tuple[str,str,str] | None = None
+    text_backup: tuple[str,str,str] | None = None
     # Web search for the agentic loop (search_web / Tavily). Optional: without
     # a key the tool degrades to an "unconfigured" observation and the loop
     # keeps working.

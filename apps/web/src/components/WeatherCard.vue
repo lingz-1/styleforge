@@ -47,6 +47,28 @@
         <button type="button" class="refresh" title="刷新天气" @click="load">↻</button>
       </div>
     </template>
+    <el-button class="city-switch" size="small" @click="openPicker">切换城市</el-button>
+    <el-dialog v-model="visible" title="切换城市" width="min(420px, 92vw)" append-to-body @close="cancel">
+      <div class="city-picker">
+        <p>确认后，天气和穿搭推荐将使用所选城市。仅在此浏览器记住当前用户的选择。</p>
+        <form @submit.prevent="lookup(false)">
+          <el-input v-model="query" placeholder="输入城市，如杭州" aria-label="城市名称" maxlength="80" :disabled="busy" @input="candidate = null; notice = ''" />
+          <el-button native-type="submit" :disabled="busy || !query.trim()">查询</el-button>
+        </form>
+        <el-button :disabled="busy" @click="lookup(true)">使用当前定位</el-button>
+        <small>点击后请求浏览器定位权限，向地理编码和天气服务发送约 1 公里精度的位置，仅用于本次查询。也可以手动输入城市。</small>
+        <div role="status">
+          <span v-if="busy">正在识别城市…</span>
+          <strong v-else-if="candidate">确认使用 {{ label(candidate.resolved_location) }}？</strong>
+          <span v-else>{{ notice }}</span>
+        </div>
+      </div>
+      <template #footer>
+        <el-button v-if="city" text @click="save(null)">恢复默认城市</el-button>
+        <el-button @click="visible = false">取消</el-button>
+        <el-button type="primary" :disabled="!candidate || busy" @click="save(candidate)">确认使用</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -68,59 +90,123 @@ const locationLabel = computed(() =>
     || [facts.value?.resolved_location?.name, facts.value?.resolved_location?.admin1, facts.value?.resolved_location?.country].filter(Boolean).join('，')
     || facts.value?.requested_location
     || '当前城市')
-const sourceLabel = computed(() =>
-  facts.value?.resolved_location?.source === 'device' ? '设备定位' : '天气')
+const props = defineProps({ userId: { type: String, required: true } })
+const emit = defineEmits(['location'])
+const key = 'sf_city:' + props.userId
+const city = ref('')
+try { city.value = localStorage.getItem(key) || '' } catch {}
+const sourceLabel = computed(() => city.value ? '已选城市' : '默认城市')
+const visible = ref(false)
+const busy = ref(false)
+const query = ref('')
+const notice = ref('')
+const candidate = ref(null)
+const label = loc => [loc.name, loc.admin1, loc.country].filter(Boolean).join('，')
+let attempt = 0
+let refresh = 0
 
-function getPosition() {
-  return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 5000,
-      maximumAge: 0,
-    })
-  })
+function cancel() {
+  attempt++
+  busy.value = false
+  candidate.value = null
+  notice.value = ''
 }
-
-// 跟随设备定位：仅当用户已授予「使用期间允许」时静默取一次坐标；否则不传
-// 参数，由后端按默认城市（STYLEFORGE_DEFAULT_LOCATION）返回。
-async function locateIfGranted() {
-  if (!navigator.geolocation || !navigator.permissions?.query) return null
+function openPicker() {
+  cancel()
+  query.value = city.value
+  visible.value = true
+}
+async function lookup(device) {
+  if (busy.value) return
+  const id = ++attempt
+  busy.value = true
+  candidate.value = null
+  notice.value = ''
   try {
-    const status = await navigator.permissions.query({ name: 'geolocation' })
-    if (status.state !== 'granted') return null
-    const position = await getPosition()
-    return {
-      latitude: Math.round(position.coords.latitude * 1e6) / 1e6,
-      longitude: Math.round(position.coords.longitude * 1e6) / 1e6,
+    let location = query.value.trim()
+    if (device) {
+      if (!navigator.geolocation) throw new Error('浏览器不支持定位，请手动输入城市。')
+      const { coords } = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 0 }))
+      if (id !== attempt) return
+      const { data } = await getWeatherNow({
+        latitude: Number(coords.latitude.toFixed(2)), longitude: Number(coords.longitude.toFixed(2)),
+      })
+      if (id !== attempt) return
+      location = data.resolved_location?.name
+      if (!location || /当前位置|设备定位|当前定位/.test(location)) throw new Error('未识别到城市，请手动输入。')
+      query.value = location
     }
-  } catch {
-    return null
+    if (!location) return
+    const { data } = await getWeatherNow({ location })
+    if (id !== attempt) return
+    if (data.status !== 'available' || !data.resolved_location?.name) throw new Error('未查到城市天气，请检查城市名或稍后重试。')
+    candidate.value = data
+  } catch (err) {
+    if (id !== attempt) return
+    notice.value = err.code === 1 ? '未获得定位权限，请手动输入城市或在浏览器中允许定位。'
+      : err.code === 3 ? '定位超时，请重试或手动输入城市。'
+      : err.constructor === Error ? err.message : '查询失败，请重试或手动输入城市。'
+  } finally {
+    if (id === attempt) busy.value = false
   }
 }
-
+function apply(data) {
+  facts.value = data
+  error.value = data.status === 'unavailable' ? data.error_message || '天气暂不可用' : ''
+  const loc = data.resolved_location
+  // Only use the named city's center, never the original device coordinates.
+  emit('location', city.value && loc ? {
+    latitude: loc.latitude, longitude: loc.longitude, accuracy_m: 10000,
+    captured_at: new Date().toISOString(), consent_granted: true,
+  } : null)
+}
+function save(data) {
+  const value = data ? query.value.trim() : ''
+  try {
+    if (value) localStorage.setItem(key, value)
+    else localStorage.removeItem(key)
+  } catch {
+    notice.value = '浏览器无法保存城市，请检查存储权限。'
+    candidate.value = null
+    return
+  }
+  city.value = value
+  visible.value = false
+  refresh++
+  loading.value = false
+  if (data) apply(data)
+  else {
+    emit('location', null)
+    load()
+  }
+}
 async function load() {
+  const id = ++refresh
   loading.value = true
   error.value = ''
-  const coords = await locateIfGranted()
   try {
-    const params = coords || {}
-    const { data } = await getWeatherNow(params)
-    facts.value = data
-    if (data.status === 'unavailable') {
-      error.value = data.error_message || '天气暂不可用'
-    }
-  } catch (requestError) {
-    error.value = requestError?.response?.data?.detail || '天气服务暂不可用'
+    const { data } = await getWeatherNow(city.value ? { location: city.value } : {})
+    if (id === refresh) apply(data)
+  } catch {
+    if (id === refresh) error.value = '天气服务暂不可用'
   } finally {
-    loading.value = false
+    if (id === refresh) loading.value = false
   }
 }
-
+emit('location', null)
 onMounted(load)
 </script>
 
 <style scoped>
+.city-switch { align-self: flex-start; }
+.city-picker { display: grid; gap: 14px; line-height: 1.6; }
+.city-picker p { margin: 0; }
+.city-picker form { display: flex; gap: 8px; }
+.city-picker small { color: #5e6863; }
+.city-picker strong { color: var(--moss, #315449); }
 .weather-card {
+  flex-wrap: wrap;
   display: flex;
   justify-content: space-between;
   gap: 24px;

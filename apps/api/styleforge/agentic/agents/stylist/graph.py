@@ -73,6 +73,7 @@ class StylistState(TypedDict, total=False):
     user_intent: Any
     task_spec: dict[str, Any]
     task_preferences: list[Any]
+    raw_preferences: list[Any]
     semantic_required_slots: list[str]
     semantic_slot_choices: list[dict[str, Any]]
     semantic_preserve_slots: list[str]

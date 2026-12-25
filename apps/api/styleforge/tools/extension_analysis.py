@@ -85,29 +85,6 @@ def _candidate_item_texts(
     return cards
 
 
-def _compact_preference_facts(context_pack: ContextPack | None) -> list[dict[str, Any]]:
-    """Expose only user-authored preference facts needed by style advice."""
-    if context_pack is None:
-        return []
-    raw = (context_pack.user_context.preferences or {}).get("memory_profile") or []
-    if isinstance(raw, dict):
-        raw = raw.get("preferences") or []
-    if not isinstance(raw, list):
-        return []
-    kept: list[dict[str, Any]] = []
-    for value in raw[:20]:
-        if not isinstance(value, dict):
-            continue
-        fact = {
-            key: value.get(key)
-            for key in ("dimension", "attribute", "value", "polarity", "strength")
-            if value.get(key) not in (None, "")
-        }
-        if fact:
-            kept.append(fact)
-    return kept
-
-
 SLOT_ALIASES = {
     "鞋": "footwear",
     "鞋履": "footwear",
@@ -719,7 +696,6 @@ def _analyze_style_or_item(
                 "style_outfit_structurally_possible": "footwear" in slots and (
                     "one_piece" in slots or {"top", "bottom"} <= slots),
                 "style_retrieval": retrieval,
-                "preference_facts": _compact_preference_facts(context_pack),
                 "semantic_item_constraints": semantic_constraints,
                 "semantic_required_slots": list(route.extracted.get("required_slots") or []),
                 "semantic_fit_goals": list(route.extracted.get("fit_goals") or []),

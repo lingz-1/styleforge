@@ -766,7 +766,19 @@ def _sanitize_style_result(
             ],
         }
 
-    preferences = list(facts.get("preference_facts") or [])
+    # A generic fallback cannot express compound conditions or a temporary
+    # scope. Never restate either as an everyday baseline.
+    preferences = [
+        item for item in facts.get("preference_facts") or []
+        if isinstance(item, dict)
+        and (item.get("layer") in (None, "stable_preferences", "avoidances"))
+        and (item.get("lifecycle") in (None, "long_term"))
+        and (item.get("scope") or {}).get("type", "global") == "global"
+        and not any(
+            (item.get("scope") or {}).get(key)
+            for key in ("seasons", "occasions", "formality", "conditions")
+        )
+    ]
     positive = [
         str(item.get("value") or "").strip()
         for item in preferences

@@ -18,7 +18,13 @@ class ChromaStore:
 
     def __init__(self, persist_dir: Path, *, collection_name: str = "knowledge_chunks") -> None:
         self.persist_dir = Path(persist_dir).resolve()
-        self._client = chromadb.PersistentClient(path=str(self.persist_dir))
+        try:
+            self._client = chromadb.PersistentClient(path=str(self.persist_dir))
+        except BaseException as exc:
+            # PyO3 panics bypass Exception. Preserve cancellation and process exits.
+            if type(exc).__name__ != "PanicException":
+                raise
+            raise RuntimeError("Chroma index could not be opened; check the installed chromadb version") from exc
         self._collection = self._client.get_or_create_collection(
             name=collection_name,
             metadata={"hnsw:space": "cosine"},

@@ -63,6 +63,7 @@ def list_items(connection: Connection, user_id: str) -> list[CatalogItem]:
         """,
         (user_id,),
     )
+    from styleforge.repositories.lookup_profile import read_profile
     items: list[CatalogItem] = []
     for row in rows:
         features = tuple(json.loads(row["features_json"] or "[]"))
@@ -88,6 +89,7 @@ def list_items(connection: Connection, user_id: str) -> list[CatalogItem]:
             raw_json_hash=row["raw_json_hash"],
             dataset_item_id=row["dataset_item_id"],
             attributes=facts.attributes,
+            lookup_profile=read_profile(row),
             color_source=facts.color_source,
             attribute_confidence=facts.confidence,
             feature_sources=facts.feature_sources,

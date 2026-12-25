@@ -38,7 +38,7 @@ class ContextPackBuilder:
             wardrobe = list_items(connection, task_input.user_id)
             weights = get_evaluation_weights(connection, task_input.user_id)
             recent = recent_request_memories(connection, task_input.user_id, limit=5)
-            memories = list_preferences(connection, task_input.user_id)
+            memories = list_preferences(connection, task_input.user_id, limit=None)
         slot_counts = Counter(infer_slot(item.item_type) for item in wardrobe)
         type_counts = Counter(item.item_type for item in wardrobe)
         wardrobe_summary = {

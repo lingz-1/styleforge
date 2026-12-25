@@ -50,7 +50,7 @@ def test_required_slots_are_parsed_in_the_same_semantic_call(task_type: TaskType
     outcome = LlmTaskRouter(llm).route("每套有首饰和包")
     assert outcome.route.extracted["required_slots"] == ["accessory", "bag"]
     assert llm.call_count == 1
-    assert "required_slots" in llm.calls[0]["json_schema"]["required"]
+    assert "required_slots" in llm.calls[0]["json_schema"]["anyOf"][0]["required"]
 
 
 @pytest.mark.parametrize("task_type", list(TaskType))
@@ -60,7 +60,7 @@ def test_retrieval_query_is_forwarded_from_the_single_llm_semantic_call(task_typ
     outcome = LlmTaskRouter(llm).route("给我清爽简约的夏季建议")
     assert outcome.route.extracted["retrieval_query"] == "summer refined minimalist clothing"
     assert llm.call_count == 1
-    assert "retrieval_query" in llm.calls[0]["json_schema"]["required"]
+    assert "retrieval_query" in llm.calls[0]["json_schema"]["anyOf"][0]["required"]
 
 
 def test_semantic_router_rejects_noncanonical_or_injected_slot() -> None:

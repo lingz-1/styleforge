@@ -55,7 +55,13 @@ def test_preference_memory_crud_over_http(db_dsn, monkeypatch) -> None:
 
 
 def test_behavior_event_endpoint(db_dsn, monkeypatch) -> None:
+    from styleforge.repositories.catalog_repository import upsert_items
+    from styleforge.repositories.database import database_session
+    from tests.helpers import make_item
+
     with _client(db_dsn, monkeypatch) as client:
+        with database_session(db_dsn) as conn:
+            upsert_items(conn, [make_item("i1", "coat")], "test")
         created = client.post(
             "/users/u/events",
             json={

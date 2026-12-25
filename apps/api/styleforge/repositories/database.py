@@ -9,6 +9,7 @@ old ``sqlite3.Row`` semantics so callers and repositories work unchanged.
 from __future__ import annotations
 
 from contextlib import contextmanager
+import json
 import logging
 import os
 from time import perf_counter
@@ -22,7 +23,7 @@ from styleforge.common.observability import observability
 
 
 logger = logging.getLogger(__name__)
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 24
 
 
 class SqliteLikeRow(dict):
@@ -124,6 +125,7 @@ CREATE TABLE IF NOT EXISTS dataset_sources (
 
 CREATE TABLE IF NOT EXISTS catalog_items (
     item_id TEXT PRIMARY KEY,
+    image_revision BIGINT NOT NULL DEFAULT 0,
     source TEXT NOT NULL,
     gender TEXT NOT NULL,
     item_type TEXT NOT NULL,
@@ -133,6 +135,7 @@ CREATE TABLE IF NOT EXISTS catalog_items (
     description TEXT NOT NULL,
     features_json TEXT NOT NULL,
     attributes_json TEXT NOT NULL DEFAULT '{}',
+    lookup_profile_json TEXT NOT NULL DEFAULT '{}',
     image_filename TEXT NOT NULL,
     relative_image_path TEXT NOT NULL,
     image_status TEXT NOT NULL CHECK (image_status IN ('unbound', 'available', 'missing')),
@@ -463,7 +466,8 @@ CREATE TABLE IF NOT EXISTS task_runs (
     task_type TEXT NOT NULL CHECK (
         task_type IN (
             'outfit_recommend', 'outfit_modify', 'style_advice',
-            'item_advice', 'wardrobe_compatibility', 'wardrobe_gap'
+            'item_advice', 'wardrobe_compatibility', 'wardrobe_gap',
+            'general_chat', 'unknown', 'out_of_scope', 'multi_task', 'wardrobe_lookup'
         )
     ),
     request TEXT NOT NULL,
@@ -490,6 +494,7 @@ WHERE idempotency_key <> '';
 
 CREATE TABLE IF NOT EXISTS chat_sessions (
     session_id TEXT PRIMARY KEY,
+    context_revision BIGINT NOT NULL DEFAULT 0,
     user_id TEXT NOT NULL,
     title TEXT NOT NULL DEFAULT '',
     context_json TEXT NOT NULL DEFAULT '{}',
@@ -499,6 +504,24 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
 
 CREATE INDEX IF NOT EXISTS idx_chat_sessions_user_updated
 ON chat_sessions (user_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS task_recovery (
+    job_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    session_id TEXT REFERENCES chat_sessions(session_id) ON DELETE CASCADE,
+    root_key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    input_json TEXT NOT NULL,
+    checkpoint_json TEXT NOT NULL DEFAULT '{}',
+    run_id TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL CHECK (state IN ('running','waiting','dead','resolved')),
+    attempts INTEGER NOT NULL DEFAULT 1,
+    fault TEXT NOT NULL DEFAULT '',
+    available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS task_recovery_root ON task_recovery(user_id,root_key) WHERE root_key <> '';
+CREATE INDEX IF NOT EXISTS task_recovery_queue ON task_recovery(user_id,state,updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS chat_messages (
     message_id TEXT PRIMARY KEY,
@@ -547,11 +570,15 @@ CREATE TABLE IF NOT EXISTS preference_evidence (
     scope_json TEXT NOT NULL DEFAULT '{}',
     source TEXT NOT NULL,
     event_id BIGINT REFERENCES interaction_events(event_id) ON DELETE SET NULL,
+    origin_id TEXT NOT NULL DEFAULT '',
+    lifecycle_override TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_preference_evidence_user_attr
 ON preference_evidence (user_id, attribute, value);
+CREATE INDEX IF NOT EXISTS idx_preference_evidence_recent
+ON preference_evidence (user_id, dimension, attribute, value, created_at DESC, evidence_id DESC);
 
 CREATE TABLE IF NOT EXISTS preference_model (
     preference_id BIGSERIAL PRIMARY KEY,
@@ -576,10 +603,13 @@ CREATE TABLE IF NOT EXISTS preference_model (
     last_observed_at TEXT NOT NULL DEFAULT '',
     expires_at TEXT NOT NULL DEFAULT '',
     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    forgotten_at TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    UNIQUE (user_id, dimension, attribute, value)
+    updated_at TEXT NOT NULL
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_preference_model_scoped_key
+ON preference_model (user_id, dimension, attribute, value, scope_json);
 
 CREATE INDEX IF NOT EXISTS idx_preference_model_user_active
 ON preference_model (user_id, active, updated_at DESC);
@@ -715,6 +745,62 @@ def connect(dsn: str) -> PgConnection:
     )
 
 
+def _upgrade_scoped_preferences(connection: Connection) -> None:
+    from styleforge.repositories.preference_scope import scope_key
+    from styleforge.services.memory_aggregator import recompute_preference
+
+    connection.execute("""
+        ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS image_revision BIGINT NOT NULL DEFAULT 0;
+        ALTER TABLE chat_sessions ADD COLUMN IF NOT EXISTS context_revision BIGINT NOT NULL DEFAULT 0;
+        ALTER TABLE preference_evidence ADD COLUMN IF NOT EXISTS origin_id TEXT NOT NULL DEFAULT '';
+        ALTER TABLE preference_evidence ADD COLUMN IF NOT EXISTS lifecycle_override TEXT NOT NULL DEFAULT '';
+        ALTER TABLE preference_model ADD COLUMN IF NOT EXISTS forgotten_at TEXT NOT NULL DEFAULT '';
+        ALTER TABLE preference_model DROP CONSTRAINT IF EXISTS preference_model_user_id_dimension_attribute_value_key;
+    """)
+    for table in ("preference_evidence", "preference_model"):
+        for row in connection.execute(f"SELECT DISTINCT scope_json FROM {table}").fetchall():
+            raw = row["scope_json"]
+            canonical = scope_key(json.loads(raw or "{}"))
+            if canonical != raw:
+                connection.execute(
+                    f"UPDATE {table} SET scope_json = %s WHERE scope_json = %s",
+                    (canonical, raw),
+                )
+    # A v23 forget covered the whole key, including any hidden older scenes.
+    connection.execute("""
+        UPDATE preference_model SET forgotten_at = updated_at
+        WHERE active = 0 AND forgotten_at = '';
+        INSERT INTO preference_model (
+            user_id, dimension, attribute, value, scope_json, polarity,
+            active, forgotten_at, created_at, updated_at
+        )
+        SELECT DISTINCT p.user_id, p.dimension, p.attribute, p.value, e.scope_json,
+               p.polarity, 0, p.forgotten_at, p.created_at, p.updated_at
+        FROM preference_model p JOIN preference_evidence e
+            USING (user_id, dimension, attribute, value)
+        WHERE p.active = 0 AND e.scope_json <> p.scope_json
+        ON CONFLICT DO NOTHING;
+    """)
+    # Split mixed histories without overwriting manual edits to single-scene rows.
+    rows = connection.execute("""
+        SELECT DISTINCT e.user_id, e.dimension, e.attribute, e.value, e.scope_json
+        FROM preference_evidence e JOIN preference_model p
+            USING (user_id, dimension, attribute, value)
+        WHERE p.active = 1 AND EXISTS (
+            SELECT 1 FROM preference_evidence other
+            WHERE other.user_id = p.user_id AND other.dimension = p.dimension
+              AND other.attribute = p.attribute AND other.value = p.value
+              AND other.scope_json <> p.scope_json
+        )
+        ORDER BY e.user_id
+    """).fetchall()
+    for row in rows:
+        recompute_preference(
+            connection, row["user_id"], row["dimension"], row["attribute"],
+            row["value"], scope=json.loads(row["scope_json"]),
+        )
+
+
 def initialize_database(dsn: str) -> None:
     """Create the PostgreSQL schema if needed and check the schema version."""
     connection = connect(dsn)
@@ -781,6 +867,28 @@ def initialize_database(dsn: str) -> None:
                     );
             """)
         connection.execute(PG_SCHEMA_SQL)
+        if version_row is None or int(version_row["value"]) < 24:
+            _upgrade_scoped_preferences(connection)
+        if version_row is None or int(version_row["value"]) < 22:
+            connection.execute(
+                "ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS "
+                "lookup_profile_json TEXT NOT NULL DEFAULT '{}'"
+            )
+            if version_row is not None:
+                from styleforge.repositories.lookup_profile import refresh_profiles
+                ids = connection.execute(
+                    "SELECT DISTINCT item_id FROM wardrobe_items WHERE active=1"
+                ).fetchall()
+                refresh_profiles(connection, [r["item_id"] for r in ids])
+        if version_row is None or int(version_row["value"]) < 21:
+            connection.execute("""
+                ALTER TABLE task_runs DROP CONSTRAINT IF EXISTS task_runs_task_type_check,
+                ADD CONSTRAINT task_runs_task_type_check CHECK (task_type IN (
+                    'outfit_recommend', 'outfit_modify', 'style_advice', 'item_advice',
+                    'wardrobe_compatibility', 'wardrobe_gap', 'general_chat', 'unknown',
+                    'out_of_scope', 'multi_task', 'wardrobe_lookup'
+                ))
+            """)
         if version_row is not None and int(version_row["value"]) < 18:
             connection.execute("""
                 WITH retired AS (
@@ -820,6 +928,33 @@ def initialize_database(dsn: str) -> None:
             )
 
 
+def _timeout_ms(name: str, default: int) -> int:
+    try:
+        value = int(os.getenv(name, ""))
+    except ValueError:
+        return default
+    return value if 1 <= value <= 2_147_483_647 else default
+
+
+def _configure_business_timeouts(connection: PgConnection) -> None:
+    # PostgreSQL already resolved DSN options and PGOPTIONS. Leave those
+    # intact and only tighten database/role defaults. Both GUCs use ms.
+    connection.execute(
+        """
+        SELECT set_config(s.name, (CASE WHEN s.setting = '0' THEN limits.ms
+                                  ELSE LEAST(s.setting::bigint, limits.ms) END)::text, false)
+        FROM pg_catalog.pg_settings s
+        JOIN (VALUES ('lock_timeout', %s::bigint), ('statement_timeout', %s::bigint))
+            AS limits(name, ms) ON limits.name = s.name
+        WHERE s.source <> 'client'
+        """,
+        (
+            _timeout_ms("STYLEFORGE_DB_LOCK_TIMEOUT_MS", 5000),
+            _timeout_ms("STYLEFORGE_DB_STATEMENT_TIMEOUT_MS", 30000),
+        ),
+    )
+
+
 @contextmanager
 def database_session(dsn: str) -> Iterator[PgConnection]:
     """Context manager yielding a PostgreSQL connection with commit/rollback.
@@ -827,6 +962,8 @@ def database_session(dsn: str) -> Iterator[PgConnection]:
     Mirrors the old SQLite ``database_session(path)`` contract; callers pass a
     PostgreSQL DSN string instead of a file path.
     """
+    from styleforge.common.resilience import check_active
+    check_active()
     started_at = perf_counter()
     try:
         connection = connect(dsn)
@@ -844,7 +981,10 @@ def database_session(dsn: str) -> Iterator[PgConnection]:
         raise
     completed = False
     try:
+        if isinstance(connection, PgConnection):
+            _configure_business_timeouts(connection)
         yield connection
+        check_active()
         connection.commit()
         completed = True
     except BaseException as error:

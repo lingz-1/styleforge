@@ -170,6 +170,11 @@ class StyleForgeHarness:
             # Freeze the source rows once for request consistency. Agents still
             # derive different visible subsets from this immutable snapshot.
             prepared["raw_preferences"] = deepcopy(list(prepared["raw_preferences"] or []))
+            legacy_view = "task_preferences" in prepared or "recalled_memories" in prepared
+            if legacy_view and self.runtime.assembler.memory_retriever is not None:
+                # A legacy projection must not supersede an empty filtered view.
+                prepared.pop("task_preferences", None)
+                prepared.pop("recalled_memories", None)
         if "task_preferences" not in prepared and "raw_preferences" not in prepared:
             # Legacy callers may only provide recalled_memories. With a raw
             # snapshot, ContextAssembler must derive a fresh role-specific view

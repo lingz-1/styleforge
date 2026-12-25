@@ -2,10 +2,9 @@
 // does not interrupt or discard an in-flight recommendation request.
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { executeTask, getChatSession, getTaskRequest } from '../services/api'
+import { executeTaskStream, getChatSession, getTaskRequest } from '../services/api'
 import {
   isRequestTimeout,
-  waitForPersistedAssistant,
   waitForPersistedTask,
 } from '../services/recommendation-request'
 
@@ -15,6 +14,7 @@ export const useRecommendationStore = defineStore('recommendation', () => {
   const error = ref('')
   const elapsedSeconds = ref(0)
   const progressStage = ref('')
+  const streamedText = ref('')
 
   // Multi-turn chat state. `messages` is the in-memory chain for the current
   // session; `sessionId` mirrors the active persisted chat session ('' = none).
@@ -54,9 +54,9 @@ export const useRecommendationStore = defineStore('recommendation', () => {
     error.value = ''
     elapsedSeconds.value = 0
     progressStage.value = '正在执行任务编排与工具调用'
-    const key = `${userId}|${maxResults}|${request}|${locationContext ? JSON.stringify(locationContext) : ''}|${sid}|${opts.itemId || ''}|${opts.requestedTaskType || ''}|${opts.activeOutfitId || ''}|${opts.selectedItemId || ''}`
+    const key = Symbol('task')
     requestKey = key
-    const assistantCount = messages.value.filter((message) => message.role === 'assistant').length
+    streamedText.value = ''
     const startedAt = Date.now()
     const idempotencyKey = opts.idempotencyKey
       || (globalThis.crypto?.randomUUID?.() ?? `web-${startedAt}-${Math.random().toString(36).slice(2)}`)
@@ -69,7 +69,7 @@ export const useRecommendationStore = defineStore('recommendation', () => {
     const userMessage = { role: 'user', content: request }
     messages.value.push(userMessage)
     try {
-      const res = await executeTask({
+      const res = await executeTaskStream({
         user_id: userId,
         request,
         max_results: maxResults,
@@ -84,7 +84,11 @@ export const useRecommendationStore = defineStore('recommendation', () => {
         ...(opts.activeOutfitId ? { current_outfit_id: opts.activeOutfitId } : {}),
         ...(opts.currentItemIds?.length ? { current_item_ids: opts.currentItemIds } : {}),
         ...(opts.selectedItemId ? { selected_item_id: opts.selectedItemId } : {}),
-      })
+      }, (kind, text) => {
+        if (requestKey !== key) return
+        if (kind === 'stage') progressStage.value = text
+        if (kind === 'delta') streamedText.value += text
+      }, opts.nativeStream)
       if (requestKey === key) {
         payload.value = res.data
         // Keep the chain in sync with the persisted assistant turn.
@@ -98,32 +102,14 @@ export const useRecommendationStore = defineStore('recommendation', () => {
       }
     } catch (e) {
       if (requestKey === key) {
-        let recovered = null
         let recoveredTask = null
-        if (isRequestTimeout(e)) {
-          progressStage.value = '连接已超时，但任务仍在后台执行，正在恢复结果'
-          let recoveryDone = false
-          const waits = [
-            waitForPersistedTask({
-              getTaskRequest,
-              userId,
-              idempotencyKey,
-              isCurrent: () => requestKey === key && !recoveryDone,
-            }).then((value) => ({ source: 'task', value })),
-          ]
-          if (sid) {
-            waits.push(waitForPersistedAssistant({
-              getSession: getChatSession,
-              userId,
-              sessionId: sid,
-              previousAssistantCount: assistantCount,
-              isCurrent: () => requestKey === key && !recoveryDone,
-            }).then((value) => ({ source: 'session', value })))
-          }
-          const first = await Promise.race(waits)
-          recoveryDone = true
-          if (first.source === 'task') recoveredTask = first.value
-          else recovered = first.value
+        if (isRequestTimeout(e) || (e.status === 409 && e.retryable)) {
+          streamedText.value = ''
+          progressStage.value = '连接中断，正在按请求编号恢复原任务'
+          recoveredTask = await waitForPersistedTask({
+            getTaskRequest, userId, idempotencyKey,
+            isCurrent: () => requestKey === key,
+          }).catch((err) => ({ status: 'failed', error: err.message }))
         }
         if (recoveredTask?.status === 'completed' && requestKey === key) {
           payload.value = recoveredTask.payload
@@ -142,19 +128,6 @@ export const useRecommendationStore = defineStore('recommendation', () => {
             failed: true,
             durationMs: elapsedMsSince(startedAt),
           })
-        } else if (recovered && requestKey === key) {
-          const result = recovered.result || {}
-          const failed = result.status === 'failed'
-          if (failed) error.value = result.error || recovered.content || '任务执行失败'
-          else payload.value = result
-          messages.value.push({
-            role: 'assistant',
-            content: recovered.content || assistantSummary(result),
-            payload: failed ? null : result,
-            failed,
-            messageId: recovered.message_id || '',
-            durationMs: elapsedMsSince(startedAt),
-          })
         } else if (requestKey === key) {
           error.value = e.response?.data?.detail || e.message
           messages.value.push({
@@ -171,17 +144,27 @@ export const useRecommendationStore = defineStore('recommendation', () => {
         elapsedSeconds.value = Math.ceil((Date.now() - startedAt) / 1000)
         loading.value = false
         progressStage.value = ''
+        streamedText.value = ''
       }
     }
+  }
+
+  function detachTask() {
+    requestKey = ''
+    loading.value = false
+    streamedText.value = ''
+    progressStage.value = ''
   }
 
   // Restore a persisted session into the chain (user + assistant turns, with
   // each assistant turn carrying its trimmed result snapshot for re-render).
   async function loadSessionHistory(userId, session) {
+    detachTask()
     sessionId.value = session.session_id
     payload.value = null
     error.value = ''
     const res = await getChatSession(userId, session.session_id)
+    if (sessionId.value !== session.session_id || requestKey) return
     const source = res.data.messages || []
     messages.value = source.map((message, index) => {
       if (message.role === 'user') {
@@ -209,6 +192,7 @@ export const useRecommendationStore = defineStore('recommendation', () => {
 
   // Begin a fresh conversation (no persisted session, empty chain).
   function newConversation() {
+    detachTask()
     sessionId.value = ''
     messages.value = []
     payload.value = null
@@ -228,6 +212,7 @@ export const useRecommendationStore = defineStore('recommendation', () => {
     error,
     elapsedSeconds,
     progressStage,
+    streamedText,
     sessionId,
     messages,
     run,

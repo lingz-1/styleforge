@@ -34,6 +34,8 @@ def start_task_run(
         """,
         (run_id, user_id, task_type.value, request, idempotency_key, request_fingerprint, _now()),
     )
+    from styleforge.repositories.task_recovery import attach
+    attach(connection,run_id)
     return run_id
 
 
@@ -127,6 +129,10 @@ def find_task_run_by_idempotency(
     if not idempotency_key:
         return None
     row = connection.execute(
+        "SELECT run_id, fingerprint AS request_fingerprint FROM task_recovery "
+        "WHERE user_id=%s AND root_key=%s AND state='resolved'",
+        (user_id, idempotency_key),
+    ).fetchone() or connection.execute(
         "SELECT run_id, request_fingerprint FROM task_runs WHERE user_id = %s AND idempotency_key = %s",
         (user_id, idempotency_key),
     ).fetchone()

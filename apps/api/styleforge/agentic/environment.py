@@ -277,6 +277,7 @@ class Environment:
         self.search_limit = search_limit
         self.wardrobe_retriever = wardrobe_retriever
         self.web_search_provider = web_search_provider
+        self.web_search_has_hits: bool | None = None
         self.weather_provider = weather_provider
         self.skills_root = skills_root
         self._wardrobe_by_id = {item.item_id: item for item in wardrobe_items}
@@ -918,8 +919,14 @@ class Environment:
         failed call carries an ``error``. Either way the Agent keeps working.
         """
         if self.web_search_provider is None:
-            return WebSearchResult(query=query, error="联网搜索未配置", available=False)
-        return self.web_search_provider.search((query or "").strip()[:200])
+            result = WebSearchResult(query=query, error="联网搜索未配置", available=False)
+        else:
+            result = self.web_search_provider.search((query or "").strip()[:200])
+        # Track only the availability of sources, never their untrusted text.
+        self.web_search_has_hits = bool(
+            self.web_search_has_hits or (result.available and not result.error and result.results)
+        )
+        return result
 
     def load_skill(self, skill_name: str) -> SkillResult:
         """Load procedural task knowledge (e.g. event_outfit_planning).

@@ -34,7 +34,7 @@
           </div>
         </section>
 
-        <WeatherCard />
+        <WeatherCard :key="userId" :user-id="userId" @location="deviceLocation = $event" />
 
         <section class="anchor-bar">
           <el-button type="primary" plain size="large" :loading="loading" @click="openPickItem">
@@ -79,8 +79,25 @@
                     <span class="step-status">{{ agent.status }}</span>
                   </div>
                 </section>
+                <details v-if="message.payload.result?.trace?.length" class="block">
+                  <summary>任务依赖与模型用量</summary>
+                  <p v-if="message.payload.turn_budget">
+                    整轮已记录 {{ message.payload.turn_budget.calls }} 次请求 · {{ message.payload.turn_budget.tokens }} Token
+                    · {{ message.payload.turn_budget.elapsed_ms }} ms
+                  </p>
+                  <p v-for="step in message.payload.result.trace" :key="step.step">
+                    任务 {{ step.step + 1 }} · {{ step.depends_on.length ? '依赖任务 ' + step.depends_on.map(i => i + 1).join('、') : '独立执行' }}
+                    · {{ step.calls }} 次调用 · {{ step.tokens }} Token · {{ step.duration_ms }} ms · {{ step.reason }}
+                  </p>
+                </details>
+                <p v-if="message.payload.result?.retryable?.length">发送“继续”重试未完成的任务，或发送“继续 + 补充信息”。</p>
+                <p v-if="message.payload.task_type === 'multi_task' && message.payload.result?.pending?.length">
+                  待处理 · {{ message.payload.result.pending.join('、') }}
+                </p>
                 <TaskResultView
-                  :payload="message.payload"
+                  v-for="part in visibleTasks(message.payload)"
+                  :key="part.run_id || part.step_index"
+                  :payload="part"
                   :user-id="userId"
                   @select-item="onSelectItem"
                   @modify-here="onModifyHere"
@@ -89,8 +106,9 @@
             </template>
           </div>
           <div v-if="loading" class="chat-turn assistant">
-            <div class="chat-bubble assistant typing">
-              {{ progressStage || 'Agent 工作流正在处理' }} · 已用时 {{ elapsedSeconds }} 秒
+            <div class="chat-bubble assistant" :class="{ typing: !streamedText }" role="status">
+              <span v-if="streamedText">{{ streamedText }}</span>
+              <span v-else>{{ progressStage || 'Agent 工作流正在处理' }} · 已用时 {{ elapsedSeconds }} 秒</span>
             </div>
           </div>
         </section>
@@ -106,28 +124,22 @@
             @keydown.ctrl.enter="run"
             @keydown.meta.enter="run"
           />
-          <div class="location-bar">
-            <el-button size="small" :loading="locationState.status === 'locating'" @click="useDeviceLocation">
-              {{ deviceLocation ? '更新定位' : '使用当前定位' }}
-            </el-button>
-            <span v-if="locationState.message" :class="['location-msg', locationState.status]">
-              {{ locationState.message }}
-            </span>
-            <span v-else-if="permissionState === 'granted'" class="location-msg ready">
-              已启用自动定位，每次提问将使用最新位置
-            </span>
-          </div>
           <div class="prompt-footer">
             <div class="examples" aria-label="示例问题">
               <button v-for="example in EXAMPLES" :key="example" type="button" @click="request = example">
                 {{ example }}
               </button>
             </div>
-            <el-button type="primary" size="large" :loading="loading" @click="run">
+            <el-button type="primary" size="large" :loading="preparing || loading" @click="run">
               让 Agent 工作流处理
             </el-button>
           </div>
-          <p class="shortcut">Ctrl / ⌘ + Enter 提交</p>
+          <div class="prompt-options">
+            <el-checkbox v-if="streamAvailable" v-model="nativeStream" :disabled="loading" size="small">
+              审校后由模型流式输出（额外调用一次）
+            </el-checkbox>
+            <span class="shortcut">Ctrl / ⌘ + Enter 提交</span>
+          </div>
         </section>
 
         <el-dialog v-model="pickVisible" title="选择一件单品作为搭配锚点" width="760px" top="6vh">
@@ -162,6 +174,11 @@
 </template>
 
 <script setup>
+function visibleTasks(payload) {
+  if (['general_chat', 'unknown', 'out_of_scope'].includes(payload.task_type)) return []
+  return payload.task_type === 'multi_task' ? (payload.result?.tasks || []) : [payload]
+}
+
 import ElImage from '../components/ApiImage.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -180,7 +197,7 @@ const EXAMPLES = ['黑色马甲怎么搭？', '帮我换一件外套，其他保
 const userId = ref(getUserId())
 const request = ref('黑色马甲怎么搭？')
 const store = useRecommendationStore()
-const { loading, error, elapsedSeconds, progressStage } = storeToRefs(store)
+const { loading, error, elapsedSeconds, progressStage, streamedText } = storeToRefs(store)
 const route = useRoute()
 const router = useRouter()
 
@@ -188,6 +205,8 @@ const router = useRouter()
 // 点击单品 = 只设 selected_item_id（消歧辅助，不产生操作）；"在此基础上修改"
 // 设 active_outfit（会话内定位）。两者都只是帮 Agent 消歧，用户随后输入文字。
 const promptInput = ref(null)
+const streamAvailable = typeof ReadableStream !== 'undefined' && import.meta.env.VITE_TASK_STREAM !== 'false'
+const nativeStream = ref(false)
 const activeOutfit = ref(null) // { outfit_id, item_ids, ... }，保留到清除或换会话
 const selectedItemId = ref('') // 一次性消歧，提交后即清
 
@@ -313,17 +332,26 @@ function agentRail(payload) {
   }))
 }
 
-async function run({ itemId = '', label = '' } = {}) {
+const preparing = ref(false)
+
+async function run(options = {}) {
+  if (preparing.value || loading.value) return
+  preparing.value = true
+  try {
+    await submitRequest(options)
+  } finally {
+    preparing.value = false
+  }
+}
+
+async function submitRequest({ itemId = '', label = '' }) {
   // 衣柜点选单品直达：以该件为锚点构造请求文本，其余复用会话与提交逻辑。
   let requestText = request.value.trim()
   if (itemId) {
     requestText = `以「${label || '这件单品'}」为锚点，搭配一整套`
     request.value = requestText
   }
-  if (!requestText || loading.value) return
-  // 已授予「使用期间允许」定位权限时，每次新提问都静默取一次最新位置；
-  // 未授权不打扰（不实时定位，明确目的地仍由后端按地点名解析天气）。
-  await refreshLocationIfGranted()
+  if (!requestText) return
   // 首次提问自动创建并保存会话，之后追问复用同一 session_id 恢复上文。
   let sid = store.sessionId
   if (!sid) {
@@ -336,6 +364,8 @@ async function run({ itemId = '', label = '' } = {}) {
       sid = '' // 降级为无会话执行（不落库）
     }
   }
+  // The store takes over the synchronous submission guard before its first await.
+  preparing.value = false
   await store.run(
     userId.value,
     requestText,
@@ -345,6 +375,7 @@ async function run({ itemId = '', label = '' } = {}) {
     {
       itemId,
       requestedTaskType: itemId ? 'item_advice' : undefined,
+      nativeStream: nativeStream.value,
       // Stage 1 请求通道：active_outfit_id 复用后端 current_outfit_id 字段，
       // selected_item_id 为新增字段。两者都由 Agent 端消费，不影响旧路由。
       activeOutfitId: activeOutfit.value?.outfit_id || '',
@@ -354,6 +385,7 @@ async function run({ itemId = '', label = '' } = {}) {
   )
   // Stage 4 多轮 grounding：修改成功后把最新候选设为 active outfit，下一轮
   // 的 current_outfit_id 指向新候选（修复多轮修改回退到最初套的问题）。
+  if (sid !== store.sessionId) return
   const latest = store.payload?.result
   if (latest?.status === 'completed' && latest.alternatives?.[0]) {
     activeOutfit.value = latest.alternatives[0]
@@ -372,134 +404,7 @@ function onUserIdChange(value) {
   void refreshSessions()
 }
 
-// --- V2.2: 定位授权交互（设备定位 → DeviceLocationContext） ---
-// 设备坐标只在请求内使用：后端 Location Resolver 会把坐标取整并保证
-// 坐标永不进入 payloads/traces/persistence。
-//
-// 自动定位规则：
-// - permissionState === 'granted'（用户已授予「使用期间允许」）：每次新提问
-//   前静默 getCurrentPosition 取一次最新位置，不再需要手动点按钮。
-// - permissionState === 'prompt' / 'denied' / 'unsupported'：不实时定位，
-//   不打扰用户；「使用当前定位」按钮仅用于首次授权或手动刷新。
-// - 未授权时不传坐标，但请求里写明目的地（如「去北京出差」）时，后端
-//   Location Resolver 的 explicit 分支仍会用地点名解析天气。
-const NETWORK_LOCATION_FALLBACK = import.meta.env.VITE_ENABLE_IP_LOCATION_FALLBACK === 'true'
-const locationState = ref({ status: 'idle', message: '' })
 const deviceLocation = ref(null)
-const permissionState = ref('unknown') // granted | prompt | denied | unsupported | unknown
-
-async function checkLocationPermission() {
-  if (!navigator.permissions?.query) {
-    permissionState.value = 'unsupported'
-    return
-  }
-  try {
-    const status = await navigator.permissions.query({ name: 'geolocation' })
-    permissionState.value = status.state
-    status.onchange = () => { permissionState.value = status.state }
-  } catch {
-    // Safari 等浏览器不支持 geolocation 权限查询，退化为仅按钮定位。
-    permissionState.value = 'unsupported'
-  }
-}
-
-function geolocationErrorMessage(error) {
-  const reasons = {
-    1: '定位权限被拒绝，可继续使用默认城市或手动指定地点',
-    2: '定位暂不可用，请稍后重试',
-    3: '定位请求超时，请重试',
-  }
-  return reasons[error.code] || `定位失败：${error.message || '未知错误'}`
-}
-
-function getPosition() {
-  return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: true,
-      timeout: 5000,
-      maximumAge: 0, // 每次都要最新位置
-    })
-  })
-}
-
-function makeDeviceLocation({ latitude, longitude, accuracy_m }) {
-  return {
-    latitude: Math.round(latitude * 1e6) / 1e6,
-    longitude: Math.round(longitude * 1e6) / 1e6,
-    accuracy_m,
-    captured_at: new Date().toISOString(),
-    source: 'device',
-    consent_granted: true,
-  }
-}
-
-// 静默取一次最新位置。成功返回 true；失败返回 false（不抛出、不阻塞提问，
-// 已有 deviceLocation 会被保留）。
-async function locateDevice() {
-  if (!navigator.geolocation) return false
-  try {
-    const position = await getPosition()
-    deviceLocation.value = makeDeviceLocation({
-      latitude: position.coords.latitude,
-      longitude: position.coords.longitude,
-      accuracy_m: position.coords.accuracy,
-    })
-    return true
-  } catch (error) {
-    if (error && error.code === 1) permissionState.value = 'denied'
-    return false
-  }
-}
-
-async function refreshLocationIfGranted() {
-  if (permissionState.value !== 'granted') return
-  await locateDevice()
-}
-
-async function detectLocationFromNetwork() {
-  const response = await fetch('https://ipapi.co/json/')
-  if (!response.ok) throw new Error('网络定位服务不可用')
-  const data = await response.json()
-  if (data.error || typeof data.latitude !== 'number' || typeof data.longitude !== 'number') {
-    throw new Error(data.reason || data.message || '无法从网络确定位置')
-  }
-  return { latitude: data.latitude, longitude: data.longitude, accuracy_m: 5000 }
-}
-
-async function fallbackToNetworkLocation(reason) {
-  if (!NETWORK_LOCATION_FALLBACK) {
-    locationState.value = { status: 'denied', message: reason }
-    return
-  }
-  locationState.value = { status: 'locating', message: `${reason}，尝试网络定位…` }
-  try {
-    const position = await detectLocationFromNetwork()
-    deviceLocation.value = makeDeviceLocation(position)
-    locationState.value = { status: 'ready', message: '已使用网络定位（约 5 公里精度）' }
-  } catch {
-    locationState.value = { status: 'denied', message: reason }
-  }
-}
-
-async function useDeviceLocation() {
-  if (locationState.value.status === 'locating') return
-  if (!navigator.geolocation) {
-    void fallbackToNetworkLocation('当前浏览器不支持设备定位')
-    return
-  }
-  // prompt / unknown 状态：getCurrentPosition 会触发浏览器授权询问。
-  locationState.value = { status: 'locating', message: '正在请求定位授权…' }
-  const ok = await locateDevice()
-  if (!ok) {
-    void fallbackToNetworkLocation('定位失败，可继续使用默认城市或手动指定地点')
-    return
-  }
-  permissionState.value = 'granted'
-  locationState.value = { status: 'ready', message: '已授权，每次提问将自动使用最新位置' }
-}
-
-// 组件初始化即检查一次权限状态（等价于 onMounted）。
-void checkLocationPermission()
 
 onMounted(async () => {
   await refreshSessions()
@@ -547,7 +452,8 @@ h1 { margin: 0; max-width: 720px; font-family: Georgia, 'Noto Serif SC', serif; 
 .examples { display: flex; flex-wrap: wrap; gap: 8px; }
 .examples button { border: 1px solid #c9cec8; background: #fff; color: #4b5751; border-radius: 999px; padding: 7px 12px; cursor: pointer; }
 .examples button:hover, .examples button:focus-visible { border-color: var(--copper); color: var(--copper); outline: none; }
-.shortcut { margin: 8px 0 0; color: #929994; font-size: 11px; text-align: right; }
+.prompt-options { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.shortcut { margin-left: auto; color: #68716c; font-size: 11px; }
 .block { margin-top: 24px; }
 .chat-history { margin-top: 28px; display: flex; flex-direction: column; gap: 18px; }
 .chat-turn { display: flex; flex-direction: column; }
@@ -565,7 +471,7 @@ h1 { margin: 0; max-width: 720px; font-family: Georgia, 'Noto Serif SC', serif; 
 .agent-step:last-child { border-right: 0; }.step-index { color: var(--copper); font-family: Georgia, serif; font-size: 23px; }
 .agent-step strong, .agent-step small { display: block; }.agent-step small { margin-top: 3px; color: #7e8882; }
 .step-status { color: var(--moss); font-size: 12px; }
-.location-bar { display: flex; align-items: center; gap: 10px; margin-top: 12px; }.location-msg { font-size: 12px; color: #7c8580; }.location-msg.ready { color: var(--moss); }.location-msg.denied { color: #a86138; }.location-msg.error { color: #a83a38; }
+
 .anchor-bar { display: flex; align-items: center; gap: 14px; margin-top: 20px; }.anchor-hint { color: #7c8580; font-size: 13px; }
 .grounding-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding: 10px 14px; border-left: 3px solid var(--copper); background: #f3f1ea; font-size: 13px; color: #5e6863; }.grounding-bar .grounding-label { color: var(--copper); font-size: 11px; letter-spacing: .08em; font-weight: 700; }
 .pick-header { margin-bottom: 14px; }

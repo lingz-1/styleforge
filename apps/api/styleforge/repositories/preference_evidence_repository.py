@@ -13,8 +13,19 @@ from datetime import datetime, timezone
 from typing import Any
 
 from styleforge.repositories.database import Connection, Row
+from styleforge.repositories.preference_scope import lock_user, normalize_scope, scope_key
 
 POLARITIES = ("positive", "negative")
+
+# The boundary remains in force after a preference has been revived.
+_VISIBLE = """
+    NOT EXISTS (
+        SELECT 1 FROM preference_model p
+        WHERE p.user_id = e.user_id AND p.dimension = e.dimension
+          AND p.attribute = e.attribute AND p.value = e.value
+          AND p.scope_json = e.scope_json AND p.forgotten_at >= e.created_at
+    )
+"""
 
 
 def _now() -> str:
@@ -36,9 +47,10 @@ def _row_to_evidence(row: Row) -> dict[str, Any]:
         "value": row["value"],
         "polarity": row["polarity"],
         "strength": row["strength"],
-        "scope": json.loads(row["scope_json"]) if row["scope_json"] else {},
+        "scope": normalize_scope(json.loads(row["scope_json"] or "{}")),
         "source": row["source"],
         "event_id": row["event_id"],
+        "origin_id": row["origin_id"],
         "created_at": row["created_at"],
     }
 
@@ -55,8 +67,11 @@ def add_evidence(
     scope: dict[str, Any] | None = None,
     source: str = "llm_request",
     event_id: int | None = None,
+    origin_id: str = "",
+    lifecycle_override: str = "",
+    observed_at: str | None = None,
 ) -> dict[str, Any]:
-    """Append one evidence row and return it as a dict."""
+    """Return the inserted evidence, or an empty dict for a stale or replayed event."""
     if not user_id.strip():
         raise ValueError("user_id cannot be empty")
     attribute = str(attribute).strip().lower()
@@ -67,13 +82,42 @@ def add_evidence(
     if not 0.0 <= float(strength) <= 1.0:
         raise ValueError("strength must be between 0 and 1")
     timestamp = _now()
+    if observed_at:
+        observed = datetime.fromisoformat(observed_at)
+        if observed.tzinfo is None:
+            observed = observed.replace(tzinfo=timezone.utc)
+        timestamp = observed.astimezone(timezone.utc).isoformat()
+    lock_user(connection, user_id)
+    key = (user_id, dimension, attribute, value, scope_key(scope))
+    if connection.execute(
+        """
+        SELECT 1 FROM preference_model
+        WHERE user_id = %s AND dimension = %s AND attribute = %s AND value = %s
+          AND scope_json = %s AND forgotten_at >= %s
+        """,
+        (*key, timestamp),
+    ).fetchone():
+        return {}
+    if origin_id or event_id is not None:
+        duplicate = connection.execute(
+            """
+            SELECT 1 FROM preference_evidence
+            WHERE user_id = %s AND dimension = %s AND attribute = %s AND value = %s
+              AND scope_json = %s AND polarity = %s AND source = %s
+              AND origin_id = %s AND (origin_id <> '' OR event_id = %s)
+            LIMIT 1
+            """,
+            (*key, polarity, source, origin_id, event_id),
+        ).fetchone()
+        if duplicate:
+            return {}
     cursor = connection.execute(
         """
         INSERT INTO preference_evidence(
             user_id, dimension, attribute, value, polarity, strength,
-            scope_json, source, event_id, created_at
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-        RETURNING evidence_id
+            scope_json, source, event_id, origin_id, lifecycle_override, created_at
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING *
         """,
         (
             user_id,
@@ -82,23 +126,61 @@ def add_evidence(
             value,
             polarity,
             float(strength),
-            json.dumps(scope or {}, ensure_ascii=False),
+            key[-1],
             source,
             event_id,
+            origin_id,
+            lifecycle_override,
             timestamp,
         ),
     )
-    evidence_id = cursor.fetchone()["evidence_id"]
+    return _row_to_evidence(cursor.fetchone())
+
+
+def aggregate_evidence_for_key(
+    connection: Connection, user_id: str, dimension: str, attribute: str, value: str,
+    *, scope: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Full totals and the latest observation in one consistent snapshot."""
     row = connection.execute(
-        """
-        SELECT evidence_id, user_id, dimension, attribute, value, polarity,
-               strength, scope_json, source, event_id, created_at
-        FROM preference_evidence
-        WHERE evidence_id = %s
+        f"""
+        WITH history AS NOT MATERIALIZED (
+            SELECT source, lifecycle_override, scope_json, created_at, evidence_id, polarity, strength::double precision AS strength
+            FROM preference_evidence e
+            WHERE user_id = %s AND dimension = %s AND attribute = %s AND value = %s
+              AND scope_json = %s AND {_VISIBLE}
+        ), correction AS (
+            SELECT created_at, evidence_id, polarity, lifecycle_override FROM history WHERE starts_with(source, 'explicit')
+            ORDER BY created_at DESC, evidence_id DESC LIMIT 1
+        ), scored AS (
+            SELECT h.*, c.evidence_id IS NULL OR
+                   (h.created_at, h.evidence_id) >= (c.created_at, c.evidence_id) AS current_period
+            FROM history h LEFT JOIN correction c ON TRUE
+        ), recent AS (
+            SELECT * FROM scored WHERE current_period
+            ORDER BY created_at DESC, evidence_id DESC LIMIT 3
+        )
+        SELECT latest.source, latest.scope_json, latest.created_at, latest.polarity,
+               (SELECT lifecycle_override FROM correction) AS lifecycle_override,
+               (SELECT polarity FROM correction) AS explicit_polarity, totals.*,
+               (SELECT count(*) FROM recent WHERE polarity = 'positive' AND strength > 0) AS recent_positive,
+               (SELECT count(*) FROM recent WHERE polarity = 'negative' AND strength > 0) AS recent_negative
+        FROM (SELECT * FROM recent ORDER BY created_at DESC, evidence_id DESC LIMIT 1) latest
+        CROSS JOIN (
+            SELECT count(*) FILTER (WHERE polarity = 'positive') AS positives,
+                   count(*) FILTER (WHERE polarity = 'negative') AS negatives,
+                   sum(CASE WHEN polarity = 'positive' THEN strength ELSE 0 END) AS support,
+                   sum(CASE WHEN polarity = 'negative' THEN strength ELSE 0 END) AS opposition,
+                   count(*) FILTER (WHERE current_period AND polarity = 'positive') AS current_positives,
+                   count(*) FILTER (WHERE current_period AND polarity = 'negative') AS current_negatives,
+                   sum(CASE WHEN current_period AND polarity = 'positive' THEN strength ELSE 0 END) AS current_support,
+                   sum(CASE WHEN current_period AND polarity = 'negative' THEN strength ELSE 0 END) AS current_opposition
+            FROM scored
+        ) totals
         """,
-        (evidence_id,),
+        (user_id, dimension, attribute, value, scope_key(scope)),
     ).fetchone()
-    return _row_to_evidence(row)
+    return dict(row) if row else None
 
 
 def list_evidence_for_key(
@@ -109,23 +191,18 @@ def list_evidence_for_key(
     value: str,
     *,
     limit: int = 1000,
+    scope: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """All evidence rows for one preference key, oldest-first.
-
-    Used by the aggregator to recompute a preference row idempotently from its
-    full evidence history (each call starts from the raw rows, never from a
-    running counter, so consolidation can safely re-run it).
-    """
+    """Bounded inspection of evidence rows, oldest-first."""
     rows = connection.execute(
-        """
-        SELECT evidence_id, user_id, dimension, attribute, value, polarity,
-               strength, scope_json, source, event_id, created_at
-        FROM preference_evidence
+        f"""
+        SELECT e.* FROM preference_evidence e
         WHERE user_id = %s AND dimension = %s AND attribute = %s AND value = %s
+          AND (%s OR scope_json = %s) AND {_VISIBLE}
         ORDER BY created_at ASC, evidence_id ASC
         LIMIT %s
         """,
-        (user_id, dimension, attribute, value, limit),
+        (user_id, dimension, attribute, value, scope is None, scope_key(scope), limit),
     ).fetchall()
     return [_row_to_evidence(row) for row in rows]
 
@@ -138,30 +215,15 @@ def list_evidence(
     limit: int = 200,
 ) -> list[dict[str, Any]]:
     """Newest-first evidence rows for a user, optionally filtered by attribute."""
-    if attribute is not None:
-        rows = connection.execute(
-            """
-            SELECT evidence_id, user_id, dimension, attribute, value, polarity,
-                   strength, scope_json, source, event_id, created_at
-            FROM preference_evidence
-            WHERE user_id = %s AND attribute = %s
-            ORDER BY created_at DESC, evidence_id DESC
-            LIMIT %s
-            """,
-            (user_id, attribute, limit),
-        ).fetchall()
-    else:
-        rows = connection.execute(
-            """
-            SELECT evidence_id, user_id, dimension, attribute, value, polarity,
-                   strength, scope_json, source, event_id, created_at
-            FROM preference_evidence
-            WHERE user_id = %s
-            ORDER BY created_at DESC, evidence_id DESC
-            LIMIT %s
-            """,
-            (user_id, limit),
-        ).fetchall()
+    rows = connection.execute(
+        f"""
+        SELECT e.* FROM preference_evidence e
+        WHERE user_id = %s AND (%s OR attribute = %s) AND {_VISIBLE}
+        ORDER BY created_at DESC, evidence_id DESC
+        LIMIT %s
+        """,
+        (user_id, attribute is None, attribute, limit),
+    ).fetchall()
     return [_row_to_evidence(row) for row in rows]
 
 
@@ -179,5 +241,6 @@ __all__ = [
     "add_evidence",
     "list_evidence",
     "list_evidence_for_key",
+    "aggregate_evidence_for_key",
     "delete_evidence",
 ]

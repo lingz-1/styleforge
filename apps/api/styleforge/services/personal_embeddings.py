@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Sequence
@@ -62,7 +63,7 @@ def _personal_rows(database_path: str, item_ids: Sequence[str]):
         return connection.execute(
             f"""
             SELECT c.item_id, c.source, c.gender, c.item_type, c.name, c.color,
-                   c.description, c.relative_image_path, c.image_status, d.image_root
+                   c.description, c.relative_image_path, c.image_status, c.image_revision, d.image_root
             FROM catalog_items AS c
             JOIN personal_wardrobe_items AS p ON p.item_id = c.item_id
             LEFT JOIN dataset_sources AS d ON d.source = c.source
@@ -136,7 +137,7 @@ def _encode_rows(
             for row, path in batch:
                 try:
                     payload = path.read_bytes()
-                    with Image.open(path) as image:
+                    with Image.open(io.BytesIO(payload)) as image:
                         opened.append(image.convert("RGB"))
                     valid_rows.append(row)
                     fingerprints.append(
@@ -211,20 +212,13 @@ def embed_personal_items(
             "missing_or_unconfirmed_items": len(tuple(dict.fromkeys(item_ids))),
         }
 
+    revisions = {str(row["item_id"]): row["image_revision"] for row in rows}
     try:
         runtime = shared_fashion_clip_encoder(
             model_dir,
             device=device,
             precision=precision,
         )
-    except Exception:
-        with database_session(database_path) as connection:
-            mark_personal_embedding_failed(
-                connection, [str(row["item_id"]) for row in rows]
-            )
-        raise
-
-    try:
         with runtime.inference_lock:
             encoded = _encode_rows(
                 runtime,
@@ -232,31 +226,35 @@ def embed_personal_items(
                 batch_size=batch_size,
                 model_revision=model_revision,
             )
+        saved = []
+        with database_session(database_path) as connection:
+            for item_id, vector, kind, fingerprint in sorted(encoded, key=lambda row: row[0]):
+                if upsert_personal_embedding(
+                    connection,
+                    item_id=item_id,
+                    vector=vector,
+                    embedding_kind=kind,
+                    model_revision=model_revision,
+                    input_fingerprint=fingerprint,
+                    expected_revision=revisions[item_id],
+                ):
+                    saved.append(kind)
     except Exception:
         with database_session(database_path) as connection:
             mark_personal_embedding_failed(
-                connection, [str(row["item_id"]) for row in rows]
+                connection, list(revisions), expected_revisions=revisions
             )
         raise
 
-    with database_session(database_path) as connection:
-        for item_id, vector, kind, fingerprint in encoded:
-            upsert_personal_embedding(
-                connection,
-                item_id=item_id,
-                vector=vector,
-                embedding_kind=kind,
-                model_revision=model_revision,
-                input_fingerprint=fingerprint,
-            )
     return {
         "status": "completed",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "model_revision": model_revision,
         "dimension": runtime.dimension,
         "requested_items": len(tuple(dict.fromkeys(item_ids))),
-        "embedded_items": len(encoded),
-        "image_embeddings": sum(kind == "image" for _, _, kind, _ in encoded),
-        "text_embeddings": sum(kind != "image" for _, _, kind, _ in encoded),
+        "embedded_items": len(saved),
+        "stale_items": len(encoded) - len(saved),
+        "image_embeddings": saved.count("image"),
+        "text_embeddings": len(saved) - saved.count("image"),
         "missing_or_unconfirmed_items": len(tuple(dict.fromkeys(item_ids))) - len(rows),
     }

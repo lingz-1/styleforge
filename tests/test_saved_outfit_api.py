@@ -72,7 +72,12 @@ def test_save_outfit_requires_item_ids(db_dsn: str, monkeypatch) -> None:
 
 
 def test_save_outfit_fires_outfit_selected_event(db_dsn: str, monkeypatch) -> None:
+    from styleforge.repositories.catalog_repository import upsert_items
+    from tests.helpers import make_item
+
     context = _import_api(db_dsn, monkeypatch)
+    with database_session(db_dsn) as connection:
+        upsert_items(connection, [make_item("shirt_a", "shirt")], "test")
     with TestClient(context["api"].app) as client:
         client.post(
             "/outfits/save",

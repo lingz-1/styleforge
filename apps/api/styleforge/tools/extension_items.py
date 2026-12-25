@@ -125,6 +125,9 @@ ITEM_CONCEPTS: tuple[dict[str, Any], ...] = (
 
 
 def matching_subtypes(item: CatalogItem) -> list[str]:
+    if item.item_type == "outerwear":
+        from dataclasses import replace
+        item = replace(item, item_type="outwear")
     matches: list[str] = []
     for subtype in SUBTYPE_RULES:
         try:
@@ -250,9 +253,10 @@ def resolve_anchor_items(
             allowed_types = set(
                 concept.get("allowed_item_types", (concept["item_type"],))
             )
-            if item.item_type not in allowed_types:
+            item_type = "outwear" if item.item_type == "outerwear" else item.item_type
+            if item_type not in allowed_types:
                 continue
-            if item.item_type == concept["item_type"]:
+            if item_type == concept["item_type"]:
                 score += 25.0
             if any(alias in text for alias in concept["aliases"]):
                 score += 65.0

@@ -138,7 +138,8 @@ def test_revision_winner_is_the_only_persisted_modify_candidate(db_dsn: str, rev
     assert len(rows) == 1 and selected in rows[0]["item_ids_json"] and rejected not in rows[0]["item_ids_json"]
 
 
-def test_execute_agentic_primary_end_to_end(db_dsn: str) -> None:
+@pytest.mark.parametrize("visible_goal", [False, True])
+def test_execute_agentic_primary_end_to_end(db_dsn: str, visible_goal: bool) -> None:
     initialize_database(db_dsn)
     _seed(db_dsn)
     llm = FakeLlm(
@@ -155,8 +156,22 @@ def test_execute_agentic_primary_end_to_end(db_dsn: str) -> None:
     )
     workflow = _workflow(db_dsn, llm)
 
+    if visible_goal:
+        class ScopedRouter(ExplicitSemanticRouter):
+            def route(self, *args, **kwargs):
+                outcome = super().route(*args, **kwargs)
+                outcome.route.extracted["fit_goals"] = [{
+                    "slot": "footwear", "source_text": "运动鞋", "goal": "鞋型为运动鞋",
+                    "priority": "required", "evidence_basis": "visible_assessment",
+                }]
+                return outcome
+        workflow.semantic_router = ScopedRouter(TaskType.OUTFIT_MODIFY)
     payload = workflow.execute(_modify_task())
 
+    if visible_goal:
+        review_prompt = llm.calls[1]["user"]
+        assert "【局部修改的审校范围】" in review_prompt
+        assert "鞋型为运动鞋" in review_prompt and "visible_assessment" in review_prompt
     assert payload["task_type"] == "outfit_modify"
     assert payload["status"] == "completed"
     result = payload["result"]

@@ -223,17 +223,25 @@ class OpenAiVisionClient:
     def _request_with_retry(
         self, request_body: dict[str, Any], headers: dict[str, str]
     ) -> dict[str, Any]:
+        from styleforge.common.resilience import check_active
+        from styleforge.llm.client import _REQUEST_DEADLINE
+        deadline = _REQUEST_DEADLINE.get()
         last_error: Exception | None = None
         last_provider_detail = ""
         for attempt in range(self.max_retries + 1):
             rate_limited = False
             try:
+                check_active()
                 self._pace_request()
+                check_active()
+                timeout = self.timeout if deadline is None else min(self.timeout, deadline-time.perf_counter())
+                if timeout <= 0:
+                    raise VisionUnavailable("vision deadline exceeded") from TimeoutError()
                 response = httpx.post(
                     f"{self.base_url}/chat/completions",
                     headers=headers,
                     json=request_body,
-                    timeout=self.timeout,
+                    timeout=timeout,
                     trust_env=self.trust_env,
                 )
                 if response.status_code >= 500 or response.status_code == 429:
@@ -259,7 +267,12 @@ class OpenAiVisionClient:
             except httpx.HTTPError as error:
                 last_error = error
             if attempt < self.max_retries:
-                delay = min(15 * 2**attempt, 30) if rate_limited else min(2**attempt, 8)
+                from styleforge.common.backoff import delay as backoff_delay, retry_after
+                delay = max(backoff_delay(attempt+1, base=15 if rate_limited else 1,
+                                          cap=30 if rate_limited else 8, jitter=not rate_limited),
+                            retry_after(last_error))
+                if delay > 30 or (deadline is not None and time.perf_counter()+delay>=deadline):
+                    raise VisionUnavailable("provider retry delay exceeds budget") from last_error
                 if rate_limited and self.min_request_interval > 0:
                     with self._request_lock:
                         self._next_request_at = max(self._next_request_at, time.monotonic() + delay)
@@ -288,6 +301,14 @@ def vision_client_from_settings(settings: Settings) -> VisionClient | None:
     """Build the vision client, or None when the feature is disabled."""
     if not settings.vision_enabled:
         return None
+    backup=getattr(settings,"vision_backup",None)
+    if backup:
+        from dataclasses import replace
+        from styleforge.common.model_failover import ModelPair
+        url,model,key=backup
+        base=replace(settings,vision_backup=None,vision_max_retries=0)
+        other=replace(base,vision_base_url=url,vision_model=model,vision_api_key=key)
+        return ModelPair(vision_client_from_settings(base),vision_client_from_settings(other),"vision")
     return OpenAiVisionClient(
         base_url=settings.vision_base_url,
         model=settings.vision_model,
@@ -295,5 +316,6 @@ def vision_client_from_settings(settings: Settings) -> VisionClient | None:
         timeout=settings.vision_timeout,
         max_retries=settings.vision_max_retries,
         max_tokens=settings.vision_max_tokens,
-        thinking_budget=settings.vision_thinking_budget,
+        thinking_budget=(settings.vision_thinking_budget
+                         if settings.vision_model.lower().startswith("gemini") else None),
     )

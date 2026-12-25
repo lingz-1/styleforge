@@ -476,7 +476,8 @@ def main() -> None:
     args = build_parser().parse_args()
     if not args.database:
         raise SystemExit("STYLEFORGE_DATABASE_DSN or --database is required")
-    settings = Settings.from_env()
+    from styleforge.core import model_api
+    settings = model_api.apply(Settings.from_env(), model_api.read())
     initialize_database(args.database)
     tasks = load_tasks(
         args.database,

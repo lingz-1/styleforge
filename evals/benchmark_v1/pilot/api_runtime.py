@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from evals.wardrobe_fixtures import fixture_item_id, seed_fixture
 from styleforge.core.config import Settings
-from styleforge.llm.client import llm_client_from_settings
+from styleforge.llm.client import workflow_client_from_settings
 from styleforge.models.agentic_contract import WebSearchHit, WebSearchResult
 from styleforge.orchestration.semantic_router import LlmTaskRouter
 from styleforge.repositories.database import connect, database_session, initialize_database
@@ -395,7 +395,7 @@ class ApiPilotExecutor:
             self._schema_created = False
 
     def _open_runtime(self) -> None:
-        llm = llm_client_from_settings(self.settings)
+        llm = workflow_client_from_settings(self.settings)
         if llm is None:
             raise RuntimeError("Pilot API runtime requires DEEPSEEK_API_KEY")
         retriever = WardrobeHybridRetriever(
@@ -429,6 +429,10 @@ class ApiPilotExecutor:
             default_location=self.settings.weather_default_location,
             defer_memory_extraction=True,
             semantic_router=LlmTaskRouter(llm),
+            # Benchmark runs use the same opt-in as the production API. This
+            # makes SRCC measurable through the real conversation workflow
+            # without changing the process-wide default.
+            state_aware_context=bool(self.settings.state_aware_context),
 
             artifact_root=self.settings.artifact_root,
             agent_model_call_limit=self.settings.agent_model_call_limit,

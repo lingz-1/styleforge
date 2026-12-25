@@ -129,7 +129,47 @@ def test_schema_contains_personal_wardrobe_import_tables(db_dsn: str) -> None:
     }.issubset(personal_item_columns)
 
 
-def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
+def test_schema_v23_migrates_mixed_scopes_and_preserves_forgets(db_dsn: str) -> None:
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as conn:
+        conn.execute("""
+            UPDATE schema_meta SET value = '23' WHERE key = 'schema_version';
+            ALTER TABLE chat_sessions DROP COLUMN context_revision;
+            ALTER TABLE catalog_items DROP COLUMN image_revision;
+            ALTER TABLE preference_evidence DROP COLUMN origin_id;
+            ALTER TABLE preference_evidence DROP COLUMN lifecycle_override;
+            ALTER TABLE preference_model DROP COLUMN forgotten_at;
+            DROP INDEX idx_preference_model_scoped_key;
+            ALTER TABLE preference_model ADD UNIQUE (user_id, dimension, attribute, value);
+            INSERT INTO preference_model
+                (user_id, dimension, attribute, value, polarity, active, created_at, updated_at)
+            SELECT member, 'garment', 'category', 'shirt', 'positive', enabled,
+                   '2024-01-01T00:00:00+00:00', '2024-02-01T00:00:00+00:00'
+            FROM (VALUES ('active', 1), ('forgotten', 0)) AS users(member, enabled);
+            INSERT INTO preference_evidence
+                (user_id, dimension, attribute, value, polarity, scope_json, source, created_at)
+            SELECT user_id, dimension, attribute, value, sign, scene, 'behavior', created_at
+            FROM preference_model CROSS JOIN (VALUES
+                ('positive', '{"type": "global"}'),
+                ('negative', '{"type":"contextual","seasons":["winter","winter"]}')
+            ) AS evidence(sign, scene);
+        """)
+    initialize_database(db_dsn)
+    initialize_database(db_dsn)
+    with database_session(db_dsn) as conn:
+        rows = conn.execute("""
+            SELECT user_id, active, scope_json, support_count, contradiction_count, forgotten_at
+            FROM preference_model ORDER BY user_id, support_count DESC
+        """).fetchall()
+        assert len(rows) == 4
+        assert [(r["support_count"], r["contradiction_count"]) for r in rows[:2]] == [(1, 0), (0, 1)]
+        assert rows[1]["scope_json"] == '{"seasons":["winter"],"type":"contextual"}'
+        assert all(not r["active"] and r["forgotten_at"] for r in rows[2:])
+    assert "image_revision" in _column_names(db_dsn, "catalog_items")
+    assert "context_revision" in _column_names(db_dsn, "chat_sessions")
+
+
+def test_schema_v24_contains_chat_memory_tasks_recognition_and_catalog_vision(
     db_dsn: str,
 ) -> None:
     initialize_database(db_dsn)
@@ -153,7 +193,13 @@ def test_schema_v16_contains_chat_memory_tasks_recognition_and_catalog_vision(
             db_dsn, "personal_item_embeddings"
         )
 
-    assert SCHEMA_VERSION == 19
+    assert SCHEMA_VERSION == 24
+    assert "image_revision" in catalog_columns
+    assert "context_revision" in _column_names(db_dsn, "chat_sessions")
+    assert "origin_id" in evidence_columns
+    assert "lifecycle_override" in evidence_columns
+    assert "forgotten_at" in preference_columns
+    assert "idx_preference_model_scoped_key" in indexes
     assert {"chat_sessions", "chat_messages"}.issubset(tables)
     # The retired user_memories table is gone, replaced by the evidence + model pair.
     assert "user_memories" not in tables

@@ -30,7 +30,7 @@ _CATALOG_CHILD_TABLES = [
 
 _CATALOG_COLUMNS = (
     "source, gender, item_type, main_category, name, color, description, "
-    "features_json, attributes_json, image_filename, relative_image_path, "
+    "features_json, attributes_json, lookup_profile_json, image_filename, relative_image_path, "
     "image_status, embedding_status, raw_json_hash, source_revision, imported_at"
 )
 
@@ -76,7 +76,7 @@ def migrate_item_ids_to_uuid(database_path: str) -> dict[str, object]:
             SELECT m.new_id,
                    CASE WHEN c.item_id LIKE 'personal:%' THEN '' ELSE c.item_id END,
                    c.source, c.gender, c.item_type, c.main_category, c.name,
-                   c.color, c.description, c.features_json, c.attributes_json,
+                   c.color, c.description, c.features_json, c.attributes_json, c.lookup_profile_json,
                    c.image_filename, c.relative_image_path, c.image_status,
                    c.embedding_status, c.raw_json_hash, c.source_revision,
                    c.imported_at

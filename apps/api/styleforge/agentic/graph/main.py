@@ -42,6 +42,7 @@ from styleforge.agentic.intent_constraints import (
     relaxed_outdoor_item_risk,
 )
 from styleforge.agentic.gates.goal import make_goal_gate
+from styleforge.agentic.modify_comparison import rank_replacements
 from styleforge.agentic.runtime.agent_runtime import AgentRuntime, ContextLimitError
 from styleforge.llm.client import LlmUnavailable
 from styleforge.core.categories import infer_slot
@@ -435,10 +436,16 @@ def _build_direct_styling_graph(
                     item.item_id,
                 )
 
-            return max(
-                candidates,
-                key=candidate_rank,
-            )
+            if state.get("task_type") == "outfit_modify" and base_draft and excluded_ids:
+                # Keep explicit colour and required matches ahead of soft comparison.
+                ordered = sorted(candidates, key=candidate_rank, reverse=True)
+                mandatory = candidate_rank(ordered[0])[:2]
+                eligible = [item for item in ordered if candidate_rank(item)[:2] == mandatory]
+                return rank_replacements(
+                    eligible, base_draft.outfit.items, [slot], request,
+                    state.get("semantic_fit_goals") or [],
+                )[0]
+            return max(candidates, key=candidate_rank)
 
         one_piece = best("one_piece")
         footwear = best("footwear")

@@ -22,7 +22,8 @@ from styleforge.repositories.wardrobe_import_repository import (
     personal_source_for_user,
 )
 from styleforge.services.personal_embeddings import embed_personal_items
-from styleforge.services.personal_images import save_personal_image
+from styleforge.repositories.lookup_profile import read_profile, refresh_profiles
+from styleforge.services.personal_images import _discard_unreferenced, staged_image
 
 
 def _now() -> str:
@@ -46,7 +47,9 @@ def _item_to_dict(connection, item_id: str) -> dict[str, Any] | None:
         "description": row["description"],
         "image_status": row["image_status"],
         "embedding_status": row["embedding_status"],
+        "image_revision": row["image_revision"],
         "attributes": json.loads(row["attributes_json"] or "{}"),
+        "lookup_profile": read_profile(row),
         "image_url": f"/items/{row['item_id']}/image",
     }
 
@@ -69,6 +72,7 @@ def create_photo_item(
     item_id: str | None = None,
     skip_embedding: bool = False,
     skip_initialize: bool = False,
+    vision_client=None,
 ) -> dict[str, Any]:
     """Create a new personal wardrobe item from a user photo.
 
@@ -88,80 +92,97 @@ def create_photo_item(
     item_id = item_id or str(uuid.uuid4())
     source = personal_source_for_user(user_id)
     root = personal_image_root(artifact_root, user_id)
-    filename = save_personal_image(root, item_id, image_bytes)
+    with staged_image(database_path, root, item_id, image_bytes) as filename:
 
-    features = tuple(
-        value
-        for value in (subtype.strip(), f"size:{size.strip()}" if size.strip() else "")
-        if value
-    )
-    ai_description = (attributes or {}).get("description") or ""
-    item = CatalogItem(
-        item_id=item_id,
-        source=source,
-        gender=gender or "women",
-        item_type=item_type,
-        main_category=infer_slot(item_type),
-        name=name.strip() or "未命名衣物",
-        color=color.strip(),
-        description=ai_description.strip(),
-        features=features,
-        image_filename=filename,
-        relative_image_path=filename,
-        image_status=ImageStatus.AVAILABLE,
-        embedding_status=EmbeddingStatus.PENDING,
-        raw_json_hash="",
-        dataset_item_id="",
-    )
-
-    with database_session(database_path) as connection:
-        register_dataset_source(
-            connection,
+        features = tuple(
+            value
+            for value in (subtype.strip(), f"size:{size.strip()}" if size.strip() else "")
+            if value
+        )
+        attributes = dict(attributes or {})
+        if vision_client is not None and not any(
+            k in attributes for k in ("vision_analysis", "raw_vision_type", "confidence")
+        ):
+            from styleforge.services.photo_attributes import analyze_photo
+            attributes.update(analyze_photo(vision_client, image_bytes))
+        ai_description = (attributes or {}).get("description") or ""
+        item = CatalogItem(
+            item_id=item_id,
             source=source,
-            image_root=root,
-            source_revision="personal-photo-v1",
+            gender=gender or "women",
+            item_type=item_type,
+            main_category=infer_slot(item_type),
+            name=name.strip() or "未命名衣物",
+            color=color.strip(),
+            description=ai_description.strip(),
+            features=features,
+            image_filename=filename,
+            relative_image_path=filename,
+            image_status=ImageStatus.AVAILABLE,
+            embedding_status=EmbeddingStatus.PENDING,
+            raw_json_hash="",
+            dataset_item_id="",
+            attributes=attributes,
         )
-        upsert_items(connection, [item], "personal-photo-v1")
-        if attributes:
-            connection.execute(
-                "UPDATE catalog_items SET attributes_json = %s WHERE item_id = %s",
-                (json.dumps(attributes, ensure_ascii=False), item_id),
+
+        with database_session(database_path) as connection:
+            register_dataset_source(
+                connection,
+                source=source,
+                image_root=root,
+                source_revision="personal-photo-v1",
             )
-        connection.execute(
-            """
-            INSERT INTO wardrobe_items(user_id, item_id, active, favorite, notes, added_at)
-            VALUES (%s, %s, 1, 0, '', %s)
-            ON CONFLICT(user_id, item_id) DO UPDATE SET active = 1
-            """,
-            (user_id, item_id, _now()),
-        )
-        connection.execute(
-            """
-            INSERT INTO personal_wardrobe_items(
-                item_id, user_id, quantity_owned, ownership_status, review_status,
-                created_at, updated_at
-            ) VALUES (%s, %s, 1, 'owned', 'confirmed', %s, %s)
-            ON CONFLICT(item_id) DO UPDATE SET
-                ownership_status = 'owned', review_status = 'confirmed',
-                updated_at = excluded.updated_at
-            """,
-            (item_id, user_id, _now(), _now()),
-        )
-        connection.execute(
-            """
-            INSERT INTO catalog_item_images(
-                item_id, position, image_role, image_filename,
-                relative_image_path, image_status, is_primary
-            ) VALUES (%s, 0, 'primary', %s, %s, 'available', 1)
-            ON CONFLICT(item_id, position) DO UPDATE SET
-                image_role = excluded.image_role,
-                image_filename = excluded.image_filename,
-                relative_image_path = excluded.relative_image_path,
-                image_status = excluded.image_status,
-                is_primary = excluded.is_primary
-            """,
-            (item_id, filename, filename),
-        )
+            # Registration serializes writes for this source. A replay after a
+            # batch crash must not overwrite a newer photo or reset a ready index.
+            existing = connection.execute(
+                "SELECT user_id FROM personal_wardrobe_items WHERE item_id = %s",
+                (item_id,),
+            ).fetchone()
+            if existing:
+                if existing["user_id"] != user_id:
+                    raise ValueError("Personal wardrobe item not found")
+                previous = _item_to_dict(connection, item_id)
+            else:
+                upsert_items(connection, [item], "personal-photo-v1")
+                connection.execute(
+                    """
+                    INSERT INTO wardrobe_items(user_id, item_id, active, favorite, notes, added_at)
+                    VALUES (%s, %s, 1, 0, '', %s)
+                    ON CONFLICT(user_id, item_id) DO UPDATE SET active = 1
+                    """,
+                    (user_id, item_id, _now()),
+                )
+                connection.execute(
+                    """
+                    INSERT INTO personal_wardrobe_items(
+                        item_id, user_id, quantity_owned, ownership_status, review_status,
+                        created_at, updated_at
+                    ) VALUES (%s, %s, 1, 'owned', 'confirmed', %s, %s)
+                    ON CONFLICT(item_id) DO UPDATE SET
+                        ownership_status = 'owned', review_status = 'confirmed',
+                        updated_at = excluded.updated_at
+                    """,
+                    (item_id, user_id, _now(), _now()),
+                )
+                connection.execute(
+                    """
+                    INSERT INTO catalog_item_images(
+                        item_id, position, image_role, image_filename,
+                        relative_image_path, image_status, is_primary
+                    ) VALUES (%s, 0, 'primary', %s, %s, 'available', 1)
+                    ON CONFLICT(item_id, position) DO UPDATE SET
+                        image_role = excluded.image_role,
+                        image_filename = excluded.image_filename,
+                        relative_image_path = excluded.relative_image_path,
+                        image_status = excluded.image_status,
+                        is_primary = excluded.is_primary
+                    """,
+                    (item_id, filename, filename),
+                )
+
+    if existing:
+        _discard_unreferenced(database_path, root, filename)
+        return {"item_id": item_id, "item": previous, "embedding": {"status": "skipped"}}
 
     if skip_embedding:
         embedding = {"status": "skipped"}
@@ -176,7 +197,7 @@ def create_photo_item(
             )
         except Exception as error:  # noqa: BLE001 - item remains available for retry
             with database_session(database_path) as connection:
-                mark_personal_embedding_failed(connection, [item_id])
+                mark_personal_embedding_failed(connection, [item_id], expected_revisions={item_id: 0})
             embedding = {
                 "status": "failed",
                 "error_type": type(error).__name__,
@@ -212,7 +233,10 @@ def update_personal_item(
             """
             SELECT c.* FROM catalog_items AS c
             JOIN wardrobe_items AS w ON w.item_id = c.item_id
+            JOIN personal_wardrobe_items AS p
+              ON p.item_id = c.item_id AND p.user_id = w.user_id
             WHERE w.user_id = %s AND w.active = 1 AND c.item_id = %s
+            FOR UPDATE OF c
             """,
             (user_id, item_id),
         ).fetchone()
@@ -234,7 +258,7 @@ def update_personal_item(
             updates["gender"] = gender.strip()
         if attributes is not None:
             updates["attributes_json"] = json.dumps(attributes, ensure_ascii=False)
-        if not updates:
+        if not updates and subtype is None and size is None:
             raise ValueError("No fields to update")
 
         # Rebuild features when subtype/size is provided.
@@ -263,6 +287,7 @@ def update_personal_item(
             f"WHERE item_id = %s",
             (*updates.values(), item_id),
         )
+        refresh_profiles(connection, [item_id])
         invalidate_personal_embeddings(connection, [item_id])
 
     try:
@@ -275,7 +300,9 @@ def update_personal_item(
         )
     except Exception as error:  # noqa: BLE001 - metadata is durable; expose safe retry
         with database_session(database_path) as connection:
-            mark_personal_embedding_failed(connection, [item_id])
+            mark_personal_embedding_failed(
+                connection, [item_id], expected_revisions={item_id: row["image_revision"] + 1}
+            )
         embedding = {
             "status": "failed",
             "error_type": type(error).__name__,

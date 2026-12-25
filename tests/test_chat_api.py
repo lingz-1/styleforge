@@ -4,6 +4,7 @@ import importlib
 import sys
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from styleforge.repositories.catalog_repository import upsert_items
@@ -99,7 +100,7 @@ def test_execute_task_persists_user_and_assistant_messages(
                     "limitations": [],
                 },
             },
-            # Successful execute also runs one memory-extraction call.
+            # Optional extraction response.
             {"evidence": []},
         ]
     )
@@ -139,7 +140,11 @@ def test_execute_task_persists_user_and_assistant_messages(
         assert "outfit_context" in assistant
 
 
-def test_execute_task_persists_auto_memory(db_dsn: str, monkeypatch) -> None:
+@pytest.mark.parametrize(("utterance", "expected"), [
+    ("American Vintage 风格应该怎么穿？", []),
+    ("我一直喜欢 American Vintage 风格。应该怎么穿？", [("style", "style", "american vintage")]),
+])
+def test_execute_task_persists_auto_memory(db_dsn: str, monkeypatch, utterance, expected) -> None:
     context = _import_api(db_dsn, monkeypatch)
     database_path = context["database_path"]
     api = context["api"]
@@ -154,9 +159,12 @@ def test_execute_task_persists_auto_memory(db_dsn: str, monkeypatch) -> None:
 
     llm = FakeLlm(
         [
-            {"decision_summary": "识别为风格建议任务", "goal": "给出风格建议", "next_agent": "EXTENSION"},
-            {"decision_summary": "事实足够", "control": "READY"},
             {
+                "user_intent": {
+                    "message": utterance,
+                    "goal": "获得 American Vintage 风格建议",
+                    "requirements": [],
+                },
                 "status": "completed",
                 "summary": "用已有衬衫落实风格",
                 "result": {
@@ -168,11 +176,15 @@ def test_execute_task_persists_auto_memory(db_dsn: str, monkeypatch) -> None:
                         {"title": "层次", "content": "用基础单品控制复古元素数量。"}
                     ],
                     "wardrobe_matches": [{"item_id": "shirt", "name": "White shirt"}],
+                    "sample_outfits": [{
+                        "outfit_id": "style-look", "item_ids": ["shirt", "jeans", "boots"],
+                        "reasoning": "以衬衫、牛仔裤与短靴形成完整复古组合。",
+                    }],
                     "evidence": [{"source_id": "style-american-vintage"}],
                     "limitations": [],
                 },
             },
-            # Successful execute also runs one memory-extraction call.
+            # Only a clear preference should trigger extraction.
             {
                 "evidence": [
                     {
@@ -200,16 +212,15 @@ def test_execute_task_persists_auto_memory(db_dsn: str, monkeypatch) -> None:
             "/tasks/execute",
             json={
                 "user_id": "u",
-                "request": "American Vintage 风格应该怎么穿？",
+                "request": utterance,
                 "requested_task_type": "style_advice",
             },
         )
         assert response.status_code == 200
+        assert response.json()["status"] == "completed"
 
         memories = client.get("/preferences/u/memories").json()["memories"]
-        assert [(m["dimension"], m["attribute"], m["value"]) for m in memories] == [
-            ("style", "style", "american vintage")
-        ]
+        assert [(m["dimension"], m["attribute"], m["value"]) for m in memories] == expected
 
 
 def test_execute_task_with_unknown_session_is_404(db_dsn: str, monkeypatch) -> None:

@@ -1,0 +1,67 @@
+group	zh	en	conditions
+颜色	黑色鞋子	black shoes	shoes primary_color=black
+颜色	白色鞋子	white shoes	shoes primary_color=white
+颜色	棕色鞋子	brown shoes	shoes primary_color=brown
+颜色	黑色上衣	black top	top primary_color=black
+颜色	白色上衣	white top	top primary_color=white
+颜色	灰色上衣	gray top	top primary_color=gray
+颜色	蓝色长裤	blue pants	pants primary_color=blue
+颜色	黑色连衣裙	black dress	dress primary_color=black
+颜色	红色连衣裙	red dress	dress primary_color=red
+颜色	黑色外套	black coat	outwear primary_color=black
+颜色	黑色包	black bag	bag primary_color=black
+颜色	黑色半身裙	black skirt	skirt primary_color=black
+材质款式	皮革鞋子	leather shoes	shoes material=leather
+材质款式	麂皮鞋子	suede shoes	shoes material=suede
+材质款式	帆布鞋子	canvas shoes	shoes material=canvas
+材质款式	针织上衣	knit top	top material=knit
+材质款式	棉质上衣	cotton top	top material=cotton
+材质款式	条纹上衣	striped top	top pattern=striped
+材质款式	宽松版型上衣	loose fit top	top fit=loose|relaxed|oversized
+材质款式	牛仔面料长裤	denim pants	pants material=denim
+材质款式	碎花连衣裙	floral dress	dress pattern=floral
+材质款式	羊毛混纺外套	wool blend coat	outwear material=wool-blend
+材质款式	皮革包	leather bag	bag material=leather
+材质款式	格纹半身裙	plaid skirt	skirt pattern=plaid|checkered
+场景季节	适合户外的鞋子	outdoor shoes	shoes occasion=outdoor
+场景季节	适合约会的鞋子	date night shoes	shoes occasion=date-night
+场景季节	夏季鞋子	summer shoes	shoes season=summer
+场景季节	运动用上衣	sports top	top occasion=sports
+场景季节	适合冬天的上衣	winter top	top season=winter
+场景季节	通勤长裤	work pants	pants occasion=work
+场景季节	聚会连衣裙	party dress	dress occasion=party
+场景季节	适合仪式的连衣裙	ceremony dress	dress occasion=ceremony
+场景季节	冬季外套	winter coat	outwear season=winter
+场景季节	通勤外套	work jacket	outwear occasion=work
+场景季节	旅行用包	travel bag	bag occasion=travel
+场景季节	适合约会的半身裙	date night skirt	skirt occasion=date-night
+多条件	黑色皮革鞋子	black leather shoes	shoes primary_color=black material=leather
+多条件	白色运动鞋	white sneakers shoes	shoes primary_color=white subtype=sneakers
+多条件	聚会穿的黑色鞋子	black party shoes	shoes primary_color=black occasion=party
+多条件	白色长袖上衣	white long sleeve top	top primary_color=white sleeve_length=long|full-length
+多条件	白色宽松长袖上衣	loose white long sleeve top	top primary_color=white sleeve_length=long|full-length fit=loose|relaxed|oversized
+多条件	黑色纯色针织上衣	black solid knit top	top primary_color=black pattern=solid material=knit
+多条件	蓝色牛仔面料长裤	blue denim pants	pants primary_color=blue material=denim
+多条件	约会穿的黑色连衣裙	black date night dress	dress primary_color=black occasion=date-night
+多条件	夏季碎花连衣裙	summer floral dress	dress season=summer pattern=floral
+多条件	通勤穿的纯色外套	solid work jacket	outwear pattern=solid occasion=work
+多条件	冬季黑色外套	black winter coat	outwear season=winter primary_color=black
+多条件	黑色皮革旅行包	black leather travel bag	bag primary_color=black material=leather occasion=travel
+否定	鞋子不要黑色	shoes excluding black	shoes primary_color!=black
+否定	纯色鞋子不要黑色	solid shoes excluding black	shoes pattern=solid primary_color!=black
+否定	户外鞋子不要皮革	outdoor shoes excluding leather	shoes occasion=outdoor material!=leather
+否定	长袖上衣不要白色	long sleeve top excluding white	top sleeve_length=long|full-length primary_color!=white
+否定	针织上衣不要黑色	knit top excluding black	top material=knit primary_color!=black
+否定	上衣不要条纹	top excluding stripes	top pattern!=striped
+否定	黑色长裤不要紧身版型	black pants excluding slim fit	pants primary_color=black fit!=slim|fitted
+否定	聚会连衣裙不要黑色	party dress excluding black	dress occasion=party primary_color!=black
+否定	连衣裙不要碎花	dress excluding floral patterns	dress pattern!=floral
+否定	冬季外套不要黑色	winter coat excluding black	outwear season=winter primary_color!=black
+否定	旅行包不要黑色	travel bag excluding black	bag occasion=travel primary_color!=black
+否定	半身裙不要纯色	skirt excluding solid patterns	skirt pattern!=solid
+稀缺组合	紫色皮革运动鞋	purple leather sneakers shoes	shoes primary_color=purple material=leather subtype=sneakers
+稀缺组合	冬季白色碎花连衣裙	white winter floral dress	dress primary_color=white season=winter pattern=floral
+稀缺组合	绿色羊毛夏季外套	green wool summer jacket	outwear primary_color=green material=wool season=summer
+稀缺组合	粉色牛仔通勤长裤	pink denim work pants	pants primary_color=pink material=denim occasion=work
+稀缺组合	红色帆布手拿包	red canvas clutch bag	bag primary_color=red material=canvas subtype=clutch
+稀缺组合	黑色真丝条纹上衣	black silk striped top	top primary_color=black material=silk pattern=striped

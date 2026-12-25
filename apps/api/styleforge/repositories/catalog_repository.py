@@ -13,9 +13,9 @@ from styleforge.core.schemas import CatalogItem
 UPSERT_ITEM_SQL = """
 INSERT INTO catalog_items (
     item_id, source, gender, item_type, main_category, name, color, description,
-    features_json, image_filename, relative_image_path, image_status,
+    features_json, attributes_json, image_filename, relative_image_path, image_status,
     embedding_status, raw_json_hash, source_revision, imported_at, dataset_item_id
-) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT(item_id) DO UPDATE SET
     source = excluded.source,
     gender = excluded.gender,
@@ -25,9 +25,15 @@ ON CONFLICT(item_id) DO UPDATE SET
     color = excluded.color,
     description = excluded.description,
     features_json = excluded.features_json,
+    attributes_json = CASE
+        WHEN excluded.attributes_json <> '{}' THEN excluded.attributes_json
+        ELSE catalog_items.attributes_json
+    END,
     image_filename = excluded.image_filename,
     relative_image_path = excluded.relative_image_path,
     image_status = excluded.image_status,
+    image_revision = CASE WHEN catalog_items.raw_json_hash = excluded.raw_json_hash
+        THEN catalog_items.image_revision ELSE catalog_items.image_revision + 1 END,
     embedding_status = CASE
         WHEN catalog_items.raw_json_hash = excluded.raw_json_hash
         THEN catalog_items.embedding_status
@@ -51,6 +57,7 @@ def _item_row(item: CatalogItem, source_revision: str, imported_at: str) -> tupl
         item.color,
         item.description,
         json.dumps(item.features, ensure_ascii=False),
+        json.dumps(item.attributes, ensure_ascii=False),
         item.image_filename,
         item.relative_image_path,
         item.image_status.value,
@@ -74,6 +81,8 @@ def upsert_items(
         UPSERT_ITEM_SQL,
         (_item_row(item, source_revision, imported_at) for item in items),
     )
+    from styleforge.repositories.lookup_profile import refresh_profiles
+    refresh_profiles(connection, [item.item_id for item in items])
     return len(items)
 
 

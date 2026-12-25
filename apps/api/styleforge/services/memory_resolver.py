@@ -20,6 +20,7 @@ from __future__ import annotations
 from typing import Any
 
 from styleforge.services.memory_decay import effective_confidence, is_expired
+from styleforge.services.memory_scope import conflicts_with_garment, mentions, season_key
 
 MEMORY_PACK_KEYS = (
     "session_signals",
@@ -75,21 +76,32 @@ def _signature_text(request_signature: dict[str, Any] | None) -> str:
 def _matches_contextual(
     scope: dict[str, Any],
     signature_text: str,
+    item: dict[str, Any],
 ) -> bool:
-    """A contextual preference applies when its tags show up in the request."""
-    occasions = [str(occ).lower() for occ in (scope.get("occasions") or [])]
-    if occasions:
-        return any(occ in signature_text for occ in occasions)
+    """Require every scope dimension, with alternatives within each list."""
+    occasions = scope.get("occasions") or []
+    if occasions and not any(mentions(signature_text, str(occ)) for occ in occasions):
+        return False
+    seasons = scope.get("seasons") or []
+    if seasons and not any(
+        mentions(signature_text, season_key(str(season)) or "") for season in seasons
+    ):
+        return False
     formality = str(scope.get("formality") or "").lower()
-    if formality:
-        return formality in signature_text
-    # Contextual evidence without a verifiable context tag is ambiguous. It
-    # must not silently become a global preference.
-    return False
-
-
-def _bucket_rows(rows: list[dict[str, Any]], limit: int = _BUCKET_LIMIT) -> list[dict[str, Any]]:
-    return rows[:limit]
+    if formality and not mentions(signature_text, formality):
+        return False
+    conditions = scope.get("conditions") or {}
+    if conditions:
+        if not isinstance(conditions, dict) or not signature_text.strip():
+            return False
+        attributes = {str(k): str(v).lower() for k, v in conditions.items()}
+        attributes[str(item.get("attribute") or "")] = str(item.get("value") or "").lower()
+        if conflicts_with_garment(
+            signature_text, attributes, positive=item.get("polarity") != "negative"
+        ):
+            return False
+    # Untagged contextual rows are never implicit globals.
+    return bool(occasions or seasons or formality or conditions)
 
 
 def resolve(
@@ -99,6 +111,7 @@ def resolve(
     agent_role: str = AGENT_RETRIEVER,
     session_signals: dict[str, Any] | None = None,
     now: Any = None,
+    bucket_limit: int | None = _BUCKET_LIMIT,
 ) -> dict[str, Any]:
     """Split preferences into a per-agent Memory Pack.
 
@@ -129,8 +142,10 @@ def resolve(
         scope = item.get("scope") or {}
         lifecycle = item.get("lifecycle") or "short_term"
         polarity = item.get("polarity") or "positive"
-        is_contextual = scope.get("type") == "contextual"
-        if is_contextual and not _matches_contextual(scope, signature_text):
+        is_contextual = scope.get("type") == "contextual" or any(
+            scope.get(key) for key in ("occasions", "formality", "seasons", "conditions")
+        )
+        if is_contextual and not _matches_contextual(scope, signature_text, item):
             continue
         if polarity == "negative":
             if effective >= avoidances_bar:
@@ -162,7 +177,7 @@ def resolve(
             # A dict, not a list: pass through as-is (already capped by design).
             pack[key] = buckets[key]
         else:
-            pack[key] = _bucket_rows(buckets[key])
+            pack[key] = buckets[key][:bucket_limit]
     return pack
 
 

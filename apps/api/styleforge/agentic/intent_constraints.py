@@ -148,7 +148,7 @@ _FEATURE_TEXT_MARKERS: dict[str, tuple[str, ...]] = {
         "tiered", "layered", "ruffle", "ruffled", "层叠", "荷叶边",
     ),
     "high_heels": (
-        "high heel", "stiletto", "platform heel", "4 inch heel", "5 inch heel",
+        "high heel", "stiletto", "platform heel",
         "高跟鞋", "细高跟", "厚底高跟",
     ),
 }
@@ -493,9 +493,11 @@ def item_feature_evidence(item: Any) -> set[str]:
     for feature, markers in _FEATURE_TEXT_MARKERS.items():
         if any(_contains_feature_marker(text, marker) for marker in markers):
             evidence.add(feature)
+    # A platform or boot shaft measurement is not a heel measurement.
+    height = r"(?<![\w.])(?:(?:[7-9]\d|1\d\d)(?:\.\d+)?\s*mm\b|[3-9](?:\.\d+)?[\s-]*(?:inches\b|inch\b|in\b|''|\"))"
     if "heel" in text and (
-        re.search(r"\b(?:[7-9]\d|1\d\d)\s*mm\b", text)
-        or re.search(r"\b[3-9](?:\.\d+)?\s*(?:inches?|inch|in\b|'')", text)
+        re.search(r"\bheels?\b[\s:,-]*(?:(?:height|measures?|approximately|approx\.?|of|is)\s*[:~-]?\s*){0,4}" + height, text)
+        or re.search(height + r"[\s-]*(?:block |stacked |stiletto )?heels?\b", text)
     ):
         evidence.add("high_heels")
     return evidence

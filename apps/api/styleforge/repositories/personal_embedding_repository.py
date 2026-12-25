@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from styleforge.repositories.database import Connection
 from datetime import datetime, timezone
-from typing import Sequence
+from typing import Mapping, Sequence
 
 
 def upsert_personal_embedding(
@@ -15,7 +15,8 @@ def upsert_personal_embedding(
     embedding_kind: str,
     model_revision: str,
     input_fingerprint: str = "",
-) -> None:
+    expected_revision: int | None = None,
+) -> bool:
     import numpy as np
 
     normalized = np.asarray(vector, dtype=np.float32).reshape(-1)
@@ -25,6 +26,15 @@ def upsert_personal_embedding(
     if norm <= 1e-12:
         raise ValueError("Personal embedding must be non-zero")
     normalized = np.ascontiguousarray(normalized / norm, dtype=np.float32)
+    # Lock the catalog row first, just as invalidation does. Never publish a
+    # vector after its source photo or the text fallback has been replaced.
+    if expected_revision is not None:
+        current = connection.execute(
+            "SELECT 1 FROM catalog_items WHERE item_id = %s AND image_revision = %s FOR UPDATE",
+            (item_id, expected_revision),
+        ).fetchone()
+        if current is None:
+            return False
     connection.execute(
         """
         INSERT INTO personal_item_embeddings(
@@ -53,15 +63,19 @@ def upsert_personal_embedding(
         "UPDATE catalog_items SET embedding_status = 'ready' WHERE item_id = %s",
         (item_id,),
     )
+    return True
 
 
 def mark_personal_embedding_failed(
     connection: Connection,
     item_ids: Sequence[str],
+    *,
+    expected_revisions: Mapping[str, int],
 ) -> None:
     connection.executemany(
-        "UPDATE catalog_items SET embedding_status = 'failed' WHERE item_id = %s",
-        ((item_id,) for item_id in item_ids),
+        "UPDATE catalog_items SET embedding_status = 'failed' "
+        "WHERE item_id = %s AND image_revision = %s AND embedding_status <> 'ready'",
+        ((item_id, expected_revisions[item_id]) for item_id in sorted(item_ids)),
     )
 
 
@@ -74,12 +88,12 @@ def invalidate_personal_embeddings(
     if not ids:
         return
     connection.execute(
-        "DELETE FROM personal_item_embeddings WHERE item_id = ANY(%s)",
+        "UPDATE catalog_items SET embedding_status = 'pending', image_revision = image_revision + 1 "
+        "WHERE item_id = ANY(%s)",
         (list(ids),),
     )
     connection.execute(
-        "UPDATE catalog_items SET embedding_status = 'pending' "
-        "WHERE item_id = ANY(%s)",
+        "DELETE FROM personal_item_embeddings WHERE item_id = ANY(%s)",
         (list(ids),),
     )
 

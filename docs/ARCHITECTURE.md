@@ -8,10 +8,10 @@ StyleForge 面向个人衣橱，支持六类任务：
 
 | 任务 | TaskType | 执行链 |
 | --- | --- | --- |
-| 搭配推荐 | outfit_recommend | Master → Research（按需）→ Stylist → Environment Gate → Critic |
+| 搭配推荐 | outfit_recommend | Master → Research（按需）→ Stylist → Environment Gate → Critic。多套推荐启用批处理时走 Stylist Batch 和 Critic Batch |
 | 搭配修改 | outfit_modify | Master → Stylist → Environment Gate → Critic |
 | 风格建议 | style_advice | Master → Extension → Closing |
-| 单品造型 | item_advice | Master → Extension → Closing |
+| 单品造型 | item_advice | Master → Extension → Closing（有可审示例时，内部调用批量 Critic） |
 | 购前兼容性 | wardrobe_compatibility | Master → Extension → Closing |
 | 衣橱缺口 | wardrobe_gap | Master → Extension → Closing |
 
@@ -27,6 +27,9 @@ StyleForge 面向个人衣橱，支持六类任务：
             │
             ▼
     LlmTaskRouter（结构化语义路由）
+            ├── 闲聊、领域外、意图不明 → 直接答复或澄清
+            ├── 多任务 → 校验计划 → 并行执行就绪任务 → 汇总反馈并决定下一批
+            └── 单任务或就绪的业务子任务
             │
             ▼
     TaskSpec（权威任务快照）
@@ -34,8 +37,11 @@ StyleForge 面向个人衣橱，支持六类任务：
             ▼
     MasterOrchestrator（有界计划）
             │
-            ├── 推荐/修改：Research（按需）→ Stylist → Gate → Critic
-            └── 分析类任务：Extension → Closing
+            ├── 推荐 → Research（按需）→ 单套或批量生成与审核
+            ├── 修改 → Stylist → Environment Gate → Critic
+            └── Extension → Closing
+                              ├── 单品造型 → 校验后按条件调用批量 Critic
+                              └── 风格建议、购前兼容性、衣橱缺口 → 专项校验
             │
             ▼
     任务结果契约校验 → PostgreSQL 持久化 → API 响应
@@ -45,6 +51,20 @@ StyleForge 面向个人衣橱，支持六类任务：
 ## 3. 编排职责
 
 [工作流结果摘要](../apps/api/styleforge/workflow/execution_trace.py)由任务工作流统一生成。Web 和小程序按返回记录展示，字段见[任务契约](EXTENDED_TASKS.md)。
+
+### 请求级 Master
+
+[计划校验](../apps/api/styleforge/orchestration/supervisor.py)和[调度执行](../apps/api/styleforge/workflow/master_turn.py)位于单项业务编排之前。一次可拆分 2 至 3 个用户明确提出的目标。每步引用本轮原文，依赖编号从 0 开始且只能指向前序步骤。多套搭配仍是单个推荐任务。
+
+首批无依赖的步骤并行运行，各自复用结构化语义。后续由模型结合已完成的结果选择就绪步骤、调整并行组合或追问。主控不能新增用户没有提出的目标，也不能跳过未完成的前置任务。模型返回无效调度时按已验证的依赖继续。业务子图内部的评审和权限限制保持独立。
+
+会话通过 PostgreSQL 的 master_pending 保存计划、已完成结果和待澄清项。发送“继续”重试未完成部分，发送“继续，补充内容”回答追问。选中候选单品后也可接续待澄清任务。一个会话保留一份未完成的多任务计划，新计划会替换旧计划。无会话的调用没有跨轮恢复能力。
+
+请求级模型预算默认为 24 次提供商调用、160000 Token、120 秒。发起调用前预留输入估算和输出额度，返回后按提供商报告结算。超时限制针对模型调用，无法中断已经运行的本地工具。turn_budget 是响应时的快照，按实际提供商尝试计数。result.trace 按子任务记录逻辑调用、依赖、耗时和决策依据，两者的统计范围不同。
+
+Master 默认接收最近 12 条消息，每条最多 600 字符。在更早的 64 条消息内提取偏好和主题，向量模型可用时补充相关片段。模型还可用用户本轮原文中的关键词查询更早的同会话消息一次。有对话上下文权限的子任务接收最近 6 条和相关摘要。历史记录只作为数据。
+
+[路由评测](../evals/runners/evaluate_master_routing.py)单独调用配置的模型，覆盖六类业务和四种请求级分支。执行会产生模型费用。离线检查见[专项测试](../tests/test_master_turn_upgrade.py)。
 
 ### 3.1 MasterOrchestrator
 
@@ -67,7 +87,7 @@ StyleForge 面向个人衣橱，支持六类任务：
 ### 3.4 Environment Gate 与 Critic
 
 - Environment Gate 确定性检查单品 ID、槽位完整性、锁定项、显式约束和商品证据。
-- Critic 只审核通过环境门的候选，并输出结构化质量判断。
+- 在单套推荐和修改链中，Critic 审核通过环境门的候选，输出结构化质量判断。
 - 修订次数、候选数量和模型调用均有上限；失败必须如实返回。
 
 ### 3.5 Extension
@@ -75,6 +95,10 @@ StyleForge 面向个人衣橱，支持六类任务：
 - 处理风格、单品、购前兼容性和衣橱缺口四类分析任务。
 - 使用确定性事实层和按需检索，最后由 Closing 节点校验任务专属结果契约。
 - 候选商品是瞬态输入，不写入目录或个人衣橱。
+
+[Closing](../apps/api/styleforge/agentic/agents/extension/graph.py) 在任务契约和引用校验通过后，对单品造型执行额外审核。仅当任务状态为 `completed` 且 `sample_outfits` 非空时，才调用[批量 Critic](../apps/api/styleforge/agentic/agents/extension/item_review.py) 审核示例搭配。根据已验证的衣橱事实生成的兜底示例也遵循这一规则。审核反馈可用于最多一轮保留锚点单品的修订和复审。
+
+生产链中的风格建议、购前兼容性和衣橱缺口使用[任务专属校验](../apps/api/styleforge/tools/extension_validation.py)，不调用 Critic。风格建议即使包含完整搭配示例，也只校验引用范围、穿衣结构和重复情况等硬性要求。[风格审核对照实验](TESTING_AND_EVALUATION.md#风格建议审核实验)仅由评测脚本触发。
 
 ## 4. 状态与上下文
 
@@ -99,7 +123,7 @@ ContextAssembler 在每次模型调用前重新组装上下文，ContextVisibili
 - Critic：用户硬约束、证据和待审候选；
 - Extension：任务快照、确定性分析事实、衣橱和必要知识。
 
-原始 Agent 轨迹不跨 Agent 共享。长上下文按事实层、会话层、记忆层和本轮输入分层压缩。
+原始 Agent 轨迹不跨 Agent 共享。PromptAssembler 之后、ContextGuard 之前，AgentRuntime 在动态 C 层超过软预算时先调用 `RollingContextCompactor`：任务契约、计划、草稿等权威区块和完整的尾部近期区块保留原文，较早的支撑事实、偏好历史、原始证据连同上一版摘要交给 LLM，生成结构化滚动摘要。上一版摘要只从独立的 `previous_summary` 字段传入，不重复混入新增材料；超长摘要、事实、ID 和风险条目只取完整句，缺少约定结构或无法完整保留时回退，不截断半个字段。摘要按 run_id、Agent、稳定前缀指纹和批次指令隔离，并计入 `context_compactor` 的模型调用与 Agent 预算。滚动摘要只在当前进程内按需复用，不是持久化记忆。若摘要后仍超预算，或模型不可用、输出无效、没有足够模型预算，则由 ContextGuard 执行确定性兜底：保护 A+B 稳定前缀与 D 层当前请求，只用 `CompactNode` 按优先级压缩 C 层，返回 OVER_BUDGET 并继续调用。`CompactNode` 同样不切句、不切词或切半个 JSON 字段/数组元素；JSON 只保留完整成员并标注省略数量，纯文本只保留完整句或整段省略，放不下时宁可省略或回退，不返回半截语义。必要部分超过硬上限时仍返回 `context_limit` 并跳过模型调用。摘要只作回忆索引，当前权威上下文优先。
 
 ### 4.3 定向修订的上下文压缩 V1
 
@@ -131,7 +155,7 @@ ContextAssembler 在每次模型调用前重新组装上下文，ContextVisibili
 
 ## 6. 数据与持久化
 
-- PostgreSQL Schema v18 保存衣橱、会话、任务、偏好证据与审批事件。审批身份来自可信上下文，绑定认证方式和用户，去重与消费同时核对运行、工具和参数。详见[审批与出站防护](PROMPT_SECURITY.md)。
+- [PostgreSQL Schema v24](MEMORY_RELIABILITY_V24.md) 保存衣橱、会话、任务、偏好证据与审批事件。审批身份来自可信上下文，绑定认证方式和用户，去重与消费同时核对运行、工具和参数。详见[审批与出站防护](PROMPT_SECURITY.md)。
 - FAISS/向量检索：服饰图文向量与领域知识召回。
 - 外部数据目录只读；索引、缓存、报告和临时数据库写入项目目录。
 

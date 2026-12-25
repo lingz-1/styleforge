@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { apiHeaders } from './auth.js'
+import { readTaskStream } from './task-stream.js'
 
 const http = axios.create({ baseURL: '/api', timeout: 120000 })
 http.interceptors.request.use((config) => {
@@ -114,9 +115,49 @@ export const commitImport = (userId, batchId, selections, autoEmbed = true) =>
 
 // Unified v3.3 task execution (recommend / modify / advice / compatibility / gap)
 export const executeTask = (payload) => http.post('/tasks/execute', payload, { timeout: taskTimeoutMs })
+
+export async function executeTaskStream(payload, onProgress, nativeStream = false) {
+  if (typeof ReadableStream === 'undefined' || import.meta.env.VITE_TASK_STREAM === 'false') {
+    return executeTask(payload)
+  }
+  const url = '/api/tasks/execute/stream' + (nativeStream ? '?native_stream=true' : '')
+  const headers = { ...apiHeaders(url), 'Content-Type': 'application/json', Accept: 'text/event-stream' }
+  const controller = new AbortController()
+  const timer = taskTimeoutMs > 0 ? setTimeout(() => controller.abort(), taskTimeoutMs) : null
+  try {
+    const response = await fetch(url, {
+      method: 'POST', redirect: 'error', signal: controller.signal,
+      headers, body: JSON.stringify(payload),
+    })
+    // Only fall back when the server lacks the endpoint, never after an accepted task.
+    if ([404, 405].includes(response.status)) return executeTask(payload)
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}))
+      throw normalizeApiError({ response: { status: response.status, data, headers: {
+        'x-request-id': response.headers.get('x-request-id'),
+      } } })
+    }
+    if (!response.headers.get('content-type')?.includes('text/event-stream')) {
+      throw new ApiError('服务未返回任务事件流')
+    }
+    const result = await readTaskStream(response.body, onProgress)
+    if (result.error) throw new ApiError(result.error.message, {
+      ...result.error, requestId: response.headers.get('x-request-id'),
+    })
+    return result
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    // A lost connection cannot tell us whether the server committed. Read by key.
+    throw new ApiError('任务连接中断', { code: 'ETIMEDOUT', retryable: true })
+  } finally {
+    clearTimeout(timer)
+  }
+}
 export const getTaskRun = (userId, runId) => http.get(`/tasks/${userId}/${runId}`)
 export const getTaskRequest = (userId, idempotencyKey) =>
-  http.get(`/task-requests/${userId}/${idempotencyKey}`)
+  http.get(`/task-requests/${encodeURIComponent(userId)}/${encodeURIComponent(idempotencyKey)}`, {
+    params: { public_only: true },
+  })
 
 // Evaluation weights (五维偏好)
 export const getEvaluationWeights = (userId) =>
@@ -159,3 +200,16 @@ export const deleteSavedOutfit = (userId, outfitId) =>
 
 // Item image URL helper
 export const imageUrl = (path) => `/api${path}`
+
+export function modelSettings(action, payload) {
+  const path = '/settings/models'
+  const options = { headers: { 'X-StyleForge-Settings': '1' } }
+  if (action === 'load') return http.get(path, options)
+  if (action === 'test') return http.post(path + '/test', payload, options)
+  if (action === 'reset') return http.delete(path + '/' + payload.kind, options)
+  return http.put(path, payload, options)
+}
+
+export const getRecoveryQueue = (user) => http.get('/recovery/' + encodeURIComponent(user))
+export const updateRecoveryJob = (user, id, action) =>
+  http.post('/recovery/' + [user, id, action].map(encodeURIComponent).join('/'), {}, { timeout: taskTimeoutMs })

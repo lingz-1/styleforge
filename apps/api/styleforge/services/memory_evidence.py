@@ -28,11 +28,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from styleforge.repositories import catalog_repository
 from styleforge.repositories.interaction_event_repository import record_event
 from styleforge.repositories.preference_evidence_repository import list_evidence
+from styleforge.repositories.preference_model_repository import forget_boundary
+from styleforge.repositories.preference_scope import lock_user, normalize_scope, scope_key
 from styleforge.services.memory_aggregator import apply_evidence
 from styleforge.services.memory_extractor import extract_memories
+from styleforge.services.memory_scope import occasions_in, seasons_in
 
 # Re-export under the plan's name; implementation lives in memory_extractor.
 extract_language_evidence = extract_memories
@@ -58,10 +60,6 @@ CATEGORY_INDUCTION_STRENGTH = 0.15
 COLOR_POSITIVE_STRENGTH = 0.2
 COLOR_NEGATIVE_STRENGTH = 0.1
 
-_OCCASION_TERMS = (
-    "通勤", "上班", "面试", "约会", "聚会", "婚礼", "晚宴", "旅游", "旅行",
-    "运动", "健身", "逛街", "度假", "海边", "音乐会", "演唱会", "出差",
-)
 _FORMALITY_TERMS = (
     ("正式", "formal"),
     ("休闲", "casual"),
@@ -82,12 +80,6 @@ _CATEGORY_INDUCTION_SOURCES = {
 }
 
 
-def _occasions_from_request(request: str) -> list[str]:
-    """Occasion words found in a request, used to scope weak evidence."""
-    text = request or ""
-    return [word for word in _OCCASION_TERMS if word in text]
-
-
 def _formality_from_request(request: str) -> str:
     text = request or ""
     for word, tag in _FORMALITY_TERMS:
@@ -102,25 +94,15 @@ def _scope_from_context(context: dict[str, Any] | None) -> dict[str, Any]:
     With no scene words the scope stays ``{"type": "contextual"}`` (ungated);
     the resolver then applies it unless a signature targets a different scene.
     """
-    request = str((context or {}).get("request") or "")
-    scope: dict[str, Any] = {"type": "contextual"}
-    occasions = _occasions_from_request(request)
-    if occasions:
-        scope["occasions"] = occasions[:6]
-    formality = _formality_from_request(request)
-    if formality:
-        scope["formality"] = formality
-    return scope
-
-
-def _scope_signature(scope: dict[str, Any] | None) -> tuple[str, tuple[str, ...], str]:
-    """Canonical scene key used to keep weak behavior signals isolated."""
-    value = scope or {}
-    return (
-        str(value.get("type") or "contextual"),
-        tuple(sorted(str(item) for item in value.get("occasions") or [])),
-        str(value.get("formality") or ""),
-    )
+    context = context or {}
+    request = str(context.get("request") or "").lower()
+    return normalize_scope({
+        "type": "contextual",
+        "occasions": context.get("occasions") or occasions_in(request)[:6],
+        "formality": context.get("formality") or _formality_from_request(request),
+        "seasons": context.get("seasons") or seasons_in(request),
+        "conditions": context.get("conditions"),
+    })
 
 
 def _target_item_ids(event: dict[str, Any]) -> list[str]:
@@ -136,18 +118,71 @@ def _target_item_ids(event: dict[str, Any]) -> list[str]:
     return [item_id] if item_id else []
 
 
-def _lookup_item_attrs(
-    connection: Any, item_ids: list[str]
+def _visible_item_attrs(
+    connection: Any, user_id: str, item_ids: list[str]
 ) -> dict[str, dict[str, str]]:
-    """Map item_id -> {category, color} using the catalog (best effort)."""
+    """Restrict the attribute read itself, including lookups of old evidence."""
+    if not item_ids:
+        return {}
     attrs: dict[str, dict[str, str]] = {}
-    for row in catalog_repository.fetch_items_by_ids(connection, item_ids):
+    rows = connection.execute(
+        """
+        SELECT c.item_id, c.main_category, c.item_type, c.color
+        FROM catalog_items c
+        LEFT JOIN personal_wardrobe_items p ON p.item_id = c.item_id
+        WHERE c.item_id = ANY(%s::text[])
+          AND (p.user_id = %s OR (
+              p.item_id IS NULL AND NOT starts_with(lower(c.source), 'personal-')
+          ))
+        """,
+        (item_ids, user_id),
+    )
+    for row in rows:
         category = str(row["main_category"] or "").strip() or str(row["item_type"] or "")
         attrs[row["item_id"]] = {
             "category": category,
             "color": str(row["color"] or "").strip(),
         }
     return attrs
+
+
+_UNAVAILABLE_ITEM = "商品不存在或不可用"
+
+
+def validate_item_references(
+    connection: Any, user_id: str, item_ids: list[str]
+) -> dict[str, dict[str, str]]:
+    """Reject the entire event if any current reference is unavailable."""
+    if any(
+        not isinstance(value, str) or not value.strip() or "\x00" in value
+        for value in item_ids
+    ):
+        raise ValueError(_UNAVAILABLE_ITEM)
+    ids = list(dict.fromkeys(item_ids))
+    attrs = _visible_item_attrs(connection, user_id, ids)
+    if len(attrs) != len(ids):
+        raise ValueError(_UNAVAILABLE_ITEM)
+    return attrs
+
+
+def _event_references(event: dict[str, Any]) -> list[str]:
+    """Validate even fields not used by a particular interpretation rule."""
+    features = event.get("features") or {}
+    context = event.get("context") or {}
+    refs = [event["item_id"]] if event.get("item_id") else []
+    for items in (
+        context.get("item_ids"), features.get("replaced_item_ids"),
+        features.get("replacement_item_ids"),
+    ):
+        if items is None:
+            continue
+        if not isinstance(items, list):
+            raise ValueError(_UNAVAILABLE_ITEM)
+        refs.extend(items)
+    if (event["event_type"] == "explicit_preference"
+            and str(features.get("attribute") or "").strip().lower() == "item"):
+        refs.append(str(features.get("value") or "").strip().lower())
+    return refs
 
 
 def _category_induction_evidence(
@@ -168,7 +203,8 @@ def _category_induction_evidence(
     """
     if event["event_type"] not in _CATEGORY_INDUCTION_SOURCES:
         return None
-    scope_key = _scope_signature(scope)
+    signature = scope_key(scope)
+    boundary = forget_boundary(connection, event["user_id"], "garment", "category", category, scope)
     history = list_evidence(connection, event["user_id"], limit=5000)
     item_events: dict[str, int | str] = {
         item_id: event.get("event_id") or f"current:{item_id}"
@@ -180,13 +216,15 @@ def _category_induction_evidence(
             row["attribute"] == "item"
             and row["polarity"] == polarity
             and row["source"] in _CATEGORY_INDUCTION_SOURCES
-            and _scope_signature(row.get("scope")) == scope_key
+            and row["created_at"] > boundary
+            and scope_key(row.get("scope")) == signature
         ):
             item_events[row["value"]] = row.get("event_id") or row["evidence_id"]
     distinct = set(item_events)
     if not distinct:
         return None
-    attrs = _lookup_item_attrs(connection, list(distinct))
+    # Ignore unavailable history so stale references cannot block valid events.
+    attrs = _visible_item_attrs(connection, event["user_id"], list(distinct))
     items_in_category = {
         item_id
         for item_id, attrs_by_id in attrs.items()
@@ -206,7 +244,7 @@ def _category_induction_evidence(
         and row["value"] == category
         and row["polarity"] == polarity
         and row["source"] == "category_induction"
-        and _scope_signature(row.get("scope")) == scope_key
+        and scope_key(row.get("scope")) == signature
     )
     if emitted_milestones >= earned_milestones:
         return None
@@ -233,6 +271,7 @@ def behavior_evidence_from_event(
     no usable item signal (e.g. ``style_requested``).
     """
     event_type = event["event_type"]
+    attrs = validate_item_references(connection, event["user_id"], _event_references(event))
     if event_type == "explicit_preference":
         return _explicit_evidence(event)
     rule = _BEHAVIOR_RULES.get(event_type)
@@ -251,7 +290,7 @@ def behavior_evidence_from_event(
     item_ids = _target_item_ids(event)
     if not item_ids:
         return []
-    attrs = _lookup_item_attrs(connection, item_ids)
+    lock_user(connection, event["user_id"])
     scope = _scope_from_context(event.get("context"))
     strength = float(rule["strength"])
     color_strength = (
@@ -322,7 +361,7 @@ def _explicit_evidence(event: dict[str, Any]) -> list[dict[str, Any]]:
             "value": value,
             "polarity": polarity if polarity in ("positive", "negative") else "positive",
             "strength": strength if 0.0 <= strength <= 1.0 else 0.9,
-            "scope": {"type": "global"},
+            "scope": normalize_scope(features.get("scope")),
             "source": "explicit_statement",
             "event_id": event.get("event_id"),
         }
@@ -348,7 +387,7 @@ def record_and_fold(
         features=features,
     )
     evidence = behavior_evidence_from_event(connection, event)
-    apply_evidence(connection, user_id, evidence)
+    apply_evidence(connection, user_id, evidence, observed_at=event["created_at"])
     return event
 
 
@@ -359,5 +398,6 @@ __all__ = [
     "COLOR_POSITIVE_STRENGTH",
     "COLOR_NEGATIVE_STRENGTH",
     "behavior_evidence_from_event",
+    "validate_item_references",
     "record_and_fold",
 ]

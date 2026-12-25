@@ -7,6 +7,7 @@ import binascii
 import asyncio
 import json
 import logging
+import os
 from time import perf_counter
 import re
 import uuid
@@ -19,13 +20,17 @@ from typing import Any
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from styleforge import __version__
+from styleforge.common.task_events import progress, public_recovery, stream_task
 from styleforge.core.config import Settings
+from styleforge.core import model_api
+from styleforge.repositories import task_recovery as recovery
+from styleforge.common.resilience import classify,AgentTimeout,OpenCircuit,TurnExhausted
 from styleforge.agentic.context.prompt_security import redact_response
 from styleforge.security.principal import authenticate, check_resource, current
 from styleforge.common.errors import (
@@ -42,6 +47,7 @@ from styleforge.llm.client import (
     LlmSchemaViolation,
     LlmUnavailable,
     llm_client_from_settings,
+    workflow_client_from_settings,
     llm_request_deadline,
 )
 from styleforge.llm.extension_prompts import EXTENSION_PROMPT_VERSION
@@ -51,6 +57,7 @@ from styleforge.integrations.mcp.telemetry import mcp_runtime
 from styleforge.integrations.mcp.weather import build_mcp_weather_provider
 from styleforge.mcp_server import build_styleforge_mcp, server_status as mcp_server_status
 from styleforge.models.task import TaskExecutionInput
+from styleforge.orchestration.supervisor import history_lookup, turn_context, resume_state
 from styleforge.models.task_session import bind_task_session, reduce_task_session
 from styleforge.orchestration.semantic_router import LlmTaskRouter
 from styleforge.orchestration.task_router import TaskType
@@ -83,6 +90,7 @@ from styleforge.repositories.chat_repository import (
     delete_chat_session,
     get_chat_session,
     get_chat_session_context,
+    lock_session_revision,
     list_chat_sessions,
     list_messages,
     rename_chat_session,
@@ -94,18 +102,19 @@ from styleforge.repositories.saved_outfit_repository import (
     list_saved_outfits,
     save_outfit,
 )
+from styleforge.repositories.preference_scope import lock_user
 from styleforge.repositories.preference_model_repository import (
     get_preference,
     get_preference_by_key,
     list_preferences,
     soft_forget,
-    upsert_preference,
 )
 from styleforge.repositories.personal_embedding_repository import (
     list_retryable_personal_item_ids,
 )
 from styleforge.services.catalog_attributes import effective_catalog_facts
 from styleforge.services.memory_aggregator import apply_evidence
+from styleforge.services.memory_extractor import validate_event_scope, validate_manual_preference
 from styleforge.services.memory_consolidation import consolidate_session
 from styleforge.services.memory_evidence import behavior_evidence_from_event
 from styleforge.repositories.task_run_repository import (
@@ -302,7 +311,8 @@ class BehaviorEventCreate(BaseModel):
     features: dict[str, Any] = Field(default_factory=dict)
 
 
-settings = Settings.from_env()
+_model_defaults = Settings.from_env()
+settings = model_api.apply(_model_defaults, model_api.read())
 API_STARTED_AT = datetime.now(timezone.utc).isoformat()
 initialize_database(settings.database_dsn)
 _wardrobe_retriever = WardrobeHybridRetriever(
@@ -349,6 +359,21 @@ def _renew_mcp_http_runtime(_app: FastAPI) -> None:
             return
 
 
+def _sweep_interrupted(dsn):
+    with database_session(dsn) as connection:
+        fail_stale_task_runs(connection)
+        recovery.sweep(connection)
+
+
+async def _recovery_watch(dsn):
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(_sweep_interrupted,dsn)
+        except Exception as exc:
+            logger.warning("task_recovery_scan_failed error_type=%s",type(exc).__name__)
+
+
 @asynccontextmanager
 async def _app_lifespan(_app: FastAPI):
     global _mcp_lifespan_started
@@ -361,6 +386,7 @@ async def _app_lifespan(_app: FastAPI):
         if settings.database_dsn not in _recovered_database_dsns:
             with database_session(settings.database_dsn) as connection:
                 recovered_task_count = fail_stale_task_runs(connection)
+                recovery.sweep(connection)
             if recovered_task_count:
                 logger.warning(
                     "stale_task_runs_failed count=%s", recovered_task_count
@@ -381,7 +407,12 @@ async def _app_lifespan(_app: FastAPI):
                     "fashionclip_warmup_degraded errors=%s",
                     warmup.get("warmup_errors") or [warmup.get("last_error")],
                 )
-        yield
+        watcher = asyncio.create_task(_recovery_watch(settings.database_dsn))
+        try:
+            yield
+        finally:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
 
 
 app = FastAPI(
@@ -391,6 +422,82 @@ app = FastAPI(
     description="Local-first multi-agent personal wardrobe styling API.",
     lifespan=_app_lifespan,
 )
+
+
+def _local_model_access(request: Request):
+    from urllib.parse import urlsplit
+    origin = request.headers.get("origin")
+    hosts = {"127.0.0.1", "localhost", "::1"}
+    if request.client and request.client.host == "testclient":
+        hosts.add("testserver")
+    if (current.get().mode != "local" or request.url.hostname not in hosts
+            or request.headers.get("X-StyleForge-Settings") != "1"
+            or request.headers.get("sec-fetch-site") == "cross-site"
+            or (origin and urlsplit(origin).hostname not in hosts)):
+        raise HTTPException(403, "模型配置仅允许本机本地模式访问")
+
+
+@app.get("/settings/models", dependencies=[Depends(_local_model_access)])
+def get_model_settings():
+    with model_api.LOCK:
+        return model_api.describe(_model_defaults, settings, model_api.read())
+
+
+@app.post("/settings/models/test", dependencies=[Depends(_local_model_access)])
+def test_model_connection(payload: model_api.Selection):
+    try:
+        picked = model_api.select(_model_defaults, settings, payload)
+        kind=payload.kind.removesuffix("_backup")
+        candidate = model_api.apply(_model_defaults, {kind: picked})
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    try:
+        passed = model_api.probe(candidate, kind)
+    except Exception as exc:
+        status = getattr(getattr(exc.__cause__, "response", None), "status_code", None)
+        message = {401:"密钥无效", 403:"服务拒绝访问，请检查权限和计费", 429:"请求受限，请检查配额"}.get(
+            status, "连接失败，请检查地址、密钥、模型权限与服务状态")
+        raise HTTPException(502, message) from None
+    if not passed:
+        raise HTTPException(502, "服务已响应，但模型没有通过功能测试")
+    return {"ok": True}
+
+
+def _change_model(kind, payload=None):
+    global settings
+    with model_api.LOCK:
+        data = model_api.read()
+        try:
+            if payload is None:
+                data.pop(kind, None)
+            else:
+                data[kind] = model_api.select(_model_defaults, settings, payload)
+            candidate = model_api.apply(_model_defaults, data)
+            if payload is not None:
+                role=kind.removesuffix("_backup")
+                primary=model_api.config(candidate, role)
+                backup=model_api.config(candidate, role+"_backup")
+                if (backup["base_url"] and backup["base_url"].rstrip("/")==primary["base_url"].rstrip("/")
+                        and backup["model"]==primary["model"]):
+                    raise ValueError("主备模型必须使用不同的服务地址或模型名称")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        model_api.write(data)
+        settings = candidate
+        get_multi_task_workflow.cache_clear()
+        return model_api.describe(_model_defaults, settings, data)
+
+
+@app.put("/settings/models", dependencies=[Depends(_local_model_access)])
+def save_model_settings(payload: model_api.Selection):
+    return _change_model(payload.kind, payload)
+
+
+@app.delete("/settings/models/{kind}", dependencies=[Depends(_local_model_access)])
+def reset_model_settings(kind: str):
+    if kind not in {"vision", "text","vision_backup","text_backup"}:
+        raise HTTPException(404, "未知模型类型")
+    return _change_model(kind)
 
 
 def _request_id(request: Request) -> str:
@@ -674,7 +781,7 @@ def get_multi_task_workflow() -> MultiTaskWorkflow:
     chroma = _ensure_knowledge_chroma()
     if chroma is not None:
         _wardrobe_retriever.attach_text_embedder(chroma[1])
-    llm = llm_client_from_settings(settings)
+    llm = workflow_client_from_settings(settings)
     vision = vision_client_from_settings(settings)
     return MultiTaskWorkflow(
         database_path=settings.database_dsn,
@@ -713,6 +820,7 @@ def get_multi_task_workflow() -> MultiTaskWorkflow:
 
 
 def _catalog_row_to_dict(row) -> dict[str, Any]:
+    from styleforge.repositories.lookup_profile import read_profile
     facts = effective_catalog_facts(color=row["color"], features=json.loads(row["features_json"] or "[]"),
                                     attributes_json=row["attributes_json"])
     return {
@@ -734,6 +842,7 @@ def _catalog_row_to_dict(row) -> dict[str, Any]:
         "image_status": row["image_status"],
         "embedding_status": row["embedding_status"],
         "attributes": facts.attributes,
+        "lookup_profile": read_profile(row),
         "image_url": f"/items/{row['item_id']}/image",
     }
 
@@ -840,8 +949,14 @@ def health() -> dict[str, Any]:
 @app.get("/metrics", response_class=PlainTextResponse)
 def prometheus_metrics() -> PlainTextResponse:
     """Expose process-local, low-cardinality metrics for Prometheus scraping."""
+    queue_metrics = ""
+    try:
+        with database_session(settings.database_dsn) as c:
+            queue_metrics = recovery.metrics(c)
+    except Exception:
+        logger.warning("recovery_metrics_unavailable")
     return PlainTextResponse(
-        observability.render_prometheus(),
+        observability.render_prometheus()+"\n"+queue_metrics,
         media_type="text/plain; version=0.0.4; charset=utf-8",
     )
 
@@ -964,7 +1079,10 @@ def _fold_behavior_event(
         features=features,
     )
     evidence = behavior_evidence_from_event(connection, event)
-    apply_evidence(connection, user_id, evidence)
+    apply_evidence(
+        connection, user_id, evidence, observed_at=event["created_at"],
+        origin_id=f"event:{event['event_id']}",
+    )
     return event
 
 
@@ -1002,23 +1120,27 @@ def list_user_memories(
     lifecycle: str | None = Query(default=None, max_length=32),
 ) -> dict[str, Any]:
     with database_session(settings.database_dsn) as connection:
-        preferences = list_preferences(connection, user_id, lifecycle=lifecycle)
+        preferences = list_preferences(connection, user_id, lifecycle=lifecycle, limit=None)
     return {"user_id": user_id, "count": len(preferences), "memories": preferences}
 
 
 @app.post("/preferences/{user_id}/memories", status_code=201)
 def create_user_memory(user_id: str, request: MemoryCreate) -> dict[str, Any]:
-    """Create an explicit preference: strong evidence promoted to long-term."""
+    """Record a user-confirmed wardrobe preference."""
     try:
+        validate_manual_preference(
+            request.dimension.strip().lower(), request.attribute.strip().lower(),
+            request.value.strip().lower(),
+        )
         with database_session(settings.database_dsn) as connection:
             event = _fold_behavior_event(
                 connection,
                 user_id,
                 "explicit_preference",
                 features={
-                    "dimension": request.dimension,
-                    "attribute": request.attribute,
-                    "value": request.value,
+                    "dimension": request.dimension.strip().lower(),
+                    "attribute": request.attribute.strip().lower(),
+                    "value": request.value.strip().lower(),
                     "polarity": request.polarity,
                     "strength": request.strength,
                 },
@@ -1026,10 +1148,13 @@ def create_user_memory(user_id: str, request: MemoryCreate) -> dict[str, Any]:
             preference = get_preference_by_key(
                 connection,
                 user_id,
-                request.dimension.lower(),
-                request.attribute.lower(),
-                request.value.lower(),
+                request.dimension.strip().lower(),
+                request.attribute.strip().lower(),
+                request.value.strip().lower(),
+                scope={"type": "global"},
             )
+            if preference is None:
+                raise ValueError("无法保存该偏好")
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return {"event_id": event["event_id"], "preference": preference}
@@ -1041,39 +1166,36 @@ def update_user_memory(
     preference_id: int,
     request: MemoryUpdate,
 ) -> dict[str, Any]:
-    """Directly edit one preference row (the model is the current hypothesis)."""
+    """Record explicit corrections so that consolidation cannot undo an edit."""
     try:
         with database_session(settings.database_dsn) as connection:
+            lock_user(connection, user_id)
             preference = get_preference(connection, user_id, preference_id)
-            if preference is None:
+            if not preference or not preference["active"]:
                 raise HTTPException(status_code=404, detail="Memory not found")
-            dimension = (request.dimension or preference["dimension"]).lower()
-            attribute = (request.attribute or preference["attribute"]).lower()
-            value = (request.value or preference["value"]).lower()
-            updated = upsert_preference(
-                connection,
-                user_id,
-                dimension=dimension,
-                attribute=attribute,
-                value=value,
-                polarity=request.polarity or preference["polarity"],
-                lifecycle=request.lifecycle or preference["lifecycle"],
-                scope=preference.get("scope"),
-                confidence=preference.get("confidence", 0),
-                support_score=preference.get("support_score", 0),
-                contradiction_score=preference.get("contradiction_score", 0),
-                support_count=preference.get("support_count", 0),
-                contradiction_count=preference.get("contradiction_count", 0),
-                source_summary=preference.get("source_summary"),
-                decay_policy=preference.get("decay_policy", "normal"),
-                last_observed_at=preference.get("last_observed_at"),
-                expires_at=preference.get("expires_at", ""),
+            dimension = (request.dimension or preference["dimension"]).strip().lower()
+            attribute = (request.attribute or preference["attribute"]).strip().lower()
+            value = (request.value or preference["value"]).strip().lower()
+            if attribute == "item":
+                from styleforge.services.memory_evidence import validate_item_references
+                validate_item_references(connection, user_id, [value])
+                if dimension != "garment":
+                    raise ValueError("无效的衣物偏好")
+            else:
+                validate_manual_preference(dimension, attribute, value)
+            scope = preference["scope"]
+            apply_evidence(connection, user_id, [{
+                "dimension": dimension, "attribute": attribute, "value": value,
+                "polarity": request.polarity or preference["polarity"], "scope": scope,
+                "strength": 1.0, "source": "explicit_correction",
+                "lifecycle_override": request.lifecycle or "",
+            }], origin_id=f"correction:{uuid.uuid4()}")
+            updated = get_preference_by_key(
+                connection, user_id, dimension, attribute, value, scope=scope,
             )
-            if (dimension, attribute, value) != (
-                preference["dimension"],
-                preference["attribute"],
-                preference["value"],
-            ):
+            if updated is None:
+                raise ValueError("无法保存该偏好")
+            if updated["preference_id"] != preference_id:
                 soft_forget(connection, user_id, preference_id)
     except HTTPException:
         raise
@@ -1098,14 +1220,32 @@ def record_user_event(user_id: str, request: BehaviorEventCreate) -> dict[str, A
     existing endpoints' instrumentation both go through this path.
     """
     try:
+        features, context = dict(request.features), dict(request.context)
+        fields = {"occasions", "seasons", "formality", "conditions"}
+        if fields.intersection(context):
+            clean = validate_event_scope({k: context[k] for k in fields if k in context})
+            context.update({k: clean[k] for k in fields if k in context})
+        if request.event_type == "explicit_preference":
+            features = {
+                key: features[key] for key in (
+                    "dimension", "attribute", "value", "polarity", "strength", "scope"
+                ) if key in features
+            }
+            dimension = str(features.get("dimension") or "shopping").strip().lower()
+            attribute = str(features.get("attribute") or "").strip().lower()
+            value = str(features.get("value") or "").strip().lower()
+            validate_manual_preference(dimension, attribute, value)
+            features.update(dimension=dimension, attribute=attribute, value=value)
+            features["scope"] = validate_event_scope(features.get("scope", {}))
+            context = {}
         with database_session(settings.database_dsn) as connection:
             return _fold_behavior_event(
                 connection,
                 user_id,
                 request.event_type,
                 item_id=request.item_id,
-                context=request.context,
-                features=request.features,
+                context=context,
+                features=features,
             )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
@@ -1218,8 +1358,8 @@ def route_task(request: TaskRoutingRequest) -> dict[str, Any]:
         raise StyleForgeError(
             code=ErrorCode.LLM_UNAVAILABLE,
             status_code=503,
-            message=str(error),
-            retryable=True,
+            message="模型服务不可用",
+            retryable=classify(error).retryable,
         ) from error
     except (LlmInvalidJson, LlmSchemaViolation, ValueError) as error:
         raise StyleForgeError(
@@ -1239,16 +1379,14 @@ def _resolve_session_turn(request: TaskExecutionInput) -> dict[str, Any] | None:
     if not request.session_id:
         return None
     with database_session(settings.database_dsn) as connection:
-        session = get_chat_session(connection, request.user_id, request.session_id)
-        if session is None:
+        revision = lock_session_revision(connection, request.user_id, request.session_id)
+        if revision is None:
             raise HTTPException(status_code=404, detail="Chat session not found")
-        context = get_session_outfit_context(
-            connection,
-            request.user_id,
-            request.session_id,
-            redis=_redis_client,
-            redis_ttl=settings.redis_ttl,
-        )
+        cached = get_session_outfit_cache(_redis_client, request.session_id)
+        if isinstance(cached, dict) and cached.get("_context_revision") == revision:
+            context = {k: v for k, v in cached.items() if k != "_context_revision"}
+        else:
+            context = get_session_outfit_context(connection, request.user_id, request.session_id)
         append_message(
             connection,
             session_id=request.session_id,
@@ -1256,22 +1394,20 @@ def _resolve_session_turn(request: TaskExecutionInput) -> dict[str, Any] | None:
             role="user",
             content=request.request,
         )
+        context = _merged_thread_views(request, context)
+        set_chat_session_context(connection, request.user_id, request.session_id, context)
+    set_session_outfit_cache(
+        _redis_client, request.session_id, {**context, "_context_revision": revision + 1},
+        settings.redis_ttl,
+    )
     return context
 
 
-def _update_thread_views(
+def _merged_thread_views(
     request: TaskExecutionInput,
     session_context: dict[str, Any],
 ) -> dict[str, Any]:
-    """Merge this turn into the thread-scoped preference / grounding views.
-
-    Called right after the user message is persisted (frozen 缺口 5), so the
-    update is independent of whether execution succeeds — a NEED_USER or failed
-    turn still keeps "这次不要红色" style constraints for the next request. The
-    merged view is written back to the Redis session cache so a follow-up turn
-    reads it through ``get_session_outfit_context`` (Redis miss → empty view,
-    never a crash).
-    """
+    """Preserve transient constraints even if the turn fails after admission."""
     updated = {
         **session_context,
         "thread_preferences": update_thread_preferences(
@@ -1287,65 +1423,104 @@ def _update_thread_views(
         # regeneration leaves the previous look addressable by later edits.
         updated = reset_outfit_bindings(updated) or {}
         updated[OUTFIT_BINDINGS_RESET_KEY] = True
-    if request.session_id:
-        with database_session(settings.database_dsn) as connection:
-            set_chat_session_context(
-                connection,
-                request.user_id,
-                request.session_id,
-                updated,
-            )
-        set_session_outfit_cache(
-            _redis_client, request.session_id, updated, settings.redis_ttl
-        )
     return updated
 
 
-def _append_chat_success(
-    request: TaskExecutionInput,
-    payload: dict[str, Any],
-) -> str:
-    """Persist the assistant turn with a trimmed, re-renderable result snapshot."""
+def _update_thread_views(request, session_context):
+    updated = _merged_thread_views(request, session_context)
+    if request.session_id:
+        with database_session(settings.database_dsn) as connection:
+            revision = lock_session_revision(connection, request.user_id, request.session_id)
+            set_chat_session_context(connection, request.user_id, request.session_id, updated)
+        if revision is not None:
+            set_session_outfit_cache(
+                _redis_client, request.session_id, {**updated, "_context_revision": revision + 1},
+                settings.redis_ttl,
+            )
+    return updated
+
+
+def _append_chat_success(request: TaskExecutionInput, payload: dict[str, Any]) -> str:
     if not request.session_id:
         return ""
     with database_session(settings.database_dsn) as connection:
-        produced_context = outfit_context_from_payload(payload)
-        durable = get_chat_session_context(
-            connection, request.user_id, request.session_id
-        )
-        if is_regenerate_outfit_request(request.request):
-            # Also cover direct callers that did not pass through
-            # _update_thread_views, and guard against a stale cache/DB view.
-            durable = reset_outfit_bindings(durable) or {}
-            durable[OUTFIT_BINDINGS_RESET_KEY] = True
-        outfit_context = (
-            {**durable, **produced_context}
-            if produced_context.get("current_item_ids")
-            else {**produced_context, **durable}
-        )
-        if produced_context.get("current_item_ids"):
-            # Only a newly delivered/looked-up outfit clears the reset marker;
-            # a successful non-outfit response must not revive older looks.
-            outfit_context.pop(OUTFIT_BINDINGS_RESET_KEY, None)
-        outfit_context = bind_task_session(
+        message_id, snapshot = _write_chat_success(connection, request, payload)
+    if snapshot is not None:
+        cache_session_outfit(_redis_client, request.session_id, snapshot, settings.redis_ttl)
+    return message_id
+
+
+def _write_chat_success(connection, request, payload):
+    """Return the cache snapshot for publication only after a successful commit."""
+    if not request.session_id:
+        return "", None
+    revision = lock_session_revision(connection, request.user_id, request.session_id)
+    if revision is None:
+        raise HTTPException(404, "Chat session not found")
+    if payload.get("task_type") in {"unknown", "general_chat", "out_of_scope", "wardrobe_lookup"}:
+        snapshot = None
+        if _merge_pending_field({}, payload):
+            state = get_chat_session_context(connection, request.user_id, request.session_id)
+            _merge_pending_field(state, payload)
+            set_chat_session_context(connection, request.user_id, request.session_id, state)
+            snapshot = {**state, "_context_revision": revision + 1}
+        return append_message(
+            connection, session_id=request.session_id, user_id=request.user_id,
+            role="assistant", content=assistant_summary(payload),
+            task_type=payload["task_type"], run_id=payload["run_id"],
+            result_json=trim_message_payload(payload),
+        ), snapshot
+    children = (payload.get("result") or {}).get("tasks", []) if payload.get("task_type") == "multi_task" else []
+    active = next((part for part in children if part["status"] == "needs_clarification"),
+                  children[-1] if children else payload)
+    produced_context = outfit_context_from_payload(payload)
+    durable = get_chat_session_context(
+        connection, request.user_id, request.session_id
+    )
+    if is_regenerate_outfit_request(request.request):
+        # Also cover direct callers that did not pass through
+        # _update_thread_views, and guard against a stale cache/DB view.
+        durable = reset_outfit_bindings(durable) or {}
+        durable[OUTFIT_BINDINGS_RESET_KEY] = True
+    outfit_context = (
+        {**durable, **produced_context}
+        if produced_context.get("current_item_ids")
+        else {**produced_context, **durable}
+    )
+    if produced_context.get("current_item_ids"):
+        # Only a newly delivered/looked-up outfit clears the reset marker;
+        # a successful non-outfit response must not revive older looks.
+        outfit_context.pop(OUTFIT_BINDINGS_RESET_KEY, None)
+    outfit_context = bind_task_session(
+        outfit_context,
+        reduce_task_session(
             outfit_context,
-            reduce_task_session(
-                outfit_context,
-                payload,
-                request=request.request,
-                fallback_max_results=request.max_results,
-                selected_item_id=request.item_id or request.selected_item_id,
-                candidate_input=(
-                    request.candidate_item.model_dump(mode="json") if request.candidate_item else None
-                ),
+            active,
+            request=active.get("request") or request.request,
+            fallback_max_results=request.max_results,
+            selected_item_id=request.item_id or request.selected_item_id,
+            candidate_input=(
+                request.candidate_item.model_dump(mode="json") if request.candidate_item else None
             ),
-        )
-        if settings.state_aware_context:
-            srcc_store = PostgresSRCCStore(settings.database_dsn)
-            task_type = str(payload.get("task_type") or "")
-            for delivered in delivered_outfits_from_payload(payload):
-                try:
+        ),
+    )
+    if revision == 0 and not durable:
+        # A pre-migration session may have thread views only in its old cache.
+        legacy = get_session_outfit_cache(_redis_client, request.session_id)
+        if isinstance(legacy, dict) and "_context_revision" not in legacy:
+            for field in ("thread_preferences", "thread_grounding"):
+                if field in legacy:
+                    outfit_context[field] = legacy[field]
+    _merge_pending_field(outfit_context, payload)
+    if settings.state_aware_context:
+        srcc_store = PostgresSRCCStore(settings.database_dsn)
+        for source, delivered in ((part, look) for part in children or [payload]
+                                  for look in delivered_outfits_from_payload(part)):
+            task_type = str(source.get("task_type") or "")
+            try:
+                with connection.transaction():
                     srcc_store.record_outfit_version(
+                        transaction_connection=connection,
                         user_id=request.user_id,
                         session_id=request.session_id,
                         outfit_id=str(delivered["outfit_id"]),
@@ -1354,88 +1529,63 @@ def _append_chat_success(
                         request=request.request,
                         source_run_id=str(payload.get("run_id") or ""),
                     )
-                except Exception as error:
-                    # Version history is recoverable auxiliary state.  A
-                    # history-store outage must not turn an already produced
-                    # user response into an API failure or double-delivery.
-                    logger.warning(
-                        "srcc.outfit_version_record_failed error_type=%s",
-                        type(error).__name__,
-                    )
-        message_id = append_message(
-            connection,
-            session_id=request.session_id,
-            user_id=request.user_id,
-            role="assistant",
-            content=assistant_summary(payload),
-            task_type=str(payload.get("task_type", "")),
-            run_id=str(payload.get("run_id", "")),
-            result_json={
-                **trim_message_payload(payload),
-                "outfit_context": outfit_context,
-            },
-        )
-    # H3a-2: never drop the thread-scoped views written before execution when
-    # warming the outfit cache — a plain overwrite would lose the turn's
-    # constraints for the next request.
-    cached = get_session_outfit_cache(_redis_client, request.session_id)
-    if isinstance(cached, dict):
-        for key in ("thread_preferences", "thread_grounding"):
-            if key in cached:
-                outfit_context[key] = cached[key]
-    with database_session(settings.database_dsn) as connection:
-        set_chat_session_context(
-            connection,
-            request.user_id,
-            request.session_id,
-            outfit_context,
-        )
-    cache_session_outfit(_redis_client, request.session_id, outfit_context, settings.redis_ttl)
-    return message_id
+            except Exception as error:
+                # Version history is recoverable auxiliary state.  A
+                # history-store outage must not turn an already produced
+                # user response into an API failure or double-delivery.
+                logger.warning(
+                    "srcc.outfit_version_record_failed error_type=%s",
+                    type(error).__name__,
+                )
+    message_id = append_message(
+        connection,
+        session_id=request.session_id,
+        user_id=request.user_id,
+        role="assistant",
+        content=assistant_summary(payload),
+        task_type=str(payload.get("task_type", "")),
+        run_id=str(payload.get("run_id", "")),
+        result_json={
+            **trim_message_payload(payload),
+            "outfit_context": outfit_context,
+        },
+    )
+    set_chat_session_context(connection, request.user_id, request.session_id, outfit_context)
+    return message_id, {**outfit_context, "_context_revision": revision + 1}
 
 
-def _persist_clarification_pending_field(
-    request: TaskExecutionInput,
-    payload: dict[str, Any],
-) -> None:
-    """NEED_USER path: persist the clarification's pending_field (H3a-3).
-
-    The Main Graph's clarification_node writes ``pending_field`` into the
-    outcome's thread_context. The next turn's bare reply ("上海") is
-    deterministically read as that field's answer only if the field survives
-    into the Redis session cache — closing Question → Answer → Grounding
-    continuity.
-    """
-    if not request.session_id:
-        return
+def _merge_pending_field(context: dict, payload: dict) -> bool:
     outcome = payload.get("agentic_outcome")
     if isinstance(outcome, list):
-        outcome = outcome[0] if outcome else None
-    if not isinstance(outcome, dict) or str(outcome.get("status")) != "needs_clarification":
-        return
-    thread = outcome.get("thread_context")
-    if not isinstance(thread, dict):
-        return
-    grounding = thread.get("thread_grounding")
-    if not isinstance(grounding, dict) or not grounding.get("pending_field"):
-        return
-    cached = get_session_outfit_cache(_redis_client, request.session_id)
-    if not isinstance(cached, dict):
-        with database_session(settings.database_dsn) as connection:
-            cached = get_chat_session_context(
-                connection, request.user_id, request.session_id
-            )
-    current_grounding = dict(cached.get("thread_grounding") or {})
-    current_grounding["pending_field"] = grounding["pending_field"]
-    cached["thread_grounding"] = current_grounding
-    with database_session(settings.database_dsn) as connection:
-        set_chat_session_context(
-            connection,
-            request.user_id,
-            request.session_id,
-            cached,
+        outcome = next(
+            (part for part in outcome if isinstance(part, dict)
+             and part.get("status") == "needs_clarification"), None
         )
-    set_session_outfit_cache(_redis_client, request.session_id, cached, settings.redis_ttl)
+    if not isinstance(outcome, dict) or outcome.get("status") != "needs_clarification":
+        return False
+    thread = outcome.get("thread_context")
+    grounding = thread.get("thread_grounding") if isinstance(thread, dict) else None
+    if not isinstance(grounding, dict) or not grounding.get("pending_field"):
+        return False
+    context["thread_grounding"] = {
+        **(context.get("thread_grounding") or {}), "pending_field": grounding["pending_field"]
+    }
+    return True
+
+
+def _persist_clarification_pending_field(request: TaskExecutionInput, payload: dict) -> None:
+    """Handle a standalone clarification outside a full task delivery."""
+    if not request.session_id or not _merge_pending_field({}, payload):
+        return
+    with database_session(settings.database_dsn) as connection:
+        revision = lock_session_revision(connection, request.user_id, request.session_id)
+        context = get_chat_session_context(connection, request.user_id, request.session_id)
+        if revision is None:
+            return
+        _merge_pending_field(context, payload)
+        set_chat_session_context(connection, request.user_id, request.session_id, context)
+        context = {**context, "_context_revision": revision + 1}
+    set_session_outfit_cache(_redis_client, request.session_id, context, settings.redis_ttl)
 
 
 def _append_chat_failure(request: TaskExecutionInput, detail: str) -> None:
@@ -1479,20 +1629,36 @@ _TASK_TYPE_EVENTS = {
 }
 
 
-def _record_task_event(request: TaskExecutionInput, payload: dict[str, Any]) -> None:
-    """Record a raw event for the task type just executed (best-effort)."""
-    task_type = str(payload.get("task_type") or "")
-    event_type = _TASK_TYPE_EVENTS.get(task_type.lower())
-    if not event_type:
-        return
-    _try_behavior_event(
-        user_id=request.user_id,
-        event_type=event_type,
-        context={
-            "request": request.request,
-            "outfit_id": payload.get("outfit_id") or "",
-        },
+def _record_task_event(connection, request: TaskExecutionInput, payload: dict[str, Any]) -> None:
+    event_type = _TASK_TYPE_EVENTS.get(str(payload.get("task_type") or "").lower())
+    if event_type:
+        _fold_behavior_event(
+            connection, user_id=request.user_id, event_type=event_type,
+            context={"run_id": payload.get("run_id"), "outfit_id": payload.get("outfit_id") or ""},
+        )
+
+
+@app.post("/tasks/execute/stream")
+async def execute_task_stream(
+    request: TaskExecutionInput, native_stream: bool = False,
+) -> StreamingResponse:
+    _check_body_owner(request.user_id)
+    if not request.idempotency_key.strip():
+        raise HTTPException(status_code=422, detail="流式任务需要幂等键")
+    return StreamingResponse(
+        stream_task(execute_task, request, _public_stream_provider(native_stream)),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
     )
+
+
+def _public_stream_provider(requested: bool):
+    policy = os.getenv("STYLEFORGE_NATIVE_ANSWER_STREAM")
+    if policy == "1" or (policy is None and requested):
+        client = llm_client_from_settings(settings)
+        if client:
+            return client.stream_approved
+    return None
 
 
 @app.post("/tasks/execute")
@@ -1551,15 +1717,114 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
                     "status": existing["status"],
                 },
             )
-    session_context = _resolve_session_turn(request)
-    # H3a-2: update thread-scoped views the moment the user message is accepted
-    # (缺口 5) — a NEED_USER / failed turn must never drop "这次不要红色".
-    if session_context is not None:
-        session_context = _update_thread_views(request, session_context)
+    with database_session(settings.database_dsn) as connection:
+        ticket = recovery.begin(connection, request)
+    return _run_tracked(request, ticket)
+
+
+@app.get("/recovery/{user_id}")
+def recovery_queue(user_id: str):
+    _check_body_owner(user_id)
+    with database_session(settings.database_dsn) as c:
+        return recovery.listing(c, user_id)
+
+
+@app.post("/recovery/{user_id}/{job_id}/{action}")
+def recover_task(user_id: str, job_id: str, action: str):
+    _check_body_owner(user_id)
+    with database_session(settings.database_dsn) as c:
+        if action != "retry":
+            recovery.manage(c,user_id,job_id,action)
+            return {"ok":True}
+        ticket, request, saved = recovery.claim(c,user_id,job_id)
+        principal=current.get(None)
+        if principal and principal.owner:
+            for item_id in {*request.current_item_ids, request.item_id, request.selected_item_id} - {""}:
+                _check_item_owner(c,item_id,principal.owner)
+    return _run_tracked(request,ticket,saved)
+
+
+def _run_tracked(request,ticket,saved=None):
+    token=recovery.current_ticket.set(ticket)
     try:
-        payload = get_multi_task_workflow().execute(
-            request, session_context=session_context
-        )
+        try:
+            payload=_execute_turn(request,saved)
+        except Exception as error:
+            fault=classify(error.__cause__ or error)
+            try:
+                with database_session(settings.database_dsn) as connection:
+                    recovery.settle(connection,ticket,fault.kind,fault.retryable)
+            except Exception:
+                logger.error("recovery_update_failed job_id=%s",ticket.job_id)
+            raise
+        return payload
+    finally:
+        recovery.current_ticket.reset(token)
+
+
+def _execute_turn(request: TaskExecutionInput, recovery_state=None):
+    progress("route")
+    session_context = _resolve_session_turn(request)
+    try:
+        recent = []
+        history = []
+        if request.session_id:
+            with database_session(settings.database_dsn) as connection:
+                rows = connection.execute(
+                    """SELECT role, left(content, 600) AS content FROM chat_messages
+                       WHERE user_id = %s AND session_id = %s
+                       ORDER BY created_at DESC, message_seq DESC LIMIT 77""",
+                    (request.user_id, request.session_id),
+                ).fetchall()
+                recent = [dict(row) for row in reversed(rows)]
+                if recent and recent[-1] == {"role": "user", "content": request.request[:600]}:
+                    recent.pop()
+
+                history = recent[:-12]
+                recent = recent[-12:]
+
+        def search_older_messages(term):
+            with database_session(settings.database_dsn) as connection:
+                matches = connection.execute(
+                    """SELECT role, left(content, 600) AS content FROM (
+                           SELECT role, content, message_seq FROM chat_messages
+                           WHERE user_id = %s AND session_id = %s
+                           ORDER BY message_seq DESC OFFSET 13
+                       ) AS older WHERE strpos(lower(content), lower(%s)) > 0
+                       ORDER BY message_seq DESC LIMIT 5""",
+                    (request.user_id, request.session_id, term),
+                ).fetchall()
+                return [dict(row) for row in reversed(matches)]
+
+        conversation = {"recent": recent} if recent else {}
+        if history:
+            from styleforge.orchestration.history import recall
+            conversation.update(recall(history, request.request, _ensure_knowledge_chroma()))
+        saved = (session_context or {}).get("master_pending")
+        continuing = saved and not request.requested_task_type and (
+            request.request.strip().startswith(("继续", "重试", "接着"))
+            or (saved.get("question") and (request.selected_item_id or request.item_id)))
+        lookup_token = history_lookup.set(search_older_messages if len(recent) >= 12 else None)
+        resume_token = resume_state.set(recovery_state or (saved if continuing else None))
+        token = turn_context.set(conversation or None)
+        try:
+            payload = get_multi_task_workflow().execute(
+                request, session_context=session_context
+            )
+        finally:
+            turn_context.reset(token)
+            history_lookup.reset(lookup_token)
+            resume_state.reset(resume_token)
+    except (AgentTimeout, OpenCircuit, TurnExhausted) as error:
+        fault=classify(error)
+        message="任务暂时不可用，请稍后重试" if fault.retryable else "当前任务预算已用尽"
+        _append_chat_failure(request,message)
+        raise StyleForgeError(
+            code=ErrorCode.AGENT_BUDGET_EXHAUSTED if not fault.retryable else
+                 ErrorCode.DEPENDENCY_UNAVAILABLE if isinstance(error,OpenCircuit) else ErrorCode.UPSTREAM_TIMEOUT,
+            status_code=504 if isinstance(error,AgentTimeout) else 503,
+            message=message,retryable=fault.retryable,details={"fault":fault.kind},
+        ) from error
     except LlmUnavailable as error:
         message = "Agent workflow execution unavailable"
         _append_chat_failure(request, message)
@@ -1567,7 +1832,7 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
             code=ErrorCode.LLM_UNAVAILABLE,
             status_code=503,
             message=message,
-            retryable=True,
+            retryable=classify(error).retryable,
         ) from error
     except (LlmInvalidJson, LlmSchemaViolation) as error:
         message = "Agent workflow execution returned invalid output"
@@ -1602,20 +1867,31 @@ def execute_task(request: TaskExecutionInput) -> dict[str, Any]:
             message=message,
         ) from error
     payload = redact_response(jsonable_encoder(payload))
-    message_id = _append_chat_success(request, payload)
-    # H3a-3: a NEED_USER turn must carry its pending_field into the session
-    # cache so the next bare reply is read as that field's answer.
-    _persist_clarification_pending_field(request, payload)
-    _record_task_event(request, payload)
-    payload["session_id"] = request.session_id
-    payload["message_id"] = message_id
+    progress("save")
+    return _commit_delivery(request, payload)
+
+
+def _commit_delivery(request, payload):
+    """Commit delivery and recovery state together, outside any model call."""
+    ticket = recovery.current_ticket.get()
     with database_session(settings.database_dsn) as connection:
+        message_id, snapshot = _write_chat_success(connection, request, payload)
+        response = {**payload, "session_id": request.session_id, "message_id": message_id}
+        _record_task_event(connection, request, payload)
         save_task_response(
-            connection,
-            run_id=str(payload.get("run_id") or ""),
-            response=jsonable_encoder(payload),
+            connection, run_id=str(payload.get("run_id") or ""), response=jsonable_encoder(response),
         )
-    return payload
+        if ticket:
+            result = payload.get("result") or {}
+            if result.get("degraded") and result.get("tasks"):
+                failed = [p for p in result["tasks"] if p.get("status") == "failed"]
+                retryable = bool(failed) and all(p.get("can_retry") for p in failed)
+                recovery.settle(connection, ticket, "partial", retryable)
+            else:
+                recovery.settle(connection, ticket)
+    if snapshot is not None:
+        cache_session_outfit(_redis_client, request.session_id, snapshot, settings.redis_ttl)
+    return response
 
 
 @app.post("/outfits/save", status_code=201)
@@ -1683,7 +1959,7 @@ def read_task_run(user_id: str, run_id: str) -> dict[str, Any]:
 
 
 @app.get("/task-requests/{user_id}/{idempotency_key}")
-def read_task_request(user_id: str, idempotency_key: str) -> dict[str, Any]:
+def read_task_request(user_id: str, idempotency_key: str, public_only: bool = False) -> dict[str, Any]:
     """Resolve a timed-out client request without submitting it again."""
     with database_session(settings.database_dsn) as connection:
         payload = find_task_run_by_idempotency(
@@ -1693,7 +1969,7 @@ def read_task_request(user_id: str, idempotency_key: str) -> dict[str, Any]:
         )
     if payload is None:
         raise HTTPException(status_code=404, detail="Task request not found")
-    return redact_response(payload)
+    return redact_response(public_recovery(payload) if public_only else payload)
 
 
 @app.get("/wardrobes/{user_id}")
@@ -1896,6 +2172,7 @@ def upload_personal_item_image(
     payload = _decode_base64(request.content_base64, maximum_bytes=20 * 1024 * 1024)
     try:
         return bind_personal_image(
+            vision_client=vision_client_from_settings(settings),
             database_path=settings.database_dsn,
             artifact_root=settings.artifact_root,
             user_id=user_id,
@@ -1907,7 +2184,7 @@ def upload_personal_item_image(
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except OSError as error:
-        raise HTTPException(status_code=422, detail=f"Invalid image: {error}") from error
+        raise HTTPException(status_code=422, detail="无法读取图片，请检查格式和文件内容") from error
 
 
 @app.post("/wardrobes/{user_id}/items/photo", status_code=201)
@@ -1918,6 +2195,7 @@ def create_wardrobe_photo_item(
     payload = _decode_base64(request.content_base64, maximum_bytes=20 * 1024 * 1024)
     try:
         return create_photo_item(
+            vision_client=vision_client_from_settings(settings),
             database_path=settings.database_dsn,
             artifact_root=settings.artifact_root,
             user_id=user_id,
@@ -1934,6 +2212,8 @@ def create_wardrobe_photo_item(
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        raise HTTPException(status_code=422, detail="无法读取图片，请检查格式和文件内容") from error
 
 
 @app.post("/wardrobes/{user_id}/items/analyze")
@@ -1953,7 +2233,7 @@ def analyze_wardrobe_photo(
     except VisionInvalidJson as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
     except OSError as error:
-        raise HTTPException(status_code=422, detail=f"Invalid image: {error}") from error
+        raise HTTPException(status_code=422, detail="无法读取图片，请检查格式和文件内容") from error
     attributes = parse_attributes(raw)
     item_type, subtype = map_ai_type_to_item_fields(
         attributes.type, attributes.subtype

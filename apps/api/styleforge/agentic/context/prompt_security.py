@@ -176,6 +176,7 @@ def redact_response(value: Any) -> Any:
                 "password", "api_key", "authorization", "access_token", "refresh_token", "secret"
             } else redact_response(item)
             for key, item in value.items()
+            if key not in {"memory_profile", "raw_preferences"}
         }
     return value
 
