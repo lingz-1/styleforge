@@ -414,6 +414,28 @@ class PostgresExternalWriteApprovalGate:
     def reject(self, approval_id: str, *, approver: str) -> ExternalWriteApproval:
         return self._decide(approval_id, approver=approver, status="rejected")
 
+    def record_grant_denial(
+        self, approval_id: str, *, run_id: str, tool_name: str, arguments: Mapping[str, Any],
+    ) -> None:
+        def operation(connection: Any) -> None:
+            row = connection.execute(
+                f"SELECT * FROM {_APPROVALS} WHERE approval_id = %s AND subject = %s",
+                (approval_id, approval_subject()),
+            ).fetchone()
+            if row is not None:
+                self._audit_row(
+                    connection, row, "write_approval_binding_denied", reason="missing_tool_grant",
+                )
+                return
+            self._audit(
+                connection, event_type="write_approval_binding_denied", approval_id=None,
+                denied_reference=denial_reference(approval_id), run_id=run_id, tool_name=tool_name,
+                arguments_digest=self._digest(run_id, tool_name, canonical_write_arguments(arguments)),
+                status=None, reason="unknown_or_unowned",
+            )
+
+        self._run(operation)
+
     def consume(
         self,
         approval_id: str,

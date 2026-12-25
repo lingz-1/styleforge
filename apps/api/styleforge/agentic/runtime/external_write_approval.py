@@ -343,6 +343,23 @@ class ExternalWriteApprovalGate:
     def reject(self, approval_id: str, *, approver: str) -> ExternalWriteApproval:
         return self._decide(approval_id, approver=approver, status="rejected")
 
+    def record_grant_denial(
+        self, approval_id: str, *, run_id: str, tool_name: str, arguments: Mapping[str, Any],
+    ) -> None:
+        with self._lock:
+            record = self._records.get(approval_id)
+            if record is not None and record.subject == approval_subject():
+                self._audit("write_approval_binding_denied", record, reason="missing_tool_grant")
+                return
+            self._emit({
+                "event": "write_approval_binding_denied",
+                "approval_id": denial_reference(approval_id),
+                "actor": audit_actor(), "subject": approval_subject(),
+                "run_id": run_id, "tool": tool_name, "status": "denied",
+                "reason": "unknown_or_unowned", "timestamp": self._clock(),
+                "arguments_digest": self._digest(run_id, tool_name, canonical_write_arguments(arguments)),
+            })
+
     def consume(
         self,
         approval_id: str,

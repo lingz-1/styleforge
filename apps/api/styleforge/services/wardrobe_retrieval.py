@@ -9,6 +9,7 @@ from threading import Lock
 from time import perf_counter
 from typing import Any, Callable, Literal, Sequence
 
+from styleforge.services.query_batch import QueryBatch
 from styleforge.core.categories import infer_slot
 from styleforge.core.slots import base_slot
 from styleforge.integrations.embeddings.text_embedder import TextEmbedder
@@ -294,6 +295,7 @@ class WardrobeHybridRetriever:
         self._load_error = ""
         self._load_lock = Lock()
         self._inference_lock = Lock()
+        self._query_batch = QueryBatch(2)
         self._visual_color_vectors: Any | None = None
 
     @property
@@ -420,16 +422,18 @@ class WardrobeHybridRetriever:
                 {}, len(targets), min_margin, tuple(filter(None, [self._load_error]))
             )
         try:
-            with self._inference_lock:
-                if self._visual_color_vectors is None:
-                    self._visual_color_vectors = self._encode_many(
-                        embedder,
-                        [
-                            f"a photo of a {color} fashion item"
-                            for color in _VISUAL_COLOR_LABELS
-                        ],
-                    )
-                query_vectors = self._visual_color_vectors
+            query_vectors = self._visual_color_vectors
+            if query_vectors is None:
+                with self._inference_lock:
+                    if self._visual_color_vectors is None:
+                        self._visual_color_vectors = self._encode_many(
+                            embedder,
+                            [
+                                f"a photo of a {color} fashion item"
+                                for color in _VISUAL_COLOR_LABELS
+                            ],
+                        )
+                    query_vectors = self._visual_color_vectors
         except Exception as error:
             return VisualColorInferenceOutcome(
                 {}, len(targets), min_margin, (type(error).__name__,)
@@ -484,6 +488,15 @@ class WardrobeHybridRetriever:
             errors=tuple(sorted(set(filter(None, [self._load_error, *errors])))),
         )
 
+    def search_facets(self, query, probes, pool, *, connection):
+        """Rank the base query and each independent condition in one forward pass."""
+        queries = list(dict.fromkeys([query, *probes]))
+        outcomes = self.search_many(
+            queries, [pool] * len(queries), connection=connection, limit=len(pool),
+        )
+        by_query = dict(zip(queries, outcomes, strict=True))
+        return by_query[query], [by_query[q] for q in probes]
+
     def search_many(
         self,
         queries: Sequence[str],
@@ -532,17 +545,18 @@ class WardrobeHybridRetriever:
 
         errors: list[str] = []
         vectors: Any = []
+        encoding = {}
         embedder, catalog_store = self._ensure_runtime()
         encodable = [
             item for item in prepared if item["normalized"] and item["pool"]
         ]
         if embedder is not None and encodable:
             try:
-                with self._inference_lock:
-                    vectors = self._encode_many(
-                        embedder,
-                        [f"a fashion item {item['expanded']}" for item in encodable],
-                    )
+                vectors, encoding = self._query_batch.encode_group(
+                    [f"a fashion item {item['expanded']}" for item in encodable],
+                    lambda texts: self._encode_many(embedder, texts),
+                    self._inference_lock,
+                )
             except Exception as error:
                 errors.append(type(error).__name__)
                 vectors = []
@@ -562,6 +576,18 @@ class WardrobeHybridRetriever:
             except Exception as error:
                 errors.append(type(error).__name__)
 
+        # Share a single database read for facets with the same allow-list.
+        shared_scores = None
+        if (
+            len(prepared) > 1 and len(vector_by_index) == len(prepared)
+            and all(part["allowed_ids"] == prepared[0]["allowed_ids"] for part in prepared)
+            and isinstance(personal_store, PersonalEmbeddingStore)
+        ):
+            try:
+                shared_scores = personal_store.score_items_many(vectors, prepared[0]["allowed_ids"])
+            except Exception as error:
+                errors.append(type(error).__name__)
+
         outcomes: list[WardrobeRetrievalOutcome] = []
         for index, item in enumerate(prepared):
             allowed_ids = item["allowed_ids"]
@@ -576,9 +602,11 @@ class WardrobeHybridRetriever:
                     local_errors.append(type(error).__name__)
             if vector is not None and personal_store is not None:
                 try:
-                    for item_id, score in personal_store.score_items(
-                        vector, allowed_ids
-                    ).items():
+                    values = (
+                        ((uid, scores[index]) for uid, scores in shared_scores.items())
+                        if shared_scores is not None else personal_store.score_items(vector, allowed_ids).items()
+                    )
+                    for item_id, score in values:
                         if item_id in allowed:
                             semantic_raw[item_id] = max(
                                 semantic_raw.get(item_id, score), score
@@ -631,6 +659,7 @@ class WardrobeHybridRetriever:
                             set(filter(None, [self._load_error, *local_errors]))
                         ),
                         "batched": True,
+                        "encoding": encoding,
                     },
                 )
             )
@@ -697,12 +726,16 @@ class WardrobeHybridRetriever:
         }
 
         semantic_raw: dict[str, float] = {}
+        encoding = {}
         errors: list[str] = []
         embedder, catalog_store = self._ensure_runtime()
         if embedder is not None:
             try:
-                with self._inference_lock:
-                    vector = self._encode(embedder, f"a fashion item {expanded}")
+                vector, encoding = self._query_batch.encode(
+                    f"a fashion item {expanded}",
+                    lambda texts: self._encode_many(embedder, texts),
+                    self._inference_lock,
+                )
             except Exception as error:
                 errors.append(type(error).__name__)
                 vector = None
@@ -747,6 +780,7 @@ class WardrobeHybridRetriever:
 
         ranked = sorted(combined, key=lambda item_id: (-combined[item_id], item_id))
         diagnostics = {
+            "encoding": encoding,
             "pool_count": len(pool),
             "keyword_scored": len(keyword_norm),
             "semantic_scored": len(semantic_norm),

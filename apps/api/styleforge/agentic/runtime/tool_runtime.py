@@ -36,6 +36,7 @@ from styleforge.agentic.context.prompt_security import (
 )
 from styleforge.common.errors import ErrorCode
 from styleforge.common.observability import observability
+from styleforge.security.egress import authorized_read, has_tool_grant
 
 
 logger = logging.getLogger(__name__)
@@ -206,6 +207,14 @@ class ToolRuntime:
                     )
                 )
 
+            if not authorized_read(name, prepared.model_dump(mode="json")):
+                return observed(
+                    self._fail(
+                        name, STATUS_ERROR, "外部工具缺少用户或数据来源授权",
+                        error_code=ErrorCode.TOOL_NOT_AUTHORIZED,
+                    )
+                )
+
         # Hooks only receive arguments after schema and prompt-security checks;
         # rejected external payloads must not escape through telemetry hooks.
         self.hooks.trigger(PRE_TOOL_USE, {"tool": name, "arguments": prepared.model_dump()})
@@ -352,6 +361,18 @@ class ToolRuntime:
                 retryable=False,
             )
         try:
+            if not has_tool_grant(capability.name, f"run:{run_id}"):
+                # Deny before consuming a valid approval, including custom gates.
+                record = getattr(gate, "record_grant_denial", None)
+                if record is not None:
+                    record(
+                        str(approval_id), run_id=run_id, tool_name=capability.name,
+                        arguments=payload,
+                    )
+                return self._fail(
+                    capability.name, STATUS_ERROR, "缺少用户对本次写入的独立授权",
+                    error_code=ErrorCode.TOOL_NOT_AUTHORIZED,
+                )
             denial = gate.consume(
                 str(approval_id),
                 run_id=run_id,

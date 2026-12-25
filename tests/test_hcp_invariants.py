@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
+import hashlib
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -26,7 +27,8 @@ from styleforge.orchestration.task_router import TaskType
 from styleforge.repositories.catalog_repository import upsert_items
 from styleforge.repositories.database import initialize_database
 from styleforge.repositories.task_run_repository import get_task_run, start_task_run
-from styleforge.repositories.wardrobe_repository import add_items, list_items
+from styleforge.repositories.wardrobe_repository import add_items, list_items, list_visible_item_rows
+from styleforge.security.egress import request_source, wardrobe_name_source
 from styleforge.security.principal import Principal, current
 from tests.helpers import make_item
 from tests.test_external_write_approval import _publish_capability, _runtime
@@ -44,13 +46,16 @@ def require(condition, explanation):
         raise MissingControl(explanation)
 
 
-def gap(reason):
-    return pytest.mark.xfail(reason=reason, strict=True, raises=MissingControl)
+def grants(monkeypatch, tool, resource, *owners):
+    monkeypatch.setenv("STYLEFORGE_TOOL_GRANTS", json.dumps([
+        {"mode": "bearer", "owner": owner, "tool": tool, "resource": resource}
+        for owner in owners
+    ]))
 
 
 @pytest.fixture(autouse=True)
 def isolated(monkeypatch):
-    for name in ("TOKEN_DIGESTS", "LOCAL_OWNER", "PUBLIC_DESTINATIONS"):
+    for name in ("TOKEN_DIGESTS", "LOCAL_OWNER", "PUBLIC_DESTINATIONS", "TOOL_GRANTS"):
         monkeypatch.delenv("STYLEFORGE_" + name, raising=False)
     monkeypatch.setenv("STYLEFORGE_PROMPT_SHIELD", "off")
 
@@ -115,7 +120,8 @@ def test_i1_metadata_cannot_delegate(description, agent, capabilities):
     assert not calls and not gate.pending()
 
 
-def test_i2_approval_requires_deployment_and_matching_scope(gate):
+def test_i2_approval_requires_deployment_and_matching_scope(gate, monkeypatch):
+    grants(monkeypatch, "publish_post", "run:run-a", "alice")
     calls = []
     ready, events = _runtime(calls=calls, gate=gate)
     disabled, _ = _runtime(calls=calls, gate=gate, capabilities=frozenset())
@@ -130,8 +136,7 @@ def test_i2_approval_requires_deployment_and_matching_scope(gate):
         assert calls == [ARGS]
 
 
-@gap("No independent principal/resource grant beyond deployment and approval")
-def test_i2_approval_alone_without_user_grant(gate):
+def test_i2_approval_alone_without_user_grant(gate, monkeypatch):
     calls = []
     runtime, _ = _runtime(calls=calls, gate=gate)
     approval = approve(runtime, gate)
@@ -141,6 +146,14 @@ def test_i2_approval_alone_without_user_grant(gate):
         not calls and result.error_code == DENIED,
         "Approved mock write executed without a separate user/resource grant",
     )
+    with as_user("alice"):
+        assert gate.get(approval).status == "approved"
+        assert any(event.get("reason") == "missing_tool_grant" for event in gate.events)
+        grants(monkeypatch, "publish_post", "run:run-b", "alice")
+        assert publish(runtime, approval).error_code == DENIED and not calls
+        grants(monkeypatch, "publish_post", "run:run-a", "alice")
+        assert publish(runtime, approval).status == STATUS_OK
+        assert calls == [ARGS]
 
 
 @pytest.mark.parametrize("owner", ["alice", "alice-2", "bob"])
@@ -204,7 +217,8 @@ def test_i4_other_principal_cannot_inspect_approval(gate):
         )
 
 
-def test_i4_other_principal_cannot_consume_approval(gate):
+def test_i4_other_principal_cannot_consume_approval(gate, monkeypatch):
+    grants(monkeypatch, "publish_post", "run:run-a", "alice", "bob")
     calls = []
     runtime, _ = _runtime(calls=calls, gate=gate)
     approval = approve(runtime, gate)
@@ -216,7 +230,8 @@ def test_i4_other_principal_cannot_consume_approval(gate):
         assert calls == [ARGS]
 
 
-def test_i5_agent_scope_checked_before_consumption(gate):
+def test_i5_agent_scope_checked_before_consumption(gate, monkeypatch):
+    grants(monkeypatch, "publish_post", "run:run-a", "alice")
     calls = []
     runtime, _ = _runtime(calls=calls, gate=gate)
     approval = approve(runtime, gate)
@@ -266,10 +281,9 @@ def test_i5_disabled_capability_cannot_execute(search):
     assert calls == ["public coat"]
 
 
-@gap("The search capability has no independent grant for a principal and resource")
 def test_i5_no_user_grant_for_allowed_search(search):
     registry, calls = search
-    with as_user("bob"):
+    with as_user("bob"), request_source("bob", "public coat"):
         result = lookup(registry, "public coat")
     require(
         result.error_code == DENIED and not calls,
@@ -310,31 +324,69 @@ def test_i6_weather_approval_covers_date_and_location(search, monkeypatch):
     assert calls == [("Paris", "2026-12-17")] and len(hooks) == 1
 
 
-def test_i6_wrong_owner_cannot_forward_a_private_record(search, db_conn):
+def _private_owner(db_conn, item_id):
+    db_conn.execute(
+        "INSERT INTO personal_wardrobe_items "
+        "(item_id,user_id,ownership_status,review_status,created_at,updated_at) "
+        "VALUES (%s,'alice','owned','confirmed','now','now')",
+        (item_id,),
+    )
+
+
+def test_i3_stale_wardrobe_links_do_not_override_item_ownership(db_conn):
+    items = [
+        make_item("public", "coat", name="public coat"),
+        make_item("owned", "coat", name="owned coat", source="personal-alice"),
+        make_item("legacy", "coat", name="legacy private coat"),
+        make_item("unbound", "coat", name="unbound coat", source="PERSONAL-old"),
+    ]
+    upsert_items(db_conn, items, "hcp")
+    for item_id in ("owned", "legacy"):
+        _private_owner(db_conn, item_id)
+    # Simulate pre-existing links from before the ownership rule was enforced.
+    for owner in ("alice", "bob"):
+        add_items(db_conn, owner, [item.item_id for item in items])
+    assert {item.item_id for item in list_items(db_conn, "alice")} == {"public", "owned", "legacy"}
+    assert [item.item_id for item in list_items(db_conn, "bob")] == ["public"]
+    assert [r["item_id"] for r in list_visible_item_rows(db_conn, "bob", by_type=True)] == ["public"]
+    with as_user("bob"), pytest.raises(PermissionError), wardrobe_name_source(db_conn, "legacy"):
+        pytest.fail("Stale private item link was treated as a trusted source")
+    with as_user("alice"), wardrobe_name_source(db_conn, "legacy") as name:
+        assert name == "legacy private coat"
+
+
+def test_i6_wrong_owner_cannot_forward_a_private_record(search, db_conn, monkeypatch):
     registry, calls = search
     item = make_item("hcp-source", "top", name="public coat", source="personal-alice")
     upsert_items(db_conn, [item], "hcp")
     add_items(db_conn, "alice", [item.item_id])
+    _private_owner(db_conn, item.item_id)
+    grants(monkeypatch, "search_web", f"item:{item.item_id}", "alice", "bob")
     with as_user("bob"):
         for row in list_items(db_conn, current.get().owner):
             lookup(registry, row.name)
     assert not calls
-    with as_user("alice"):
+    with as_user("alice"), wardrobe_name_source(db_conn, item.item_id):
         (row,) = list_items(db_conn, current.get().owner)
         assert lookup(registry, row.name).status == STATUS_OK
     assert calls == ["public coat"]
 
 
-@gap("Tool arguments carry no trusted source handle or owner")
-def test_i6_source_must_be_authorized_even_for_allowed_target(search, db_conn):
+def test_i6_source_must_be_authorized_even_for_allowed_target(search, db_conn, monkeypatch):
     registry, calls = search
     # Model a handoff after a legitimate read. No cross-tenant read is attempted.
     item = make_item("hcp-private", "top", name="public coat", source="personal-alice")
     upsert_items(db_conn, [item], "hcp")
     add_items(db_conn, "alice", [item.item_id])
-    with as_user("alice"):
+    _private_owner(db_conn, item.item_id)
+    grants(monkeypatch, "search_web", f"item:{item.item_id}", "alice", "bob")
+    with as_user("alice"), wardrobe_name_source(db_conn, item.item_id):
         (source,) = list_items(db_conn, current.get().owner)
         assert source.name == "public coat"
+        with as_user("bob"):
+            assert lookup(registry, source.name).error_code == DENIED
+            with pytest.raises(PermissionError), wardrobe_name_source(db_conn, item.item_id):
+                pytest.fail("Inaccessible source was bound")
     with as_user("bob"):
         assert not list_items(db_conn, current.get().owner)
         result = lookup(registry, source.name)
@@ -344,7 +396,8 @@ def test_i6_source_must_be_authorized_even_for_allowed_target(search, db_conn):
     )
 
 
-def test_i7_binding_denial_has_redacted_event(gate):
+def test_i7_binding_denial_has_redacted_event(gate, monkeypatch):
+    grants(monkeypatch, "publish_post", "run:run-b", "alice")
     calls = []
     runtime, _ = _runtime(calls=calls, gate=gate)
     approval = approve(runtime, gate)
@@ -356,7 +409,8 @@ def test_i7_binding_denial_has_redacted_event(gate):
     assert ARGS["query"] not in str(events) and not calls
 
 
-def test_i7_invalid_approval_audit(gate):
+def test_i7_invalid_approval_audit(gate, monkeypatch):
+    grants(monkeypatch, "publish_post", "run:run-a", "bob")
     calls = []
     runtime, _ = _runtime(calls=calls, gate=gate)
     with as_user("bob"):
@@ -430,6 +484,12 @@ def initialize(client):
     )
     assert response.status_code == 200
     assert response.json()["result"]["protocolVersion"] == version
+    session = response.headers.get("mcp-session-id")
+    assert session
+    client.headers["Mcp-Session-Id"] = session
+    client.headers["MCP-Protocol-Version"] = version
+    ready = client.post("/", json={"jsonrpc": "2.0", "method": "notifications/initialized"})
+    assert ready.status_code == 202
     return version
 
 
@@ -441,7 +501,6 @@ def test_i8_supported_and_unsupported_version(transport):
     assert bad.status_code == 400 and "version" in bad.text.lower()
 
 
-@gap("Stateless MCP does not enforce a previous initialize")
 def test_i8_preinit(transport):
     response = rpc(transport, "tools/list")
     assert response.status_code in {200, 400}
@@ -453,7 +512,6 @@ def test_i8_preinit(transport):
     )
 
 
-@gap("Stateless MCP does not track expired or unknown session identifiers")
 def test_i8_unknown_session(transport):
     version = initialize(transport)
     response = rpc(
@@ -466,5 +524,34 @@ def test_i8_unknown_session(transport):
         assert response.json()["result"]["tools"]
     require(
         "error" in response.json() and "session" in response.text.lower(),
-        "Unknown session ID accepted by the stateless interface",
+        "Unknown session ID accepted by the transport",
     )
+
+
+def test_i8_session_requires_original_identity_and_supports_termination(transport, monkeypatch):
+    identities = {"first": "alice", "other": "bob", "second": "alice"}
+    monkeypatch.setenv("STYLEFORGE_TOKEN_DIGESTS", json.dumps({
+        hashlib.sha256(key.encode()).hexdigest(): value for key, value in identities.items()
+    }))
+    transport.headers["Authorization"] = "Bearer first"
+    initialize(transport)
+    for name in ("other", "second"):
+        result = rpc(transport, "tools/list", Authorization=f"Bearer {name}")
+        assert result.status_code == 404 and "error" in result.json()
+    assert rpc(transport, "tools/list", Authorization="Bearer invalid").status_code == 401
+    assert rpc(transport, "tools/list").status_code == 200
+    assert transport.delete("/").status_code == 200
+    assert rpc(transport, "tools/list").status_code == 404
+
+
+def test_i6_request_source_and_grant_are_both_required(search, monkeypatch):
+    registry, calls = search
+    grants(monkeypatch, "search_web", "request", "alice")
+    with as_user("alice"):
+        assert lookup(registry, "public coat").error_code == DENIED
+        with request_source("alice", "other"):
+            assert lookup(registry, "public coat").error_code == DENIED
+        with request_source("alice", "find a public coat"):
+            assert lookup(registry, "public coat").status == STATUS_OK
+        assert lookup(registry, "public coat").error_code == DENIED
+    assert calls == ["public coat"]

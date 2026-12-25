@@ -361,7 +361,19 @@ class PromptAssembler:
             )
         if view.enabled("product_evidence") and context.product_evidence is not None:
             sections.append(_format_product_evidence(context.product_evidence))
-        if context.auto_submit_after_modify:
+        if context.auto_submit_after_modify and context.task_type == "outfit_recommend":
+            sections.append(
+                "【完整搭配快速生成】\n"
+                "从零组合时，请用一次 modify_outfit 的多条 add 操作提交完整搭配，"
+                "包含上装、下装和鞋履，或连衣裙/连体装和鞋履。"
+                "用户明确必需类别是整套搭配的附加要求，其余基础类别也要补齐。"
+                "优先使用预取候选中的真实 id，必要时搜索衣橱，按要求加入外套或配饰。"
+                "不要假设未知的天气或场地。仅在用户要求或有明确场景用途时加配件，不能只因风格相近而添加。"
+                "不要重复添加草稿里已有的单品。选择功能性单品时，"
+                "对照商品说明中的适用活动，说明有据可查的优点及仍未核实的性能。"
+                "形成完整搭配后会自动进入环境校验和 Critic，无需另发 CANDIDATE_READY。"
+            )
+        elif context.auto_submit_after_modify:
             sections.append(
                 "【候选生成快速路径】\n"
                 "遵循上游【统一语义理解】提交修改 plan；已有语义快照时不要重复解析或增加需求。"

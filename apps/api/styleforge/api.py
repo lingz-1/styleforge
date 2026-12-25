@@ -62,6 +62,9 @@ from styleforge.models.task_session import bind_task_session, reduce_task_sessio
 from styleforge.orchestration.semantic_router import LlmTaskRouter
 from styleforge.orchestration.task_router import TaskType
 from styleforge.repositories.database import database_session, initialize_database
+from styleforge.repositories.business_pool import database_pool, pool_metrics, pool_snapshot
+from styleforge.repositories.wardrobe_repository import list_visible_item_rows
+from styleforge.security.egress import request_source
 from styleforge.tools.weather.schemas import (
     WeatherFacts,
     WeatherToolInput,
@@ -382,6 +385,7 @@ async def _app_lifespan(_app: FastAPI):
         _renew_mcp_http_runtime(_app)
     _mcp_lifespan_started = True
     async with AsyncExitStack() as stack:
+        stack.enter_context(database_pool(settings.database_dsn))
         await stack.enter_async_context(_styleforge_mcp.session_manager.run())
         if settings.database_dsn not in _recovered_database_dsns:
             with database_session(settings.database_dsn) as connection:
@@ -933,6 +937,7 @@ def health() -> dict[str, Any]:
             "server": mcp_server_status(),
         },
         "database": {"backend": "postgresql", "status": "connected"},
+        "database_pool": pool_snapshot(settings.database_dsn),
         "observability": observability.snapshot(),
         "wardrobe_retrieval": wardrobe_retrieval,
         "catalog_items": catalog_count,
@@ -956,7 +961,7 @@ def prometheus_metrics() -> PlainTextResponse:
     except Exception:
         logger.warning("recovery_metrics_unavailable")
     return PlainTextResponse(
-        observability.render_prometheus()+"\n"+queue_metrics,
+        observability.render_prometheus() + "\n" + queue_metrics + "\n" + pool_metrics(settings.database_dsn),
         media_type="text/plain; version=0.0.4; charset=utf-8",
     )
 
@@ -1748,7 +1753,8 @@ def _run_tracked(request,ticket,saved=None):
     token=recovery.current_ticket.set(ticket)
     try:
         try:
-            payload=_execute_turn(request,saved)
+            with request_source(request.user_id, request.request):
+                payload = _execute_turn(request, saved)
         except Exception as error:
             fault=classify(error.__cause__ or error)
             try:
@@ -1975,13 +1981,7 @@ def read_task_request(user_id: str, idempotency_key: str, public_only: bool = Fa
 @app.get("/wardrobes/{user_id}")
 def get_wardrobe(user_id: str) -> dict[str, Any]:
     with database_session(settings.database_dsn) as connection:
-        rows = connection.execute(
-            "SELECT c.* FROM wardrobe_items w "
-            "JOIN catalog_items c ON c.item_id = w.item_id "
-            "WHERE w.user_id = %s AND w.active = 1 "
-            "ORDER BY c.item_type, c.item_id",
-            (user_id,),
-        ).fetchall()
+        rows = list_visible_item_rows(connection, user_id, by_type=True)
         items = []
         for row in rows:
             item = _catalog_row_to_dict(row)

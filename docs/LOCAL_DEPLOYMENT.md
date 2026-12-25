@@ -1,5 +1,7 @@
 # 本地部署
 
+当前版本的 MCP HTTP 客户端需要保留会话 ID，受保护用户还需按资源授权。升级前参阅 [MCP 接入变更](MCP_ACCESS_V25.md)。每个 API 进程会独立建立有界数据库连接池，配置和监控见 [可靠性报告](RELIABILITY_V25.md)。
+
 ## 环境与依赖
 
 以下步骤适用于 Windows 下已有 Python 和 Node.js 的工作区。在仓库根目录运行。项目脚本默认使用 `D:\anaconda\envs\style\python.exe`。使用其他机器时请核对脚本路径和 `.env.example` 的本地目录。首次安装需要访问依赖镜像。

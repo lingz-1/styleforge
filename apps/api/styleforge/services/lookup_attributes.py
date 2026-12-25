@@ -4,22 +4,23 @@ import re
 
 VOCAB = {
     "color": "black white brown gray blue red purple green pink orange beige cream yellow navy gold silver tan ivory burgundy khaki taupe teal turquoise violet coral maroon lavender olive",
-    "material": "leather suede canvas knit cotton denim wool silk linen chiffon velvet polyester satin nylon lace cashmere",
+    "material": "leather suede canvas knit cotton denim wool wool_blend silk linen chiffon velvet polyester satin nylon lace cashmere",
     "pattern": "striped floral plaid solid dotted printed leopard",
     "fit": "loose slim regular straight",
     "sleeve_length": "long_sleeve short_sleeve sleeveless",
-    "subtype": "clutch backpack tote sneakers boots sandals pumps heels flats loafers coat blouse t_shirt shirt cardigan hoodie blazer jeans travel_bag",
+    "subtype": "clutch backpack tote sneakers boots sandals pumps heels flats loafers coat parka blouse t_shirt shirt cardigan hoodie blazer jeans travel_bag long_pants",
     "season": "winter summer spring fall",
-    "occasion": "travel party outdoor sport commute ceremony wedding",
+    "occasion": "travel party outdoor sport commute ceremony wedding date",
 }
 ALIASES = {
     "t_shirt": "tee tshirt T恤",
-    "black": "黑色",
-    "white": "白色",
+    "black": "黑色 negro noir",
+    "white": "白色 blanc blanco",
     "brown": "棕色",
     "gray": "grey 灰色",
     "red": "红色",
     "blue": "蓝色",
+    "navy": "dark_blue navy_blue 藏青色",
     "green": "绿色",
     "pink": "粉色",
     "purple": "紫色",
@@ -31,23 +32,32 @@ ALIASES = {
     "denim": "牛仔布",
     "knit": "knitted 针织",
     "wool": "羊毛",
+    "wool_blend": "羊毛混纺 wool_mix",
     "striped": "stripes stripe pinstripe pinstriped 条纹",
     "floral": "碎花",
-    "solid": "纯色",
-    "plaid": "checked 格纹",
+    "solid": "plain 纯色",
+    "plaid": "checked checkered 格纹",
     "loose": "oversized relaxed 宽松",
     "slim": "skinny fitted 修身 紧身",
-    "long_sleeve": "long_sleeved 长袖",
-    "short_sleeve": "short_sleeved 短袖",
+    "long_sleeve": "long_sleeved long_sleeves 长袖",
+    "short_sleeve": "short_sleeved short_sleeves 短袖",
     "sleeveless": "无袖",
     "clutch": "手拿包",
-    "sneakers": "sneaker trainers 运动鞋",
+    "sneakers": "sneaker trainers 运动鞋 运动休闲鞋",
+    "long_pants": "full_length_pants full_length_trousers 长裤",
+    "travel_bag": "travel_bags 旅行包",
+    "coat": "coats 大衣",
+    "parka": "parkas 派克大衣",
     "boots": "boot 靴子",
     "summer": "夏季",
     "winter": "冬季",
     "sport": "sports athletic 运动",
-    "commute": "通勤",
+    "commute": "workwear 通勤",
     "travel": "旅行",
+    "party": "聚会 派对",
+    "outdoor": "outdoors 户外",
+    "ceremony": "仪式",
+    "date": "date_night 约会",
 }
 
 
@@ -74,27 +84,113 @@ WORDS = {
     for k, group in VOCAB.items()
 }
 PATTERNS = {
-    k: re.compile(r"(?<![a-z])(?:" + "|".join(map(re.escape, words)) + r")(?![a-z])")
+    k: re.compile(
+        r"(?<![a-z])(?:" + "|".join(map(re.escape, sorted(words, key=len, reverse=True))) + r")(?![a-z])"
+    )
     for k, words in WORDS.items()
 }
+
+_NEGATED = re.compile(r"\b(?:not|without|non|no)\b|非|不含|不是")
+_STYLING = re.compile(
+    r"\b(?:pair(?:ed|ing)?|team(?:ed|ing)?|style[ds]?|wear|layer|complete|match|go(?:es)?|shown)\b"
+    r"[^.!?]{0,48}\b(?:with|over|under|alongside)\b|\b(?:wear it|try it with)\b|建议搭配|搭配|配以"
+)
+_ACCENT = re.compile(
+    r"\b(?:lining|sole|laces?|midsole|outsole|insoles?|buttons?|piping|stitching|panels?|"
+    r"trims?|accents?|embroidery|logo|hardware|detail(?:s)?|prints?)\b|里料|内衬|装饰|鞋底|拼接"
+)
+_FAUX = re.compile(r"\b(?:faux|imitation|synthetic|vegan|mock|look alike|like|free)\b|仿|人造")
+_COLOR = PATTERNS["color"].pattern
+_MATERIAL = PATTERNS["material"].pattern
+_GARMENT = (
+    r"(?:pants|leggings|jeans|trousers|skirt|dress|shirt|blouse|hoodie|tee|jacket|coat|sweater|"
+    r"top|shorts|t shirt|oxfords?|boots?|booties|flats?|pumps?|sandals?|shoes?|sneakers?|"
+    r"bags?|totes?|upper|colourway|colorway)\b"
+)
+_PRODUCT_COLOR = re.compile(
+    rf"(?:\bcolou?r\s*[:：]\s*|颜色\s*[:：]\s*|(?:^|[.;])\s*(?:in )?)"
+    rf"(?:(?:light|dark|royal|bright|jet|pale|deep|heather)\s+)?{_COLOR}"
+    rf"|{_COLOR}(?:\s+[a-z]+){{0,3}}\s+{_GARMENT}"
+)
+_PRODUCT_MATERIAL = re.compile(
+    rf"(?:\b100\s*%\s*|(?:material|材质|面料)\s*[:：]\s*){_MATERIAL}"
+    rf"|{_MATERIAL}(?:\s+(?:ankle|skinny|cropped|stretch|slim|midi|maxi|fabric))?\s+{_GARMENT}"
+    rf"|(?:^|[.;])\s*(?:{_COLOR}\s+)?{_MATERIAL}\s*(?:[.;]|$)"
+)
+_MAIN_FABRIC = re.compile(rf"({_MATERIAL})\s+{_GARMENT}")
+_COLOR_SPEC = re.compile(r"(?:\bcolou?r|颜色)\s*[:：]\s*(.+)$")
+_COMPOUND_LABEL = re.compile(r"[a-z]\s*/\s*[a-z]")
+
+
+def _material_text(text):
+    # A blend is its own composition, never evidence of pure wool.
+    text = re.sub(r"\b(?:cashmere wool|wool cashmere) blend\b", "wool blend", text)
+    if _FAUX.search(text) or re.search(r"trim|detail|lining|panel|里料|拼接|装饰", text):
+        return ""
+    if "blend" in text and not re.search(r"\bwool blend\b", text):
+        return ""
+    return text
 
 
 def _title_fields(name):
     title = norm(name)
-    if re.search(r"\b(?:not|without|non)\b|非|不含", title):
+    if _NEGATED.search(title):
         return
     for key, pattern in PATTERNS.items():
         text = title
         if key == "color":
             text = re.sub(r"\boff white\b|\bwhite house black market\b", "", text)
-        if key == "material" and re.search(
-            r"trim|blend|detail|lining|panel|faux|imitation|synthetic|vegan|look alike|仿|人造|like\b|free\b",
-            title,
-        ):
-            continue
+        if key == "material":
+            text = _material_text(title)
+        if key == "occasion":
+            text = re.sub(r"\bopening ceremony\b", "", title)
         data = {WORDS[key][v] for v in pattern.findall(text)}
         if data and (len(data) == 1 or key in {"season", "occasion"}):
             yield key, sorted(data)
+
+
+def _description_fields(description):
+    """Read explicit product specifications, never styling recommendations."""
+    text = norm(description)[:4000]
+    if not text:
+        return
+    evidence = {}
+    main_fabrics = set()
+    for part in re.split(r"[.;!?\n。；]", text):
+        part = _STYLING.split(part, maxsplit=1)[0].strip()
+        if not part or _NEGATED.search(part) or _COMPOUND_LABEL.search(part):
+            continue
+        if re.search(r"\b(?:shop|including|selection of|available in|choose from)\b", part):
+            continue
+        accent = _ACCENT.search(part)
+        color_spec = _COLOR_SPEC.search(part)
+        color_clause = color_spec[0] if color_spec else part
+        if (
+            (not accent or (color_spec and not _ACCENT.search(color_clause)))
+            and _PRODUCT_COLOR.search(color_clause)
+            and not re.search(r"\boff white\b", color_clause)
+        ):
+            evidence.setdefault("color", set()).update(PATTERNS["color"].findall(color_clause))
+        # Keep track of contradictory garment-level materials even when a
+        # sentence also mentions the collar or other decorative elements.
+        main_fabrics.update(WORDS["material"][x] for x in _MAIN_FABRIC.findall(part))
+        if not accent:
+            material = _material_text(part)
+            if _PRODUCT_MATERIAL.search(material) or re.search(r"\bwool blend\b", material):
+                evidence.setdefault("material", set()).update(PATTERNS["material"].findall(material))
+        if not re.search(r"\b(?:other|matching|optional|removable)\b|可拆卸", part):
+            evidence.setdefault("sleeve_length", set()).update(PATTERNS["sleeve_length"].findall(part))
+        if re.search(r"\b(?:spring|summer|fall|winter) (?:season|months|weather)\b", part):
+            evidence.setdefault("season", set()).update(PATTERNS["season"].findall(part))
+        for match in re.finditer(r"(?:pattern(?: type)?|图案|花型)\s*[:：]\s*(\w+)", part):
+            if match[1] in WORDS["pattern"]:
+                evidence.setdefault("pattern", set()).add(match[1])
+    for key, raw in evidence.items():
+        labels = {WORDS[key][token] for token in raw}
+        if key == "material" and main_fabrics - labels:
+            continue
+        if len(labels) == 1:
+            yield key, labels
 
 
 def _score(raw):
@@ -105,7 +201,7 @@ def _score(raw):
         return 0.0
 
 
-def fuse(name, color, attributes, features=()):
+def fuse(name, color, attributes, features=(), *, description=""):
     """Confidence weights are policy thresholds, not calibrated probabilities."""
     from styleforge.services.catalog_attributes import MIN_VISUAL_CONFIDENCE
 
@@ -124,6 +220,8 @@ def fuse(name, color, attributes, features=()):
     def add(key, raw, source, score):
         words = WORDS.get(key, {})
         data = sorted({words.get(v, v) for v in values(raw)})
+        if key == "sleeve_length":
+            data = [v + " sleeve" if v in {"long", "short"} else v for v in data]
         if data:
             collected.setdefault(key, []).append(dict(source=source, values=data, confidence=score))
 
@@ -133,6 +231,12 @@ def fuse(name, color, attributes, features=()):
     if not generated:
         for key, labels in _title_fields(name):
             add(key, labels, "title", 0.85)
+    # Automatically generated captions must retain their visual confidence.
+    if description and not copied and norm(description) != norm(visual.get("description")):
+        for key, labels in _description_fields(description):
+            if key == "color" and len(set(PATTERNS[key].findall(norm(name)))) > 1:
+                continue
+            add(key, labels, "catalog.description", 0.8)
     if not (copied and norm(color) == norm(visual.get("primary_color"))):
         add("color", color, "catalog.color", 1.0)
     if not copied:
@@ -144,8 +248,6 @@ def fuse(name, color, attributes, features=()):
             add(key, attributes.get(field) or attributes.get(key), "attributes", 1.0)
         confidence = min(overall, _score(scores.get(field, scores.get(key, overall))))
         raw = visual.get(field)
-        if key == "sleeve_length" and norm(raw) in {"short", "long"}:
-            raw = norm(raw) + " sleeve"
         add(key, raw, "vision", confidence)
     result = {}
     for key, evidence in collected.items():
@@ -176,7 +278,8 @@ def snapshot(item):
     if profile is not None:
         return profile
     result = fuse(
-        item.name, item.color, getattr(item, "attributes", {}) or {}, getattr(item, "features", ())
+        item.name, item.color, getattr(item, "attributes", {}) or {}, getattr(item, "features", ()),
+        description=getattr(item, "description", ""),
     )
     if getattr(item, "color_conflict", False) and "color" in result:
         result["color"]["status"] = "conflict"
@@ -195,10 +298,11 @@ def assess(profile, facet):
         value in choices
         or norm(facet.source) in choices
         or (key == "season" and "all season" in choices)
+        or (key == "subtype" and value == "coat" and "parka" in choices)
     )
     if not hit and (
         key in {"season", "occasion", "style", "other"}
-        or (facet.exclude and entry["source"] == "title" and key == "material")
+        or (facet.exclude and entry["source"] in {"title", "catalog.description"} and key == "material")
     ):
         return "unknown"
     return "matched" if hit != facet.exclude else "different"
