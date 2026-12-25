@@ -1,6 +1,7 @@
 """Replay fixed parses with separate exact and similar rankings."""
 
 import csv
+from dataclasses import replace
 import json
 import os
 import statistics
@@ -11,7 +12,7 @@ from styleforge.orchestration.item_lookup import Lookup
 from styleforge.repositories.database import database_session
 from evals.runners.evaluate_complex_wardrobe import prepare, OUT, metrics, KS, VISION, matches
 
-dest = OUT / "groups"
+dest = OUT.parent / "wardrobe_groups_v25"
 
 
 def write(name, rows):
@@ -25,6 +26,8 @@ def main(c):
     dest.mkdir(exist_ok=True)
     items, _, r = prepare(c)
     profiles = {i.item_id: snapshot(i) for i in items}
+    # Production applies profile evidence at both admission and exact classification.
+    items = [replace(i, lookup_profile=profiles[i.item_id]) for i in items]
     (dest / "attributes.json").write_text(json.dumps(profiles, ensure_ascii=False), encoding="utf8")
     print(
         len(profiles),

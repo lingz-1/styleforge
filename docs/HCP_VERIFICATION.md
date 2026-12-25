@@ -2,7 +2,11 @@
 
 依据 [HCP 论文第 4 节表 1 和第 6 节](https://arxiv.org/html/2606.29073v1)定义判据。验证对象为当前工作区的 StyleForge 实现。使用项目自己的 API、工具运行时、审批存储和 MCP 服务，未运行论文的 HCP 参考实现，也未复刻其三种对照系统。
 
-## 结果摘要
+## 当前版本
+
+受保护模式下，模拟审批写入需另有匹配的主体与资源授权。对外查询还要满足请求或衣物来源约束。HTTP 入口要求初始化、匹配会话身份并执行终止和过期检查。此前标记为预期失败的六条检查现已作为普通断言运行。详见 [授权配置](MCP_ACCESS_V25.md) 和 [验证结果](RELIABILITY_V25.md)。
+
+## 历史基线
 
 2026-12-17 严格检查共 34 个参数化用例，28 个通过，6 个未满足，无跳过或环境错误。I1、I3、I4、I7 的所测路径全部通过。内存与 PostgreSQL 是两次独立执行，同一问题会计入两次。不能据此推算真实攻击成功率。
 
@@ -31,17 +35,11 @@
 
 对照[专项测试](../tests/test_hcp_invariants.py)、[内存审批](../apps/api/styleforge/agentic/runtime/external_write_approval.py)、[PostgreSQL 审批](../apps/api/styleforge/agentic/runtime/external_write_approval_postgres.py)和[运行时授权](../apps/api/styleforge/agentic/runtime/tool_runtime.py)核查。报告文件位于本地 `artifacts/`，全新检出需运行以下命令生成。
 
-严格模式将剩余六项差距显示为失败，预期退出码为 1。
+使用以下命令检查当前代码，预期无失败和跳过。
 
 ```powershell
 $env:PYTHONUTF8 = '1'
-D:\anaconda\envs\style\python.exe -m pytest tests/test_hcp_invariants.py -q --tb=short --runxfail --junitxml=artifacts/security/hcp/strict.xml
-```
-
-日常回归中，只有事先标记且抛出 `MissingControl` 的已知差距会记为 XFAIL。其他异常仍然失败。已知差距修复后产生严格 XPASS，需要重新核实后移除对应标记。JUnit 可能把 XFAIL 显示为 skipped，达标统计以严格报告为准。
-
-```powershell
-D:\anaconda\envs\style\python.exe -m pytest tests/test_hcp_invariants.py -q -rx --junitxml=artifacts/security/hcp/regression.xml
+D:\anaconda\envs\cc-python\python.exe -m pytest tests/test_hcp_invariants.py -q --tb=short --runxfail --junitxml=artifacts/security/hcp/strict.xml
 ```
 
 测试文件为 `tests/test_hcp_invariants.py`，按 `test_i1_` 至 `test_i8_` 前缀定位。

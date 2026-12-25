@@ -149,24 +149,30 @@ class PersonalEmbeddingStore:
         if norm <= 1e-12:
             raise ValueError("Query vector must be non-zero")
         query = query / norm
-        placeholders = ",".join("%s" for _ in item_ids)
-        rows = self.connection.execute(
-            f"SELECT p.item_id, p.dimension, p.vector_blob "  # noqa: S608
-            f"FROM personal_item_embeddings AS p "
-            f"JOIN catalog_items AS c ON c.item_id = p.item_id "
-            f"WHERE p.item_id IN ({placeholders}) AND c.embedding_status = 'ready'",
-            item_ids,
-        ).fetchall()
-        scores = {}
-        for row in rows:
-            if int(row["dimension"]) != query.size:
-                continue
-            vector = np.frombuffer(row["vector_blob"], dtype=np.float32)
-            if vector.shape != query.shape:
-                continue
-            scores[row["item_id"]] = float(vector @ query)
-        return scores
+        keys, matrix = self._matrix(item_ids, query.size)
+        if not keys:
+            return {}
+        scores = np.einsum("ij,j->i", matrix, query)
+        return dict(zip(keys, scores.tolist(), strict=True))
 
+    def _matrix(self, item_ids, dimension, kinds=()):
+        """Fetch only eligible vectors in binary form for this request."""
+        import numpy as np
+
+        rows = self.connection.execute(
+            """SELECT p.item_id, p.vector_blob FROM personal_item_embeddings p
+               JOIN catalog_items c ON c.item_id = p.item_id
+               WHERE p.item_id = ANY(%s::text[]) AND c.embedding_status = 'ready'
+               AND p.dimension = %s AND (%s OR p.embedding_kind = ANY(%s::text[]))""",
+            (list(item_ids), int(dimension), not kinds, list(kinds)),
+            binary=True,
+        ).fetchall()
+        valid = [(row["item_id"], row["vector_blob"]) for row in rows
+                 if len(row["vector_blob"]) == dimension * 4]
+        if not valid:
+            return (), None
+        keys, blobs = zip(*valid, strict=True)
+        return keys, np.frombuffer(b"".join(blobs), dtype=np.float32).reshape(len(keys), dimension)
 
     def score_items_many(
         self,
@@ -188,29 +194,8 @@ class PersonalEmbeddingStore:
         if np.any(norms <= 1e-12):
             raise ValueError("Query vectors must be non-zero")
         queries = queries / norms
-        placeholders = ",".join("%s" for _ in item_ids)
-        parameters: list[object] = list(item_ids)
-        kind_clause = ""
-        kinds = tuple(dict.fromkeys(allowed_embedding_kinds))
-        if kinds:
-            kind_clause = "AND p.embedding_kind = ANY(%s)"
-            parameters.append(list(kinds))
-        rows = self.connection.execute(
-            f"SELECT p.item_id, p.dimension, p.vector_blob "  # noqa: S608
-            f"FROM personal_item_embeddings AS p "
-            f"JOIN catalog_items AS c ON c.item_id = p.item_id "
-            f"WHERE p.item_id IN ({placeholders}) "
-            f"AND c.embedding_status = 'ready' {kind_clause}",
-            parameters,
-        ).fetchall()
-        scores: dict[str, tuple[float, ...]] = {}
-        for row in rows:
-            if int(row["dimension"]) != queries.shape[1]:
-                continue
-            vector = np.frombuffer(row["vector_blob"], dtype=np.float32)
-            if vector.shape != (queries.shape[1],):
-                continue
-            scores[str(row["item_id"])] = tuple(
-                float(value) for value in vector @ queries.T
-            )
-        return scores
+        keys, matrix = self._matrix(item_ids, queries.shape[1], allowed_embedding_kinds)
+        if not keys:
+            return {}
+        scores = np.einsum("ij,kj->ik", matrix, queries)
+        return dict(zip(keys, map(tuple, scores.tolist()), strict=True))

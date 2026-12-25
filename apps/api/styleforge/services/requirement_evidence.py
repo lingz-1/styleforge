@@ -155,6 +155,17 @@ def _item_goal_citations(
         tuple(citation.matched_term for citation in citations),
     ):
         return ()
+    # Add the catalog's own intended-use statement alongside a terse feature
+    # tag. Context cannot turn a failed evidence check into a passing one.
+    if goal.capability == "training" and not any(c.source == "catalog_description" for c in citations):
+        description = str(getattr(item, "description", "") or "").strip()[:320]
+        for phrase in ("适合训练", "适用于训练", "适合运动", "适用于运动", "专为训练", "专为运动"):
+            if matches_product_evidence_term(phrase, description):
+                citations.insert(0, ProductEvidenceCitation(
+                    item_id=str(item.item_id), source="catalog_description",
+                    matched_term=phrase, quote=description,
+                ))
+                break
     return tuple(citations)
 
 

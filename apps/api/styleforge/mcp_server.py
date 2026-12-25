@@ -15,6 +15,7 @@ from styleforge.core.categories import infer_slot
 from styleforge.agentic.context.prompt_security import redact_response
 from styleforge.core.config import Settings
 from styleforge.security.principal import Principal, authenticate, current
+from styleforge.security.mcp_transport import StyleForgeMCP
 from styleforge.models.task import CandidateItem, TaskExecutionInput
 from styleforge.orchestration.task_router import TaskType
 from styleforge.repositories.database import database_session
@@ -202,14 +203,14 @@ def _hybrid_search(params: WardrobeSearchInput) -> tuple[list[Any], dict[str, An
 
 
 def build_styleforge_mcp() -> FastMCP:
-    mcp = FastMCP(
+    mcp = StyleForgeMCP(
         "styleforge_mcp",
         instructions=(
             "Use StyleForge tools for grounded personal-wardrobe styling. "
             "Always scope wardrobe and task reads by user_id."
         ),
         host="127.0.0.1",
-        stateless_http=True,
+        stateless_http=False,
         json_response=True,
     )
 

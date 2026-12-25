@@ -19,6 +19,7 @@ import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
 from styleforge.common.errors import ErrorCode
+from styleforge.repositories.business_pool import record_lease, release_pool, reserve_pool
 from styleforge.common.observability import observability
 
 
@@ -965,9 +966,17 @@ def database_session(dsn: str) -> Iterator[PgConnection]:
     from styleforge.common.resilience import check_active
     check_active()
     started_at = perf_counter()
+    reservation = reserve_pool(dsn)
+    pool = reservation.pool if reservation else None
     try:
-        connection = connect(dsn)
-    except Exception as error:
+        if pool is None:
+            connection = connect(dsn)
+        else:
+            connection = PgConnection(pool.getconn())
+            acquired_at = record_lease(dsn, pool)
+    except BaseException as error:
+        if reservation:
+            release_pool(dsn, reservation)
         observability.record_operation(
             "database_session",
             success=False,
@@ -981,7 +990,7 @@ def database_session(dsn: str) -> Iterator[PgConnection]:
         raise
     completed = False
     try:
-        if isinstance(connection, PgConnection):
+        if pool is None and isinstance(connection, PgConnection):
             _configure_business_timeouts(connection)
         yield connection
         check_active()
@@ -1023,7 +1032,14 @@ def database_session(dsn: str) -> Iterator[PgConnection]:
                 component="database",
             )
         try:
-            connection.close()
+            if pool is None:
+                connection.close()
+            else:
+                try:
+                    pool.putconn(connection._raw)
+                finally:
+                    record_lease(dsn, pool, acquired_at)
+                    release_pool(dsn, reservation)
         except Exception as close_error:
             logger.warning(
                 "database_session_close_failed error_type=%s",

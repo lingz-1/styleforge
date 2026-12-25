@@ -585,6 +585,73 @@ def _is_multi_use_item_request(request: str) -> bool:
     ))
 
 
+def _verified_support_ids(items, goals) -> dict[str, set[str]]:
+    """Require the same product to satisfy every hard goal for its slot."""
+    from styleforge.orchestration.semantic_constraints import (
+        SemanticFitGoal,
+        product_verification_issues,
+    )
+    from styleforge.services.requirement_evidence import build_candidate_evidence_matrix
+
+    verified: dict[str, set[str]] = {}
+    for raw in goals:
+        goal = raw if isinstance(raw, SemanticFitGoal) else SemanticFitGoal.model_validate(raw)
+        if (
+            goal.priority != "required"
+            or goal.evidence_basis != "product_verification"
+            or goal.slot == "outfit"
+        ):
+            continue
+        # A matrix for each goal avoids merging goals with the same source text
+        # before intersecting their candidate IDs. Citations are capped, IDs are not.
+        row = build_candidate_evidence_matrix(
+            candidate_index=1, items=items, fit_goals=[goal], requirements=[goal.source_text],
+        ).rows[0]
+        cited = set(row.item_ids)
+        eligible = {
+            str(item.item_id) for item in items
+            if str(item.item_id) in cited and not product_verification_issues([item], [goal])
+        }
+        if goal.slot in verified:
+            verified[goal.slot].intersection_update(eligible)
+        else:
+            verified[goal.slot] = eligible
+    return verified
+
+
+def _restore_functional_support(anchor, wardrobe, slots, compatible, goals):
+    """Recover one missing catalog-backed alternative per functional goal."""
+    from styleforge.orchestration.semantic_constraints import SemanticFitGoal
+
+    for raw in goals:
+        goal = raw if isinstance(raw, SemanticFitGoal) else SemanticFitGoal.model_validate(raw)
+        if (
+            goal.slot not in slots
+            or goal.slot == infer_slot(anchor.item_type)
+            or goal.slot == "outfit"
+            or (goal.capability == "other" and not goal.verification_terms)
+            or (goal.priority == "required" and goal.evidence_basis == "product_verification")
+        ):
+            continue
+        # Use the strict catalog matcher solely for recall. The routed goal
+        # and the Critic's decision policy must not change.
+        probe = goal.model_copy(update={
+            "priority": "required", "evidence_basis": "product_verification",
+        })
+        pool = [item for item in wardrobe if infer_slot(item.item_type) == goal.slot]
+        supported = _verified_support_ids(pool, [probe]).get(goal.slot, set())
+        current = compatible.get(goal.slot) or []
+        if not supported or any(str(card["item_id"]) in supported for card in current):
+            continue
+        score, item = min(
+            ((pair_compatibility(anchor, item), item) for item in pool if str(item.item_id) in supported),
+            key=lambda row: (-row[0], str(row[1].item_id)),
+        )
+        # Keep the supplement visible to bounded revision prompts without
+        # displacing any existing candidate or changing semantic scores.
+        compatible[goal.slot] = [{**item_summary(item), "pair_score": score}, *current]
+
+
 def _analyze_style_or_item(
     task_input: TaskExecutionInput,
     route: TaskRoute,
@@ -773,13 +840,32 @@ def _analyze_style_or_item(
                     f"你选的是「{anchor.name}」，衣橱记录无法确认它符合你的描述。"
                     "要保留这件单品，还是按描述重新选一件？"
                 )
+        # Apply product evidence before approximate retrieval, score thresholds
+        # and fallback. An OR branch must stay conditional until a slot is chosen.
+        fit_goals = list(route.extracted.get("fit_goals") or [])
+        verified = _verified_support_ids(
+            [anchor, *(item for item in eligible_wardrobe if item.item_id != anchor.item_id)],
+            fit_goals,
+        )
+        if anchor_slot in verified and str(anchor.item_id) not in verified[anchor_slot]:
+            semantic_issues.append("指定锚点单品缺少用户要求的功能证据")
+        for slot in verified:
+            if slot != anchor_slot and slot not in choice_slots and slot not in requested_support_slots:
+                requested_support_slots.append(slot)
+                slots.add(slot)
+        if verified:
+            eligible_wardrobe = [
+                item for item in eligible_wardrobe
+                if (slot := infer_slot(item.item_type)) not in verified
+                or str(item.item_id) in verified[slot]
+            ]
         compatible, support_retrieval = _rank_compatibility_support(
             anchor, [item for item in eligible_wardrobe if item.item_id != anchor.item_id],
             slots, core_slots={slot for template in templates for slot in template},
             core_templates=templates, wardrobe_retriever=wardrobe_retriever,
             connection=connection,
             context_query=str(route.extracted.get("retrieval_query") or task_input.request),
-            fit_goals=list(route.extracted.get("fit_goals") or []),
+            fit_goals=fit_goals,
         )
         # An explicitly requested support slot is a hard output requirement.
         # If the normal compatibility threshold removes every item, retain the
@@ -806,6 +892,7 @@ def _analyze_style_or_item(
                     }
                     for score, item in ranked[:3]
                 ]
+        _restore_functional_support(anchor, eligible_wardrobe, slots, compatible, fit_goals)
         semantic_issues.extend(
             f"用户明确要求的 {slot} 在当前衣柜没有符合约束的候选"
             for slot in requested_support_slots if not compatible.get(slot)

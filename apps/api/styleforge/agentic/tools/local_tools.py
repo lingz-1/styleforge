@@ -394,8 +394,8 @@ def _make_handlers(env: Any, knowledge_retriever: Any | None) -> _Wrappers:
                 observation="当前没有正在编辑的搭配（working_draft 为空），无法执行 modify_outfit",
                 status=STATUS_PRECONDITION_FAILED,
             )
-        fast_modify = bool(ctx.get("auto_submit_after_modify"))
-        if fast_modify and inp.intent is None and ctx.get("task_spec") is None:
+        auto_submit = bool(ctx.get("auto_submit_after_modify"))
+        if auto_submit and inp.intent is None and ctx.get("task_spec") is None:
             return ToolCallResult(
                 observation=(
                     "普通修改任务必须在 modify_outfit.intent 中同时给出对用户消息的"
@@ -403,13 +403,38 @@ def _make_handlers(env: Any, knowledge_retriever: Any | None) -> _Wrappers:
                 ),
                 status=STATUS_ERROR, error_code=ErrorCode.TOOL_INPUT_INVALID.value,
             )
-        if fast_modify and not inp.plan.ops:
+        if auto_submit and not inp.plan.ops:
             return ToolCallResult(observation="修改计划不能为空，至少需要一个 add/remove/replace 操作。",
                                   status=STATUS_ERROR, error_code=ErrorCode.TOOL_INPUT_INVALID.value)
         plan = inp.plan
         normalization_notes: list[str] = []
         target_already_satisfied = False
-        if fast_modify and not batch_mode:
+        if (auto_submit and not batch_mode and ctx.get("task_type") == "outfit_recommend"
+                and all(op.action == "add" for op in plan.ops)):
+            # A model may resend its partial draft along with the missing pieces.
+            # Keep layer changes and mixed mutation plans under normal validation.
+            present = {item.item_id: item for item in draft.outfit.items}
+            fresh = []
+            seen = set()
+            for op in plan.ops:
+                item = present.get(op.item_id)
+                location = op.placement
+                region = location.region if location else None
+                layer = location.layer if location else None
+                identity = (op.item_id, region, layer)
+                if item and (region is None or region == getattr(item.structure, "allowed_region", None)) and (
+                    layer is None or layer == draft.layers.get(item.item_id)
+                ):
+                    continue
+                if identity not in seen:
+                    fresh.append(op)
+                    seen.add(identity)
+            if fresh and len(fresh) < len(plan.ops):
+                normalization_notes.append("已保留草稿中的单品，仅添加其余单品")
+                plan = plan.model_copy(update={"ops": fresh})
+        # Auto-submit is shared with recommendations. Only local edits may
+        # treat the requested slots as an exclusive list of allowed changes.
+        if auto_submit and not batch_mode and ctx.get("task_type", "outfit_modify") == "outfit_modify":
             plan, normalization_notes, target_already_satisfied = _normalize_fast_modify_plan(
                 env, draft, plan, ctx,
             )

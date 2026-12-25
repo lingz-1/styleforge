@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from threading import Barrier, local
+from threading import Barrier
 from time import perf_counter
 from uuid import uuid4
 
@@ -25,13 +25,14 @@ from styleforge.integrations.embeddings.text_embedder import TextEmbedder
 from styleforge.orchestration.item_lookup import Lookup
 from styleforge.repositories.catalog_repository import upsert_items
 from styleforge.repositories.database import database_session, initialize_database
+from styleforge.repositories.business_pool import database_pool, pool_snapshot
 from styleforge.repositories.personal_embedding_repository import upsert_personal_embedding
 from styleforge.repositories.wardrobe_repository import add_items, list_items
-from styleforge.services.item_lookup import grouped_lookup
+from styleforge.services.item_lookup import grouped_lookup, lookup_types, norm
 from styleforge.services.wardrobe_retrieval import WardrobeHybridRetriever
 
 
-DEST = OUT.parent / "wardrobe_concurrency_v24"
+DEST = OUT.parent / "wardrobe_concurrency_v25"
 USERS = [f"wardrobe{n:02d}" for n in range(8)]
 OWNED = {user: {f"{user}-{i}" for i in IDS} for user in USERS}
 INPUTS = [
@@ -41,7 +42,7 @@ INPUTS = [
     Path("evals/fixtures/public_wardrobe.json"),
 ]
 MODEL_DIR = Path("artifacts/models")
-TIMINGS = local()
+
 
 
 @contextmanager
@@ -125,15 +126,6 @@ def seed(dsn, vectors):
         c.execute("ANALYZE personal_item_embeddings")
 
 
-class MeasuredEmbedder(TextEmbedder):
-    def embed_texts(self, texts):
-        start = perf_counter()
-        vectors = super().embed_texts(texts)
-        TIMINGS.encoded += len(texts)
-        TIMINGS.model_ms += (perf_counter() - start) * 1000
-        return vectors
-
-
 def request(dsn, retriever, index, query, level, gate=None):
     user = USERS[index % len(USERS)]
     gold = {f"{user}-{item}" for item in query["truth"]}
@@ -141,19 +133,22 @@ def request(dsn, retriever, index, query, level, gate=None):
         index=index, concurrency=level, user=user, zh=query["zh"], group=query["group"],
         truth=sorted(gold), error=None, cross_user_ids=[], hit10=None, exact_hit10=None,
     )
-    TIMINGS.encoded = TIMINGS.model_ms = 0
+    encoding = {}
     if gate:
         gate.wait(timeout=60)
     started = perf_counter()
     try:
         with database_session(dsn) as c:
             connected = perf_counter()
-            items = list_items(c, user)
+            spec = Lookup.model_validate(query["lookup"])
+            allowed = lookup_types(spec)
+            items = list_items(c, user, item_types=allowed)
             loaded = perf_counter()
             exact, similar, info = grouped_lookup(
-                Lookup.model_validate(query["lookup"]), items, retriever, c, limit=10
+                spec, items, retriever, c, limit=10
             )
             ranked = perf_counter()
+            encoding = info.get("encoding") or {}
         elapsed = perf_counter() - started
         a, b = ([card["item_id"] for card in group] for group in (exact, similar))
         loaded_ids = {item.item_id for item in items}
@@ -165,11 +160,15 @@ def request(dsn, retriever, index, query, level, gate=None):
             exact=a, similar=b, mode=info.get("mode", "no_eligible_items"),
             cross_user_ids=sorted(foreign), item_count=len(items),
         )
-        if foreign or loaded_ids != OWNED[user] or len(items) != len(IDS):
+        expected = {
+            f"{user}-{key}" for key, item in zip(IDS, ITEMS, strict=True)
+            if norm(item["item_type"]) in allowed
+        }
+        if foreign or loaded_ids != expected or len(items) != len(expected) or not set(a + b) <= expected:
             row["error"] = "wardrobe_scope_mismatch"
         elif len(set(a + b)) != len(a + b):
             row["error"] = "duplicate_result"
-        elif info.get("mode") not in {"semantic", "hybrid"} or not TIMINGS.encoded:
+        elif info.get("mode") not in {"semantic", "hybrid"} or not encoding.get("batch_size"):
             row["error"] = "no_semantic_retrieval"
         if gold:
             row["hit10"] = bool(gold.intersection((a + b)[:10]))
@@ -177,7 +176,11 @@ def request(dsn, retriever, index, query, level, gate=None):
     except Exception as exc:
         elapsed = perf_counter() - started
         row["error"] = type(exc).__name__
-    row.update(latency_ms=elapsed * 1000, encoded=TIMINGS.encoded, model_ms=TIMINGS.model_ms)
+    row.update(
+        latency_ms=elapsed * 1000, encoded=int(bool(encoding)),
+        model_ms=encoding.get("model_ms", 0), batch_size=encoding.get("batch_size", 0),
+        wait_ms=encoding.get("wait_ms", 0),
+    )
     return row
 
 
@@ -195,7 +198,16 @@ def summarize(rows, seconds):
     for field in ("hit10", "exact_hit10"):
         hits = sum(bool(r[field]) and r["error"] is None for r in labeled)
         summary[field] = hits / len(labeled) if labeled else None
-    for key in ("latency_ms", "connect_ms", "list_ms", "lookup_ms", "model_ms"):
+    selected = sum(len(r["exact"][:10]) for r in valid)
+    matches = sum(len(set(r["exact"][:10]).intersection(r["truth"])) for r in valid)
+    summary.update(
+        exact_returned=selected, exact_correct=matches,
+        exact_micro_precision=matches / selected if selected else None,
+        exact_p10=matches / (10 * len(labeled)) if labeled else None,
+        empty_truth_with_exact=sum(bool(r["exact"]) for r in valid if not r["truth"]),
+        batched_requests=sum(r["batch_size"] > 1 for r in valid),
+    )
+    for key in ("latency_ms", "connect_ms", "list_ms", "lookup_ms", "model_ms", "wait_ms"):
         values = [row[key] for row in valid]
         for p in (50, 95):
             summary[f"{key}_p{p}"] = float(np.percentile(values, p)) if values else None
@@ -205,7 +217,9 @@ def summarize(rows, seconds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=1)
+    parser.add_argument("--output", type=Path, default=DEST)
     args = parser.parse_args()
+    dest = args.output
     if args.rounds <= 0:
         parser.error("--rounds must be positive")
     vectors, queries = load_workload()
@@ -213,23 +227,23 @@ def main():
         utc=datetime.now(timezone.utc).isoformat(), items_per_user=len(IDS), users=len(USERS),
         rounds=args.rounds, queries=len(queries), model="FashionCLIP CPU float32",
         inputs={str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in INPUTS},
-        latency_scope="connect + list_items + grouped_lookup + session close, valid requests only",
+        latency_scope="acquire + category-scoped list_items + grouped_lookup + release, valid requests only",
         hit10_scope="exact then similar, frozen proxy labels, errors count as misses",
         threads={k: os.getenv(k) for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS")},
         levels=[],
     )
     retriever = WardrobeHybridRetriever(
         embedding_dir=OUT, model_dir=MODEL_DIR,
-        text_embedder=MeasuredEmbedder(MODEL_DIR, device="cpu", precision="float32"),
+        text_embedder=TextEmbedder(MODEL_DIR, device="cpu", precision="float32"),
         catalog_store_factory=lambda: None,
     )
-    DEST.mkdir(parents=True, exist_ok=True)
-    with isolated_schema() as dsn:
+    dest.mkdir(parents=True, exist_ok=True)
+    with isolated_schema() as dsn, database_pool(dsn):
         seed(dsn, vectors)
         warmup = request(dsn, retriever, 0, queries[0], 1)
         if warmup["error"]:
             raise RuntimeError(f"Warmup failed: {warmup['error']}")
-        with (DEST / "samples.jsonl").open("w", encoding="utf8") as output:
+        with (dest / "samples.jsonl").open("w", encoding="utf8") as output:
             for level in (1, 4, 8):
                 gate = Barrier(level)
                 with ThreadPoolExecutor(max_workers=level) as pool:
@@ -246,7 +260,8 @@ def main():
                 for row in rows:
                     output.write(json.dumps(row, ensure_ascii=False) + "\n")
                 output.flush()
-    (DEST / "summary.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), "utf8")
+        report["database_pool"] = pool_snapshot(dsn)
+    (dest / "summary.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), "utf8")
     if any(level["errors"] for level in report["levels"]):
         raise SystemExit("Benchmark recorded invalid requests; see samples.jsonl")
 

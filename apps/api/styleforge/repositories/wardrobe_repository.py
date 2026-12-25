@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from styleforge.repositories.database import Connection
+from styleforge.repositories.database import Connection, Row
 from collections.abc import Iterable
 from datetime import datetime, timezone
 
@@ -52,17 +52,42 @@ def deactivate_all_items(connection: Connection, user_id: str) -> int:
     return cursor.rowcount
 
 
-def list_items(connection: Connection, user_id: str) -> list[CatalogItem]:
-    rows = connection.execute(
-        """
-        SELECT catalog_items.*
-        FROM wardrobe_items
-        JOIN catalog_items USING(item_id)
-        WHERE wardrobe_items.user_id = %s AND wardrobe_items.active = 1
-        ORDER BY catalog_items.item_id
-        """,
-        (user_id,),
-    )
+# A stale wardrobe link does not establish ownership of a private catalog row.
+_VISIBLE_WARDROBE = """
+    FROM wardrobe_items w
+    JOIN catalog_items c ON c.item_id = w.item_id
+    LEFT JOIN personal_wardrobe_items p ON p.item_id = c.item_id
+    WHERE w.user_id = %s AND w.active = 1
+      AND (p.user_id = w.user_id OR (
+          p.item_id IS NULL AND NOT starts_with(lower(c.source), 'personal-')
+      ))
+"""
+
+
+def list_visible_item_rows(
+    connection: Connection, user_id: str, *, by_type: bool = False, item_types=None,
+) -> list[Row]:
+    order = " ORDER BY c.item_type, c.item_id" if by_type else " ORDER BY c.item_id"
+    params: list[object] = [user_id]
+    clause = ""
+    if item_types is not None:
+        clause = " AND lower(trim(translate(c.item_type, '-_', '  '))) = ANY(%s::text[])"
+        params.append(sorted(item_types))
+    return connection.execute(
+        "SELECT c.* " + _VISIBLE_WARDROBE + clause + order, params,
+    ).fetchall()
+
+
+def visible_item_name(connection: Connection, user_id: str, item_id: str) -> str | None:
+    row = connection.execute(
+        "SELECT c.name " + _VISIBLE_WARDROBE + " AND c.item_id = %s",
+        (user_id, item_id),
+    ).fetchone()
+    return row["name"] if row else None
+
+
+def list_items(connection: Connection, user_id: str, *, item_types=None) -> list[CatalogItem]:
+    rows = list_visible_item_rows(connection, user_id, item_types=item_types)
     from styleforge.repositories.lookup_profile import read_profile
     items: list[CatalogItem] = []
     for row in rows:

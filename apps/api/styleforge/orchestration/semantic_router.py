@@ -47,6 +47,30 @@ _FIT_GOAL_SCHEMA["allOf"] = [{
 }]
 
 
+class _UnboundProductGoal(ValueError):
+    """The grounded request is usable only for clarification until repaired."""
+
+
+def _preserves_product_requirements(previous: TaskRoute, repaired: TaskRoute) -> bool:
+    """A retry may bind an item, but must not remove or weaken a hard goal."""
+    goals = list(repaired.extracted.get("fit_goals") or [])
+    for old in previous.extracted.get("fit_goals") or []:
+        if old["priority"] != "required" or old["evidence_basis"] != "product_verification":
+            continue
+        match = next((new for new in goals if (
+            new["priority"] == "required"
+            and new["evidence_basis"] == "product_verification"
+            and new["slot"] != "outfit"
+            and old["slot"] in ("outfit", new["slot"])
+            and (old["source_text"] in new["source_text"] or new["source_text"] in old["source_text"])
+            and old.get("capability", "other") in ("other", new.get("capability", "other"))
+        )), None)
+        if match is None:
+            return False
+        goals.remove(match)
+    return previous.task_type == repaired.task_type
+
+
 def _is_style_formula_request(request: str) -> bool:
     """Keep style-formula tasks in the knowledge/skill-backed style flow."""
     text = re.sub(r"\s+", "", request.casefold())
@@ -462,7 +486,7 @@ class LlmTaskRouter:
             "材质、版型未知不等于满足功能；不要提取图片无法验证的品牌推测或价格限制。"
             "仅解释原则、分析缺口或候选兼容性时没有实际生成逐套要求，不提取这些执行约束。"
             "同次输出 fit_goals（最多8条）：独立记录需生成与审校判断的适配目标，不作商品名称硬过滤。"
-            "source_text 必须是原话连续片段；goal 简述目标，不新增约束；slot 为目标作用类别，整体目标用 outfit。"
+            "source_text 必须是原话连续片段；goal 简述目标，不新增约束。只有整体可见造型能用 outfit。"
             "局部修改时先判断新增场景限制的是哪件单品。用户要求换某件衣物且不妨碍活动时，"
             "将活动余量、长度、廓形等可见影响绑定到被换衣物，使用 visible_assessment。"
             "仅有活动场景不代表用户要求验证未修改单品的隐藏性能，不要据此追加其他部位的功能要求。"
@@ -475,6 +499,12 @@ class LlmTaskRouter:
             "product_verification 用于必须产品说明或实际试穿确认的防水、防滑、训练支撑等隐藏性能，"
             "也用于任何声称衣物可直接支持篮球、跑步、登山等运动训练或安全防护的功能目标；"
             "这类目标不能标为 visible_assessment。product_verification 还必须输出 verification_terms，"
+            "整套用于运动时，保留具体活动名称，将跑跳训练等运动用途绑定实际承载的鞋履，"
+            "用 slot=footwear、capability=training、evidence_basis=product_verification，核验商品标注的适用活动。"
+            "仅给出活动时，goal 用『适合 + 原话中的活动』，verification_terms 给对应活动或其所属运动类别的中英文词。"
+            "原话另有具体性能要求时逐项按实际类别核验，不省略条件。"
+            "不得自行增加专项性能要求，也不能用一般运动标签承诺专项性能或安全。"
+            "同一运动功能不可再复制为整套外观目标。明确指定单品的保暖功能用 warmth 和 product_verification。"
             "列出 2-8 个可在商品名称、类型、描述或 catalog features 中核验的简短中英文词，不能使用品牌猜测。"
             "每条 fit_goal 都必须输出 capability：可见审美目标和无法归类目标用 other；"
             "隐藏产品性能从 comfort、warmth、training、water_resistance、traction、breathability、mobility 中选择最接近的一类。"
@@ -510,6 +540,7 @@ class LlmTaskRouter:
             system, schema = LOOKUP_SYSTEM, Lookup.model_json_schema()
             dynamic, security = secure_prompt_payload("{}", subject)
         records: list[dict[str, Any]] = []
+        pending_product_route: TaskRoute | None = None
         attempt_limit = min(self.max_attempts, max_calls) if max_calls is not None else self.max_attempts
         for attempt in range(attempt_limit):
             started = perf_counter()
@@ -583,6 +614,19 @@ class LlmTaskRouter:
                         has_anchor_item=has_anchor_item,
                         has_session_outfit=has_session_outfit,
                     )
+                    unbound = any(
+                        goal["slot"] == "outfit" and goal["evidence_basis"] == "product_verification"
+                        for goal in route.extracted.get("fit_goals", [])
+                    )
+                    if unbound or (
+                        pending_product_route is not None
+                        and not _preserves_product_requirements(pending_product_route, route)
+                    ):
+                        # Retry the same business task. Keep the original hard
+                        # constraints if the model cannot provide a safe binding.
+                        pending_product_route = pending_product_route or route
+                        schema = _ROUTER_SCHEMA
+                        raise _UnboundProductGoal("Product verification requires a concrete evidence-bearing slot")
                 except ValueError as error:
                     record.update(status="invalid_output", error_type=type(error).__name__)
                     validation_issues = _safe_validation_issues(error)
@@ -590,6 +634,10 @@ class LlmTaskRouter:
                     if subject and attempt + 1 >= attempt_limit:
                         return SemanticRouteOutcome(fallback_lookup(subject),diagnostics,tuple(security.categories),_route_usage(records))
                     if attempt + 1 >= attempt_limit:
+                        if isinstance(error, _UnboundProductGoal) and pending_product_route is not None:
+                            return SemanticRouteOutcome(
+                                pending_product_route, diagnostics, tuple(security.categories), _route_usage(records),
+                            )
                         error.llm_usage = _route_usage(records)
                         raise
                 else:
@@ -614,6 +662,8 @@ class LlmTaskRouter:
                                    "只允许 allowed_root_fields 中的顶层字段，删除所有额外字段，不改名添加解释字段。"
                                    "item_reference.scope=category_pool 不能同时选择 item_advice，重新判断是选品类还是固定单品。"
                                    "product_verification 的 slot 必须为具体衣物类别，不允许 outfit；按原话确定承载对象。"
+                                   "保留原来的任务类别、原文片段、必需功能及验证方式。跑跳训练支撑由 footwear 核验，"
+                                   "外层防护由 outerwear 核验。禁止删掉必需功能或改为可见外观来规避验证。"
                                    "scenarios 与 source_text 必须摘原话连续片段，不得补词、翻译或改写。"
                                    "item_constraints 的每条至少一个证据数组非空；只有适配目标时用 fit_goals，"
                                    "没有具体字面限制时返回 item_constraints=[]，不要生成空谓词条目。",
@@ -830,9 +880,6 @@ class LlmTaskRouter:
         if decision.fit_goals:
             if any(goal.source_text not in provenance for goal in decision.fit_goals):
                 raise ValueError("Semantic fit goal source_text is not grounded in the user request")
-            if any(goal.evidence_basis == "product_verification" and goal.slot == "outfit"
-                   for goal in decision.fit_goals):
-                raise ValueError("Product verification requires a concrete evidence-bearing slot")
             extracted["fit_goals"] = [
                 goal.model_dump(exclude_defaults=True) for goal in decision.fit_goals
             ]
@@ -1030,6 +1077,21 @@ class LlmTaskRouter:
             })
         if reference_only:
             extracted["style_reference_only"] = True
+        unresolved = [
+            goal for goal in decision.fit_goals
+            if goal.evidence_basis == "product_verification" and goal.slot == "outfit"
+        ]
+        if unresolved:
+            # Do not guess an item or turn a functional requirement into a
+            # visual preference. The task spec retains the original goals.
+            extracted["needs_clarification"] = True
+            extracted["clarification_question"] = (
+                "需要核实的功能具体由哪些单品承担？请说明单品和对应的功能要求。"
+            )
+            extracted.setdefault("semantic_metadata_warnings", []).append({
+                "code": "concrete_evidence_slot_required", "field": "fit_goals.slot",
+                "count": len(unresolved),
+            })
         extracted["task_spec"] = TaskSpec.from_semantics(
             request, authoritative_type.value, decision.goal, extracted,
         ).model_dump(mode="json")

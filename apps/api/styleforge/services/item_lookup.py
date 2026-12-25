@@ -98,8 +98,14 @@ def lookup_items(spec, items, retriever, connection, limit=10):
         return [], {"reason": "no_eligible_items", "pool": 0}
     terms = [phrase(f) for f in spec.facets if not f.exclude]
     query = " ".join(dict.fromkeys([*terms, category]))
+    facets = spec.facets
+    probes = []
     if retriever is None:
         base = keyword_retrieve_wardrobe(query, pool, limit=len(pool))
+    elif facets and callable(getattr(type(retriever), "search_facets", None)):
+        base, probes = retriever.search_facets(
+            query, [f"{phrase(f)} {category}" for f in facets], pool, connection=connection,
+        )
     else:
         base = retriever.search(query, pool, connection=connection, limit=len(pool))
     # Score the scoped wardrobe before truncation so excluded items cannot starve recall.
@@ -107,9 +113,7 @@ def lookup_items(spec, items, retriever, connection, limit=10):
     raw = (
         base.item_ids if base.semantic_available else list(facts.keys() & {i.item_id for i in pool})
     )
-    facets = spec.facets
-    probes = []
-    if base.semantic_available and facets:
+    if base.semantic_available and facets and not probes:
         queries = [f"{phrase(f)} {category}" for f in facets]
         probes = retriever.search_many(
             queries, [pool] * len(queries), connection=connection, limit=len(pool)
@@ -170,15 +174,20 @@ def lookup_items(spec, items, retriever, connection, limit=10):
         "recalled": len(raw),
         "kept": len(ranked),
         "mode": base.mode,
+        "encoding": (getattr(base, "diagnostics", None) or {}).get("encoding", {}),
         "reason": "candidates" if ranked else "insufficient_evidence",
     }
+
+
+def lookup_types(spec):
+    category = ALIAS.get(norm(spec.category), norm(spec.category))
+    return TYPES.get(category, {category})
 
 
 def grouped_lookup(spec, items, retriever, connection, limit=10, profiles=None):
     from styleforge.services.lookup_attributes import assess, snapshot
 
-    category = ALIAS.get(norm(spec.category), norm(spec.category))
-    allowed = TYPES.get(category, {category})
+    allowed = lookup_types(spec)
     pool = [i for i in items if norm(i.item_type) in allowed]
     ranked, info = lookup_items(spec, pool, retriever, connection, limit=50)
     order = {uid: j for j, uid in enumerate(ranked)}
@@ -244,12 +253,12 @@ def execute_lookup(workflow, task, route):
 
     parsed = route.extracted.get("lookup")
     with database_session(workflow.database_path) as conn:
-        items = list_items(conn, task.user_id)
         if parsed is not None:
-            exact, similar, info = grouped_lookup(
-                Lookup.model_validate(parsed), items, workflow.wardrobe_retriever, conn
-            )
+            spec = Lookup.model_validate(parsed)
+            items = list_items(conn, task.user_id, item_types=lookup_types(spec))
+            exact, similar, info = grouped_lookup(spec, items, workflow.wardrobe_retriever, conn)
         else:
+            items = list_items(conn, task.user_id)
             raw = route.extracted["subject"]
             result = (
                 workflow.wardrobe_retriever.search(raw, items, connection=conn, limit=10)

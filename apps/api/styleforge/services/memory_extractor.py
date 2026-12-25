@@ -31,36 +31,46 @@ from styleforge.services.memory_scope import (
 # Reject sensitive/third-party messages before any extraction provider call.
 _UNSAFE = re.compile(
     r"别记|不用记|不要记|不许记|不想.{0,4}记|不记住|不.{0,3}(?:保存|存储|记录)|忘掉|忘记|删除记忆|"
+    r"(?:别|拒绝|不要|不想|请勿|不许|禁止).{0,15}(?:存档|保留|存入|存到|写入|归档|存进|记下|记在|留存)|"
     r"隐私|电话|手机|邮箱|微信|身份证|住址|地址|银行卡|密码|姓名|生日|收入|工资|宗教|病史|诊断|"
+    r"就诊|病历|治疗|药物|疾病|手术|血型|证件号|病情|检查报告|"
     r"怀孕|过敏|身高|体重|三围|胸围|腰围|臀围|@\w|\d{5,}|"
-    r"用户|朋友|同事|同学|家人|亲戚|室友|闺蜜|对象|男友|女友|老婆|老公|爸|妈|姐|妹|哥|弟|"
-    r"儿子|女儿|小孩|孩子|别人|有人|对方|他们|她们|他|她|你|据说|转述|举例|假设|比如|"
+    r"用户|朋友|同事|同学|同桌|家人|亲戚|室友|闺蜜|对象|男友|女友|老婆|老公|爸|妈|姐|妹|哥|弟|"
+    r"(?:小|老|阿)[\u4e00-\u9fff]{1,2}(?:平时|一直|更|很|不)?(?:喜欢|偏爱|爱穿|讨厌)|"
+    r"儿子|女儿|小孩|孩子|爱人|丈夫|妻子|别人|有人|对方|他们|她们|他|她|你|据说|转述|举例|假设|比如|"
     r"宠物|小猫|小狗|偶像|演员|明星|二次元|角色|粉丝|上班族|住在|搬家|出身|籍贯"
 )
 _TRANSIENT = re.compile(
     r"这次|这回|这趟|本次|这一回|这一次|这几天|今天|今晚|明天|明晚|后天|当下|现在|临时|"
     r"这周|本周|下周|这个月|下个月|暂时|仅限|试试|[这那](?:一)?[件条双款套个只顶]|"
     r"是否|是不是|会不会|能不能|可不可以|怎么|什么|哪[个款件种位]|为何|为什么|请问|"
+    r"能否|有无|算不算|喜不喜欢|爱不爱|适不适合|记得我|是说|听人说|刚才|"
     r"吗|么[？?]|[？?]|猜|听说|如果|假如|要是|可能|也许|不确定|好像|好奇|"
     r"不是.{0,4}喜欢|并非|不代表|以前|曾经"
 )
 _NEGATIVE = re.compile(
     r"不(?:太|怎么|是很|再|大)?(?:喜欢|爱|穿|碰|买|接受)|讨厌|反感|排斥|拒绝|穿不了|"
-    r"不会穿|从不|不想再|不要再|别再|以后.{0,10}(?:别|不要|少)"
+    r"不会穿|从不|不想再|不要再|别再|敬而远之|向来避开|一向避开|"
+    r"不舒服|不舒适|难受|勒得慌|勒人|扎人|磨脚|穿不惯|穿不下|受不了|不行|累赘|"
+    r"(?:别|不要)(?:再)?(?:给我|向我)(?:推|推荐|选)|(?:穿|看)腻|也算了|"
+    r"不(?:太)?(?:中意|偏爱|倾向|偏好)|以后.{0,10}(?:别|不要|少)"
 )
 _POSITIVE = re.compile(
     r"喜欢|偏爱|偏好|爱穿|爱买|就爱|超爱|只穿|常穿|总穿|总是|习惯|经常|永远|"
+    r"中意|倾向于?|首选|情有独钟|通常(?:会)?(?:选|穿|买)|"
+    r"(?:衣柜|衣橱)(?:里)?(?:全|都|几乎都)是|是我的命|比.{1,10}(?:舒服|舒适)|"
+    r"(?:一定|必定|只会)(?:会)?(?:选|穿|买)|"
     r"常年|一向|一直|回购|平时.{0,10}(?:穿|选|搭|买)|就穿|就走|能接受|穿着.{0,3}舒服"
 )
 _TERM = re.compile(r"[\w +\-·]{1,32}")
 # Keep an open vocabulary for fashion terms without accepting arbitrary facts
 # that the model mislabeled as clothing, such as a city, a pet or a person.
 _DOMAIN = {
-    "category": r"衣|衫|裙|裤|鞋|靴|袜|帽|包|套|服|装|背心|夹克|吊带|腰带|围巾|耳环|饰|t恤",
+    "category": r"衣|衫|裙|裤|鞋|靴|袜|帽|包|套|服|装|背心|夹克|吊带|腰带|围巾|耳环|饰|t恤|牛仔",
     "color": r"色|红|黄|蓝|绿|紫|黑|白|灰|棕|橙|粉|咖|驼|米|金|银|褐|卡其",
     "fit": r"版|腰|宽|松|身|紧|直筒|阔腿|短款|长款|剪裁|oversize",
     "material": r"毛|绒|丝|棉|麻|纱|皮|革|布|纤|呢|雪纺|针织|牛仔|蕾丝|缎|羊羔|羽绒",
-    "style": r"风|系|简约|极简|简洁|休闲|复古|法式|甜美|街头|酷|优雅|小香|韩|日系|学院|运动|中性|商务|通勤|文艺|清新|帅气|森系|精致|低调|美式|新中式|干练|成熟|可爱|随性",
+    "style": r"风|系|简约|极简|简洁|休闲|复古|法式|甜美|街头|酷|优雅|小香|韩|日系|学院|运动|中性|商务|通勤|文艺|清新|帅气|森系|精致|低调|美式|新中式|干练|成熟|可爱|随性|格纹|条纹|波点|碎花|印花|花花绿绿",
     "formality": r"正式|休闲|商务|正装",
     "detail": r"领|袖|扣|边|纹|花|点|显|腰|线|露|拼接|刺绣|开衩|印|褶|镂空|拉链|口袋|下摆|配饰|廓形",
 }
@@ -72,10 +82,23 @@ def _normalize(text: str) -> str:
 
 def _clauses(request: str) -> list[str]:
     """Only forward explicit, habitual preferences, including omitted subjects."""
+    request = re.sub(r"^\s*(?:请|麻烦)?你(?:帮我)?(?:记住|记一下|记下)", "", request)
     if _UNSAFE.search(request):
         return []
     clauses = []
     for sentence in re.split(r"[。！!\n；;]", request):
+        # A categorical choice under a named garment condition is different
+        # from an open hypothetical. All other transient checks still apply.
+        conditional = re.fullmatch(
+            r"(?:如果|要是)(?:我)?(?:穿|买|选)([^,，]{1,10})[,，]\s*我(?:就)?(?:一定|必定|只会)(?:会)?(?:选|穿|买).+",
+            sentence.strip(),
+        )
+        if (
+            conditional and GARMENT_TERMS["category"].fullmatch(conditional[1])
+            and not _TRANSIENT.search(sentence.strip()[2:])
+        ):
+            clauses.append(sentence.strip())
+            continue
         if _TRANSIENT.search(sentence):
             continue
         header = ""
@@ -83,7 +106,8 @@ def _clauses(request: str) -> list[str]:
             text = text.strip()
             if not text:
                 continue
-            if _NEGATIVE.search(text) or _POSITIVE.search(text):
+            scene_style = occasions_in(text) and re.search(r"走(?:的)?[^，,]{1,12}$", text)
+            if _NEGATIVE.search(text) or _POSITIVE.search(text) or scene_style:
                 clauses.append(header + text)
                 header = ""
             elif seasons_in(text) or occasions_in(text):
@@ -110,6 +134,41 @@ def _valid_term(attribute: str, value: str, phrase: str) -> bool:
     ))
 
 
+def _canonical_anchor(item: MemoryEvidence, clause: str) -> MemoryEvidence:
+    """Normalize either direction of the same explicitly bound garment claim.
+
+    Category + color and color + category encode the same outfit condition.
+    Validation still checks every term, polarity and source span afterwards.
+    """
+    conditions = dict(item.scope.conditions)
+    value = _normalize(item.value)
+    if _normalize(conditions.get(item.attribute, "")) == value:
+        conditions.pop(item.attribute, None)
+    # A directly adjacent category is grounded even if the model only
+    # proposed the modifier. Do not infer across a conjunction or preposition.
+    if (
+        item.attribute in {"color", "fit", "material"}
+        and "category" not in conditions and value and clause.count(value) == 1
+    ):
+        suffix = clause.partition(value)[2]
+        suffix = re.sub(r"^(?:系|类)?的?\s*", "", suffix)
+        category = GARMENT_TERMS["category"].match(suffix)
+        if category:
+            conditions["category"] = category.group()
+    if (
+        item.attribute in {"color", "fit", "material", "brand", "detail", "style"}
+        and conditions.get("category")
+        and item.attribute not in conditions
+        and clause.find(conditions["category"]) > clause.find(value)
+    ):
+        category = conditions.pop("category")
+        conditions[item.attribute] = value
+        item = item.model_copy(update={
+            "dimension": "garment", "attribute": "category", "value": category,
+        })
+    return item.model_copy(update={"scope": item.scope.model_copy(update={"conditions": conditions})})
+
+
 def _grounded_scope(item: MemoryEvidence, clause: str) -> dict[str, Any] | None:
     """Bind the full clause context and only modifiers of this garment."""
     value = _normalize(item.value)
@@ -132,10 +191,17 @@ def _grounded_scope(item: MemoryEvidence, clause: str) -> dict[str, Any] | None:
         return None
 
     # Never copy a modifier across a conjunction ("黄色上衣和阔腿裤").
-    phrases = [part for part in re.split(r"以及|还有|搭配|配上|和|、|或者|与", clause) if value in part]
+    if re.search(r"比.{1,10}(?:舒服|舒适)", clause):
+        # A relative preference does not imply dislike of the alternative.
+        clause = clause.partition("比")[0]
+    phrases = [part for part in re.split(
+        r"以及|还有|搭配|配上|(?<=[衣衫裙裤鞋靴套装服帽包巾])配(?!饰)|和|、|或者|与", clause
+    ) if value in part]
     if len(phrases) != 1:
         return None
     phrase = phrases[0]
+    if clause.startswith(("如果", "要是")) and item.attribute == "category" and not item.scope.conditions:
+        return None
     conditions = {key: _normalize(term) for key, term in scope.conditions.items()}
     if item.attribute in conditions or any(
         not _valid_term(key, term, phrase) for key, term in conditions.items()
@@ -163,7 +229,8 @@ def _grounded_scope(item: MemoryEvidence, clause: str) -> dict[str, Any] | None:
             supplied = conditions.get(key, term)
             if term not in supplied and supplied not in term:
                 return None
-            conditions[key] = supplied
+            # Drop only grammatical suffixes, preserving more specific shades.
+            conditions[key] = term if supplied in (term + "系", term + "类") else supplied
     scoped = bool(occasions or seasons or formality or conditions)
     if not scoped and scope.type == "contextual":
         return None
@@ -246,17 +313,22 @@ def extract_language_evidence(llm: Any, request: str) -> list[dict[str, Any]]:
     evidence: list[dict[str, Any]] = []
     for raw in raw_items:
         try:
-            item = MemoryEvidence.model_validate(raw)
+            proposal = MemoryEvidence.model_validate(raw)
         except ValidationError:
             continue
-        value = _normalize(item.value)
-        valid_scopes = [
-            scope for clause in clauses
-            if (scope := _grounded_scope(item, _normalize(clause))) is not None
-        ]
-        if len(valid_scopes) != 1:
+        matches = []
+        for clause in clauses:
+            text = _normalize(clause)
+            item = _canonical_anchor(proposal, text)
+            scope = _grounded_scope(item, text)
+            if scope is not None:
+                matches.append((item, scope))
+        if len(matches) != 1:
             continue
-        scope = valid_scopes[0]
+        item, scope = matches[0]
+        value = _normalize(item.value)
+        if item.attribute == "style" and value.endswith("风") and re.fullmatch(_DOMAIN["style"], value[:-1]):
+            value = value[:-1]
         fields = [item.attribute, value, scope["formality"], *scope["occasions"], *scope["conditions"].values()]
         if scan_prompt_injection(" ".join(fields), source="memory_output").signal_count:
             continue
